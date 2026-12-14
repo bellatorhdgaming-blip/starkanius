@@ -24,6 +24,9 @@ public final class SFItems {
 
     public static final DeferredItem<PalladiumCoreItem> PALLADIUM_CORE = ITEMS.registerItem("palladium_core", PalladiumCoreItem::new);
 
+    public static final DeferredItem<ImplantKitItem> IMPLANT_KIT = ITEMS.registerItem("implant_kit",
+        ImplantKitItem::new, () -> new Item.Properties().stacksTo(1));
+
     private SFItems() {
     }
 

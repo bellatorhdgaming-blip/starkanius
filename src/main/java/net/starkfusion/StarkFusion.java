@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.starkfusion.attachment.SFAttachments;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.item.SFItems;
 import net.starkfusion.recipe.SFRecipeSerializers;
@@ -13,6 +14,7 @@ public class StarkFusion {
     public static final String MOD_ID = "stark_fusion";
 
     public StarkFusion(IEventBus modBus, ModContainer container) {
+        SFAttachments.register(modBus);
         SFDataComponents.register(modBus);
         SFItems.register(modBus);
         SFRecipeSerializers.register(modBus);

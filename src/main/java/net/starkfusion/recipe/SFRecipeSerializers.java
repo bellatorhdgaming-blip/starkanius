@@ -13,6 +13,12 @@ public final class SFRecipeSerializers {
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<PalladiumCoreRefuelRecipe>> PALLADIUM_CORE_REFUEL =
         SERIALIZERS.register("palladium_core_refuel", () -> PalladiumCoreRefuelRecipe.SERIALIZER);
 
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<MountReactorRecipe>> MOUNT_REACTOR =
+        SERIALIZERS.register("mount_reactor", () -> MountReactorRecipe.SERIALIZER);
+
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<UnmountReactorRecipe>> UNMOUNT_REACTOR =
+        SERIALIZERS.register("unmount_reactor", () -> UnmountReactorRecipe.SERIALIZER);
+
     private SFRecipeSerializers() {
     }
 
