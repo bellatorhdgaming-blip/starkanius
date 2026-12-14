@@ -1,0 +1,25 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-12-14-stark-fusion-2-fabricator-og-tilpasning.md
+Branch: claude/stark-fusion-plan2 (from main 225c1d0). Spec: docs/superpowers/specs/2026-12-14-stark-fusion-design.md
+
+## Pre-flight
+| Pair / task | Produces vs consumes | Finding |
+|---|---|---|
+| T3→T4 | FabricatingRecipe/FabricatorInput/take | consistent |
+| T4→T6 | upgradeKeepsComponents extended in T6 | consistent (T4 checks reactor+battery only) |
+| T5→T7 | ModuleBudget.canInstall, SuitModules | consistent |
+| T5→T8/T9 | presets for Mark V/VI listed in T5 table, suit sets made in T8/T9 | Ruling A |
+| T6→T7 | suit_styles.json consumed by workbench | Ruling B |
+| T6 layers per piece (glow only where present in plan-1 gen) | style ids by convention | Ruling C |
+| T6↔T5/T8/T9 suit_set edits | gen_suits patch_suit_set preserves other keys, rewrites render_layers | ok; T8/T9 create suit_set before running generator |
+| T1,T2,T3,T7,T8,T9 self-consistency | tests vs code | ok |
+| T4 deletes SuitUpgradeRecipe; T8 uses fabricating keep_components_from | ok |
+
+- Ruling A: T5 JUnit markPresetsFillBudget checks the table as Java constants `ModuleBudget.PRESETS` (mark id → capacity + modules, incl. mark_5/mark_6); suit_set JSON for marks must match, T8/T9 add theirs consistent with PRESETS — why: JUnit can't read registries — cost if wrong: tiny.
+- Ruling B: no suit_styles.json; T6 adds Java `power/SuitStyles` (or `component/`) with `List<String> MARKS` and `List<Identifier> layers(String mark, String piece)` by naming convention `stark_fusion:suit/<mark>_<piece>_{primary,secondary,detail,glow}`; T8/T9 append marks — why: server-side reading of a generated asset file is fragile — cost: small.
+- Ruling C: gen_suits always emits all four layers for every piece (glow may be empty) so ids are uniform — cost: one extra empty render pass per piece.
+T1 base=225c1d0 implementer=a9f678ab4b4315218 (sonnet)
+- Ruling D (T1): bench never consumed a loose core (plan-1 note was inaccurate); core-acceptance on bench capability dropped — single slot would block — cost: none.
+- Ruling E: subagents may get a Sonnet trailer from their own reminders; controller amends to the session's Opus trailer before review.
+Task 1: complete (commits 225c1d0..b1b843e, review clean). Minors deferred: core-rejection pin test; hand-posted equipment event; hopperRejectsDirt margin. Trailer finding rejected (controller's session reminder = Opus 5.5).
+- User request: after plan 2, write docs guide for local run + claude-office (Java/Python/Node/uv/make), and commit SDD notes into repo so a local session can continue.
+T2 base=b1b843e implementer=a99b29914a8cc4df5 (sonnet). Ruling F: generator recipe CCC/CFC/CRC (8 copper can't fit with redstone block).
