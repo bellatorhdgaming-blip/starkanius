@@ -16,7 +16,7 @@ Specen har fem uavhengige delsystemer. Denne planen er nr. 1; hver av de neste f
 
 1. **Grunnmur og strøm** (denne): reaktor T1/T2, draktbatteri, forgiftning, ladebenk/FE, Mark I–III, JARVIS-varsler.
 2. **Fabricator og tilpasning:** fabricator-blokk, modulsystem med budsjett, utseende per drakt-item, Mark V (koffert) og Mark VI.
-3. **Partikkelakselerator og T3:** multiblokk, nytt grunnstoff (kurerer forgiftning), verkstedreaktor (stabilitet, overbelastning, EMP, master bypass, serverinnstillinger), Mark VII med armbånd, XLII, Hulkbuster.
+3. **Partikkelakselerator og T3:** multiblokk, nytt grunnstoff (kurerer forgiftning), verkstedreaktor (stabilitet, overbelastning, EMP, master bypass, serverinnstillinger), Mark VII med armbånd, XLII, Hulkbuster (Mark XLIV) med Veronica-satellitt (kapsel fra himmelen, montering del for del, reservedeler midt i kampen).
 4. **Nanotech T4:** nanohus båret utenpå brystet, Mark L / LXXXV, nanitt-ressurs og selvreparasjon.
 5. **Syntezoider:** kokong, bli Vision, reversering via ny kropp, Vision-hjelper, AFK-autopilot, byggemodus fra schematic.
 

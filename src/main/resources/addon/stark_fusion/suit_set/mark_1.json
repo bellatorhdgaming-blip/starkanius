@@ -12,18 +12,47 @@
     "equip_sound": "minecraft:item.armor.equip_iron",
     "toughness": 1.0,
     "knockback_resistance": 0.1,
-    "repair_items": "#minecraft:repairs_iron_armor",
-    "asset_id": "stark_fusion:mark_1"
+    "repair_items": "#minecraft:repairs_iron_armor"
   },
   "tab": "minecraft:combat",
   "slots": {
-    "helmet": {},
-    "chestplate": {
+    "helmet": {
       "components": {
-        "stark_fusion:suit_battery": {}
+        "palladium:render_layers": {
+          "head": [
+            "stark_fusion:suit/mark_1_helmet"
+          ]
+        }
       }
     },
-    "leggings": {},
-    "boots": {}
+    "chestplate": {
+      "components": {
+        "stark_fusion:suit_battery": {},
+        "palladium:render_layers": {
+          "chest": [
+            "stark_fusion:suit/mark_1_chestplate",
+            "stark_fusion:suit/mark_1_chestplate_glow"
+          ]
+        }
+      }
+    },
+    "leggings": {
+      "components": {
+        "palladium:render_layers": {
+          "legs": [
+            "stark_fusion:suit/mark_1_leggings"
+          ]
+        }
+      }
+    },
+    "boots": {
+      "components": {
+        "palladium:render_layers": {
+          "feet": [
+            "stark_fusion:suit/mark_1_boots"
+          ]
+        }
+      }
+    }
   }
 }

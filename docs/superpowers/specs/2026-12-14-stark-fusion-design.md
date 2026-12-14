@@ -113,6 +113,8 @@ Bygger på researchrapporten `docs/research/Arc reactorer i film og tegneserier.
 
 ## 8. Drakter og tilpasning
 
+**Utseende:** draktene er 3D-modeller (Palladium model layers), med teksturer i vanlig Minecraft-oppløsning (1 piksel per modellenhet, ikke høyoppløst). Generatoren `tools/textures/gen_suits.py` lager modellene og teksturene. Mark II og III har hjelm som kan åpnes.
+
 **Ferdige Mark-drakter som maler** (startliste – kan utvides):
 
 | Nivå | Drakter | Signaturevner |
@@ -120,8 +122,18 @@ Bygger på researchrapporten `docs/research/Arc reactorer i film og tegneserier.
 | T1 | Mark I | Tung, flammekaster, korte hopp/rakettbooster, ingen ekte flyging |
 | T2 | Mark II, Mark III | Flyging, repulsorer, uni-beam; Mark II har ising |
 | T2+ | Mark V (koffert), Mark VI | Mark V bæres som item og tas på i felt; Mark VI har laser |
-| T3 | Mark VII, Mark XLII, Hulkbuster | Draktdeler kommer flyvende til deg; Hulkbuster: tung, sterk |
+| T3 | Mark VII, Mark XLII, Hulkbuster (Mark XLIV) | Draktdeler kommer flyvende til deg; Hulkbuster: se under |
 | T4 | Mark L, Mark LXXXV | Nanotech: våpen formes etter behov, selvreparasjon |
+
+**Hulkbuster (Mark XLIV) og Veronica-satellitten** (T3, ønsket av brukeren):
+- **Drakten:** en stor, tung drakt utenpå spilleren. Spilleren skaleres opp, ca. 1,6×, med Palladiums størrelsesevne. Modellen er klumpete, med store skuldre, tykke armer og en stor reaktor. Den gir mye rustning og stor slagkraft og kan knuse blokker med slag, men er treg. Den bruker mye strøm og kan bare gjøre korte flyhopp, ingen vanlig flyging.
+- **Veronica:** en satellitt-blokk som bygges i verkstedet og skytes opp. Etterpå finnes den bare som "Veronica i bane" for spilleren eller laget.
+  - **Utløsing:** du kaller drakten med en Veronica-fjernkontroll eller med JARVIS-kommandoen "Send Veronica". En kapsel faller ned fra himmelen med lyd og røyk og lander der du sikter.
+  - **Montering:** kapselen åpnes, og Hulkbusteren settes på deg del for del, slik som i Age of Ultron.
+  - **Deler:** du kan be om nye deler midt i kampen. En ødelagt arm erstattes av en ny kapsel, som koster materialer fra Veronica-lageret.
+  - **Lager og nedkjøling:** Veronica har sitt eget lager. Du fyller det med deler og strøm fra verkstedet. Etter hvert kall må Veronica kjøle seg ned.
+  - **Retur:** når du tar av drakten, flyr den tilbake til Veronica.
+- **Krav:** T3-reaktor, en ferdig partikkelakselerator og en Veronica-oppskytningsrampe (multiblokk). Veronica er dyr, men ikke endgame.
 
 **Tilpasning (utseende + evner):**
 - Utseende: farger, mønster, hjelm, plater, lysfarge på reaktor/øyne – via Palladiums customization-system.

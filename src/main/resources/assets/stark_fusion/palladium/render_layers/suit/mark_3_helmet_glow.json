@@ -1,0 +1,20 @@
+{
+  "type": "palladium:render_layer",
+  "model_layer": "stark_fusion:suit/mark_3_helmet#main",
+  "shrink_player_parts": [
+    "hat"
+  ],
+  "render_type": "palladium:glow",
+  "light_emission": 15,
+  "texture": {
+    "type": "palladium:configured",
+    "base": "stark_fusion:textures/entity/suit/mark_3#OPENED_glow.png",
+    "variables": {
+      "OPENED": {
+        "type": "palladium:item_open",
+        "on_false": "",
+        "on_true": "_open"
+      }
+    }
+  }
+}

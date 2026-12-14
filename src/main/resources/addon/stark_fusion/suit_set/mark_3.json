@@ -12,18 +12,54 @@
     "equip_sound": "minecraft:item.armor.equip_iron",
     "toughness": 2.0,
     "knockback_resistance": 0.0,
-    "repair_items": "#stark_fusion:repairs_mark_suit",
-    "asset_id": "stark_fusion:mark_3"
+    "repair_items": "#stark_fusion:repairs_mark_suit"
   },
   "tab": "minecraft:combat",
   "slots": {
-    "helmet": {},
-    "chestplate": {
+    "helmet": {
       "components": {
-        "stark_fusion:suit_battery": {}
+        "palladium:render_layers": {
+          "head": [
+            "stark_fusion:suit/mark_3_helmet",
+            "stark_fusion:suit/mark_3_helmet_glow"
+          ]
+        },
+        "palladium:openable": {
+          "animation": "palladium:toggle_helmet",
+          "opening_sound": "minecraft:block.piston.contract",
+          "closing_sound": "minecraft:block.piston.extend"
+        }
       }
     },
-    "leggings": {},
-    "boots": {}
+    "chestplate": {
+      "components": {
+        "stark_fusion:suit_battery": {},
+        "palladium:render_layers": {
+          "chest": [
+            "stark_fusion:suit/mark_3_chestplate",
+            "stark_fusion:suit/mark_3_chestplate_glow"
+          ]
+        }
+      }
+    },
+    "leggings": {
+      "components": {
+        "palladium:render_layers": {
+          "legs": [
+            "stark_fusion:suit/mark_3_leggings"
+          ]
+        }
+      }
+    },
+    "boots": {
+      "components": {
+        "palladium:render_layers": {
+          "feet": [
+            "stark_fusion:suit/mark_3_boots",
+            "stark_fusion:suit/mark_3_boots_glow"
+          ]
+        }
+      }
+    }
   }
 }
