@@ -102,7 +102,7 @@ public final class SuitPowerTicker {
      * energy that still fits is lost when the suit moves to a smaller reactor. Without a reactor (capacity 0) the
      * battery is left untouched.
      */
-    static SuitBattery charge(SuitBattery battery, long amount, long capacity) {
+    public static SuitBattery charge(SuitBattery battery, long amount, long capacity) {
         if (capacity <= 0L) {
             return battery;
         }

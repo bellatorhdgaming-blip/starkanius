@@ -5,6 +5,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.starkfusion.attachment.SFAttachments;
+import net.starkfusion.block.SFBlocks;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.item.SFItems;
 import net.starkfusion.power.SFPalladiumRegistries;
@@ -18,6 +19,7 @@ public class StarkFusion {
         SFAttachments.register(modBus);
         SFDataComponents.register(modBus);
         SFItems.register(modBus);
+        SFBlocks.register(modBus);
         SFRecipeSerializers.register(modBus);
         SFPalladiumRegistries.register(modBus);
     }

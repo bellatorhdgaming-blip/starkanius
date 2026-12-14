@@ -1,0 +1,154 @@
+package net.starkfusion.block;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
+import net.starkfusion.component.ArcReactorData;
+import net.starkfusion.component.SFDataComponents;
+import net.starkfusion.component.SuitBattery;
+import net.starkfusion.power.SuitPowerTicker;
+
+/**
+ * Charging bench: one item slot and an internal FE buffer. The buffer takes energy from outside through the NeoForge
+ * energy capability (insert only) and moves up to {@link #MAX_TRANSFER} FE per tick into the battery of the stack in the slot.
+ * The stack's capacity comes from the reactor mounted in it; a stack without one is never charged.
+ */
+public class ChargingBenchBlockEntity extends BaseContainerBlockEntity {
+    public static final int BUFFER_CAPACITY = 100_000;
+    public static final int MAX_TRANSFER = 1_000;
+
+    private NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
+    private final SimpleEnergyHandler energy = new SimpleEnergyHandler(BUFFER_CAPACITY, BUFFER_CAPACITY, 0) {
+        @Override
+        protected void onEnergyChanged(int previousAmount) {
+            setChanged();
+        }
+    };
+
+    /** Menu sync: the buffer as two unsigned 16-bit halves, because container data travels as shorts. */
+    private final ContainerData data = new ContainerData() {
+        @Override
+        public int get(int index) {
+            int amount = energy.getAmountAsInt();
+            return index == 0 ? amount & 0xFFFF : amount >>> 16;
+        }
+
+        @Override
+        public void set(int index, int value) {
+        }
+
+        @Override
+        public int getCount() {
+            return 2;
+        }
+    };
+
+    public ChargingBenchBlockEntity(BlockPos pos, BlockState state) {
+        super(SFBlocks.CHARGING_BENCH_ENTITY.get(), pos, state);
+    }
+
+    /** Insert-only energy view for the capability; the bench never gives energy back out. */
+    public EnergyHandler energy() {
+        return energy;
+    }
+
+    public int storedEnergy() {
+        return energy.getAmountAsInt();
+    }
+
+    public void setStoredEnergy(int amount) {
+        energy.set(amount);
+    }
+
+    public static void serverTick(ServerLevel level, BlockPos pos, BlockState state, ChargingBenchBlockEntity bench) {
+        int available = Math.min(bench.energy.getAmountAsInt(), MAX_TRANSFER);
+        if (available <= 0) {
+            return;
+        }
+        int used = chargeStack(bench.items.get(0), available);
+        if (used > 0) {
+            bench.energy.set(bench.energy.getAmountAsInt() - used);
+            bench.setChanged();
+        }
+    }
+
+    /**
+     * Adds up to {@code available} FE to the suit battery of a stack and returns how much was actually taken. Capacity is
+     * the tier of the reactor mounted in the stack, so a stack without a reactor takes nothing, and the battery never
+     * goes above that capacity.
+     */
+    public static int chargeStack(ItemStack stack, int available) {
+        ArcReactorData reactor = stack.get(SFDataComponents.ARC_REACTOR.get());
+        if (reactor == null || available <= 0) {
+            return 0;
+        }
+        long capacity = reactor.tier().capacity();
+        if (capacity <= 0L) {
+            return 0;
+        }
+        SuitBattery current = stack.getOrDefault(SFDataComponents.SUIT_BATTERY.get(), SuitBattery.EMPTY);
+        SuitBattery fitted = current.rebalance(capacity);
+        SuitBattery charged = SuitPowerTicker.charge(current, available, capacity);
+        long taken = total(charged) - total(fitted);
+        if (!charged.equals(current)) {
+            stack.set(SFDataComponents.SUIT_BATTERY.get(), charged);
+        }
+        return (int) taken;
+    }
+
+    private static long total(SuitBattery battery) {
+        return battery.stored() + battery.reserve();
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        items = NonNullList.withSize(1, ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(input, items);
+        energy.deserialize(input);
+    }
+
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        ContainerHelper.saveAllItems(output, items);
+        energy.serialize(output);
+    }
+
+    @Override
+    protected Component getDefaultName() {
+        return Component.translatable("block.stark_fusion.charging_bench");
+    }
+
+    @Override
+    protected NonNullList<ItemStack> getItems() {
+        return items;
+    }
+
+    @Override
+    protected void setItems(NonNullList<ItemStack> items) {
+        this.items = items;
+    }
+
+    @Override
+    public int getContainerSize() {
+        return 1;
+    }
+
+    @Override
+    protected AbstractContainerMenu createMenu(int containerId, Inventory inventory) {
+        return new ChargingBenchMenu(containerId, inventory, this, data);
+    }
+}
