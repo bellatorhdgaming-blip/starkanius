@@ -1,0 +1,143 @@
+package net.starkfusion.power;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.starkfusion.StarkFusion;
+import net.starkfusion.attachment.ImplantData;
+import net.starkfusion.attachment.SFAttachments;
+import net.starkfusion.component.ArcReactorData;
+import net.starkfusion.component.SFDataComponents;
+import net.starkfusion.component.SuitBattery;
+import net.starkfusion.logic.FlightLimiter;
+import net.starkfusion.logic.PowerDrainModel;
+import net.starkfusion.logic.ReactorTier;
+import net.threetag.palladium.entity.flight.EntityFlightHandler;
+
+/**
+ * Server-side suit power, once per player tick: burns the reactor core, charges the chest battery, drains it for
+ * life support and flight, runs the T1 flight limiter and grounds Palladium flight that the battery can no longer pay for.
+ * The battery lives on the chest item, so it travels with the suit; the reactor comes from {@link ReactorResolver}.
+ */
+@EventBusSubscriber(modid = StarkFusion.MOD_ID)
+public final class SuitPowerTicker {
+    private SuitPowerTicker() {
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        Player player = event.getEntity();
+        if (player.level() instanceof ServerLevel) {
+            tick(player);
+        }
+    }
+
+    public static void tick(Player player) {
+        ResolvedReactor reactor = ReactorResolver.resolve(player);
+        ArcReactorData core = reactor.data();
+        burnCore(player, reactor);
+
+        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        SuitBattery battery = chest.get(SFDataComponents.SUIT_BATTERY.get());
+        if (battery == null) {
+            setLastDrain(player, 0L);
+            setLimiter(player, FlightLimiter.IDLE);
+            return;
+        }
+
+        ReactorTier tier = core.tier();
+        long capacity = tier.capacity();
+        long charge = core.isDepleted() ? 0L : tier.chargePerTick();
+        SuitBattery charged = battery.clampToCapacity(capacity).charge(charge, capacity);
+
+        EntityFlightHandler flight = EntityFlightHandler.get(player);
+        boolean flying = flight != null && flight.isFlying();
+        boolean onBackup = charged.stored() == 0L;
+        long flightDrain = flying ? PowerDrainModel.flightDrainPerTick(player.getKnownMovement().y > 0.0) : 0L;
+        // Powered flight is paid from stored energy only; on backup power the reserve keeps the glide and the HUD alive.
+        SuitBattery drained = charged
+            .drain(flightDrain, onBackup)
+            .drain(PowerDrainModel.baseDrainPerTick(player.getArmorValue()), true);
+        setLastDrain(player, total(charged) - total(drained));
+        if (!drained.equals(battery)) {
+            chest.set(SFDataComponents.SUIT_BATTERY.get(), drained);
+        }
+
+        FlightLimiter limiter = player.getData(SFAttachments.FLIGHT_LIMITER.get()).next(flying && !onBackup, tier);
+        setLimiter(player, limiter);
+        if (flying && !mayFly(drained, limiter, tier)) {
+            flight.forceStopFlight();
+        }
+    }
+
+    /**
+     * Burns one tick of palladium in the effective reactor. The implant always burns (it sits in the body); a mounted
+     * reactor only while its suit is worn. The implant stack is updated in place and only re-synced when it runs dry,
+     * so a burning T2 implant does not send a packet every tick.
+     */
+    private static void burnCore(Player player, ResolvedReactor reactor) {
+        ArcReactorData before = reactor.data();
+        ArcReactorData after = before.tick();
+        if (after == before) {
+            return;
+        }
+        switch (reactor.source()) {
+            case IMPLANT -> {
+                ItemStack implant = player.getData(SFAttachments.IMPLANT.get()).reactor();
+                implant.set(SFDataComponents.ARC_REACTOR.get(), after);
+                if (after.isDepleted() != before.isDepleted()) {
+                    player.setData(SFAttachments.IMPLANT.get(), new ImplantData(implant));
+                }
+            }
+            case SUIT -> player.getItemBySlot(EquipmentSlot.CHEST).set(SFDataComponents.ARC_REACTOR.get(), after);
+            case NONE -> {
+            }
+        }
+    }
+
+    /** The chest item's suit battery, or {@code null} when the entity wears no powered suit. */
+    public static SuitBattery chestBattery(LivingEntity entity) {
+        return entity.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.SUIT_BATTERY.get());
+    }
+
+    /**
+     * Whether the suit may fly: powered flight needs stored energy and a T1 reactor out of cooldown; with only the
+     * reserve left it may still glide (see {@link #onBackupPower}).
+     */
+    public static boolean canFly(LivingEntity entity) {
+        SuitBattery battery = chestBattery(entity);
+        return battery != null && mayFly(battery, entity.getData(SFAttachments.FLIGHT_LIMITER.get()),
+            ReactorResolver.resolve(entity).data().tier());
+    }
+
+    /** Stored energy is gone but the emergency reserve is not: only glide flight and the HUD remain. */
+    public static boolean onBackupPower(LivingEntity entity) {
+        SuitBattery battery = chestBattery(entity);
+        return battery != null && battery.stored() == 0L && battery.reserve() > 0L;
+    }
+
+    private static boolean mayFly(SuitBattery battery, FlightLimiter limiter, ReactorTier tier) {
+        return battery.stored() > 0L ? limiter.canFly(tier) : battery.reserve() > 0L;
+    }
+
+    private static long total(SuitBattery battery) {
+        return battery.stored() + battery.reserve();
+    }
+
+    private static void setLastDrain(Player player, long drain) {
+        if (player.getData(SFAttachments.LAST_SUIT_DRAIN.get()) != drain) {
+            player.setData(SFAttachments.LAST_SUIT_DRAIN.get(), drain);
+        }
+    }
+
+    private static void setLimiter(Player player, FlightLimiter limiter) {
+        if (!player.getData(SFAttachments.FLIGHT_LIMITER.get()).equals(limiter)) {
+            player.setData(SFAttachments.FLIGHT_LIMITER.get(), limiter);
+        }
+    }
+}

@@ -1,11 +1,15 @@
 package net.starkfusion.attachment;
 
 import java.util.function.Supplier;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.starkfusion.StarkFusion;
+import net.starkfusion.logic.FlightLimiter;
 
 public final class SFAttachments {
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
@@ -30,6 +34,20 @@ public final class SFAttachments {
     /** FE the suit drained last tick. Written each tick by the suit power ticker; never saved or synced. */
     public static final Supplier<AttachmentType<Long>> LAST_SUIT_DRAIN = ATTACHMENTS.register("last_suit_drain",
         () -> AttachmentType.builder(() -> 0L).build());
+
+    private static final StreamCodec<RegistryFriendlyByteBuf, FlightLimiter> FLIGHT_LIMITER_STREAM_CODEC = StreamCodec.composite(
+        ByteBufCodecs.VAR_INT, FlightLimiter::flownTicks,
+        ByteBufCodecs.VAR_INT, FlightLimiter::cooldownLeft,
+        FlightLimiter::new);
+
+    /**
+     * Continuous-flight limiter state. Never saved (a relog simply ends the cooldown), but synced to the owner so the
+     * {@code stark_fusion:can_fly} condition gives the same answer on the client as on the server.
+     */
+    public static final Supplier<AttachmentType<FlightLimiter>> FLIGHT_LIMITER = ATTACHMENTS.register("flight_limiter",
+        () -> AttachmentType.builder(() -> FlightLimiter.IDLE)
+            .sync((holder, to) -> holder == to, FLIGHT_LIMITER_STREAM_CODEC)
+            .build());
 
     private SFAttachments() {
     }

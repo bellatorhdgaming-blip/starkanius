@@ -7,6 +7,7 @@ import net.neoforged.fml.common.Mod;
 import net.starkfusion.attachment.SFAttachments;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.item.SFItems;
+import net.starkfusion.power.SFPalladiumRegistries;
 import net.starkfusion.recipe.SFRecipeSerializers;
 
 @Mod(StarkFusion.MOD_ID)
@@ -18,6 +19,7 @@ public class StarkFusion {
         SFDataComponents.register(modBus);
         SFItems.register(modBus);
         SFRecipeSerializers.register(modBus);
+        SFPalladiumRegistries.register(modBus);
     }
 
     public static Identifier id(String path) {
