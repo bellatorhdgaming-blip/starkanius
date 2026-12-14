@@ -1,0 +1,22 @@
+package net.starkfusion.recipe;
+
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.starkfusion.StarkFusion;
+
+public final class SFRecipeSerializers {
+    private static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS = DeferredRegister.create(Registries.RECIPE_SERIALIZER, StarkFusion.MOD_ID);
+
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<PalladiumCoreRefuelRecipe>> PALLADIUM_CORE_REFUEL =
+        SERIALIZERS.register("palladium_core_refuel", () -> PalladiumCoreRefuelRecipe.SERIALIZER);
+
+    private SFRecipeSerializers() {
+    }
+
+    public static void register(IEventBus modBus) {
+        SERIALIZERS.register(modBus);
+    }
+}
