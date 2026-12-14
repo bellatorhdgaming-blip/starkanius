@@ -28,6 +28,12 @@
     "chestplate": {
       "components": {
         "stark_fusion:suit_battery": {},
+        "stark_fusion:suit_modules": [
+          "flamethrower",
+          "rocket_booster",
+          "armor_plating"
+        ],
+        "stark_fusion:module_capacity": 4,
         "palladium:render_layers": {
           "chest": [
             "stark_fusion:suit/mark_1_chestplate",

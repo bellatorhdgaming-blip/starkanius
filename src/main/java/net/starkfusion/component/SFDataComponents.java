@@ -2,6 +2,8 @@ package net.starkfusion.component;
 
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.util.ExtraCodecs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -15,6 +17,14 @@ public final class SFDataComponents {
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<SuitBattery>> SUIT_BATTERY = COMPONENTS.registerComponentType(
         "suit_battery", builder -> builder.persistent(SuitBattery.CODEC).networkSynchronized(SuitBattery.STREAM_CODEC));
+
+    /** Modules installed in a suit chestplate. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<SuitModules>> SUIT_MODULES = COMPONENTS.registerComponentType(
+        "suit_modules", builder -> builder.persistent(SuitModules.CODEC).networkSynchronized(SuitModules.STREAM_CODEC));
+
+    /** Module budget of a suit chestplate: the most module cost it can carry. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> MODULE_CAPACITY = COMPONENTS.registerComponentType(
+        "module_capacity", builder -> builder.persistent(ExtraCodecs.NON_NEGATIVE_INT).networkSynchronized(ByteBufCodecs.VAR_INT));
 
     private SFDataComponents() {
     }

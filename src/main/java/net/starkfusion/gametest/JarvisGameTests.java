@@ -199,7 +199,7 @@ public final class JarvisGameTests {
             suitUp(helper, player, mark, 77);
             DataContext context = DataContext.forEntity(player);
             for (String ability : List.of("repulsor", "unibeam")) {
-                Condition condition = keyCondition(helper, mark, ability);
+                Condition condition = keyCondition(helper, ability);
                 setBattery(player, new SuitBattery(5 * ONE_PERCENT, RESERVE));
                 check(helper, condition.test(context), mark + " " + ability + " should work at 5 % stored");
                 setBattery(player, new SuitBattery(5 * ONE_PERCENT - 1, RESERVE));
@@ -209,8 +209,9 @@ public final class JarvisGameTests {
         helper.succeed();
     }
 
-    private static Condition keyCondition(GameTestHelper helper, String mark, String ability) {
-        Identifier file = StarkFusion.id("palladium/power/suit/" + mark + ".json");
+    /** The key-bind condition of a weapon in the shared module power, read from its JSON. */
+    private static Condition keyCondition(GameTestHelper helper, String ability) {
+        Identifier file = StarkFusion.id("palladium/power/suit/modules.json");
         try (Reader reader = helper.getLevel().getServer().getResourceManager().openAsReader(file)) {
             JsonElement conditions = JsonParser.parseReader(reader).getAsJsonObject()
                 .getAsJsonObject("abilities").getAsJsonObject(ability)

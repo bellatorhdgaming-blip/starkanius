@@ -1,0 +1,26 @@
+{
+  "type": "stark_fusion:fabricating",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:iron_ingot",
+      "count": 4
+    },
+    {
+      "ingredient": "minecraft:redstone",
+      "count": 4
+    },
+    {
+      "ingredient": "stark_fusion:palladium_nugget",
+      "count": 2
+    },
+    {
+      "ingredient": "minecraft:glowstone_dust",
+      "count": 4
+    }
+  ],
+  "result": {
+    "id": "stark_fusion:module_repulsor"
+  },
+  "energy": 10000,
+  "time": 100
+}

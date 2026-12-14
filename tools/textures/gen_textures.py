@@ -259,6 +259,39 @@ ICON_PAL = {
 }
 
 
+MODULE = [  # circuit board chip: dark board (b), copper pins (p), gold traces (t), coloured core (g/G)
+    "................",
+    "................",
+    "...p.p.p.p.p....",
+    "..oooooooooooo..",
+    "..obbbbbbbbbbo..",
+    ".pobtttbbtttbop.",
+    "..obtoooooobto..",
+    ".pobtoggggobbop.",
+    "..obboGGggotbo..",
+    ".pobtoggggobto..",
+    "..obtoooooobbop.",
+    ".pobtttbbtttbo..",
+    "..obbbbbbbbbbo..",
+    "..oooooooooooo..",
+    "...p.p.p.p.p....",
+    "................",
+]
+
+MODULE_CORE = {  # module id -> (core, highlight)
+    "flamethrower": ("#e8641e", "#ffd27a"),
+    "rocket_booster": ("#c9c9c9", "#ffffff"),
+    "armor_plating": ("#7b7a75", "#cfd5dc"),
+    "repulsor": ("#43d3ff", "#d9f7ff"),
+    "laser": ("#d81f1a", "#ff9c8f"),
+    "unibeam": ("#9fe8ff", "#ffffff"),
+}
+
+
+def module_pal(core, highlight):
+    return {"o": "#15181d", "b": "#2f5a3a", "p": "#c58b3a", "t": "#d9b44a", "g": core, "G": highlight}
+
+
 def make_items():
     for mark, pal in MARKS.items():
         for piece, rows in (("helmet", HELMET), ("chestplate", CHEST), ("leggings", LEGS), ("boots", BOOTS)):
@@ -269,6 +302,8 @@ def make_items():
     save(grid_icon(IMPLANT, ICON_PAL["implant"], 14), "item", "implant_kit.png")
     save(grid_icon(CHLOROPHYLL, ICON_PAL["chlorophyll"], 15), "item", "chlorophyll_drink.png")
     save(grid_icon(LITHIUM, ICON_PAL["lithium"], 16), "item", "lithium_dioxide.png")
+    for module, (core, highlight) in MODULE_CORE.items():
+        save(grid_icon(MODULE, module_pal(core, highlight), seed_of(module)), "item", f"module_{module}.png")
 
 
 # ---------------------------------------------------------------- charging bench
@@ -490,7 +525,7 @@ def write_json(rel, data):
 
 def make_models():
     for name in ("arc_reactor_mk1", "arc_reactor_mk2", "palladium_core", "implant_kit",
-                 "chlorophyll_drink", "lithium_dioxide"):
+                 "chlorophyll_drink", "lithium_dioxide") + tuple(f"module_{m}" for m in MODULE_CORE):
         write_json(f"models/item/{name}.json",
                    {"parent": "minecraft:item/generated", "textures": {"layer0": f"stark_fusion:item/{name}"}})
         write_json(f"items/{name}.json",

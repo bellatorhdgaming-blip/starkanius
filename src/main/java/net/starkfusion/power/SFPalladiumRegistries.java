@@ -38,6 +38,8 @@ public final class SFPalladiumRegistries {
         CONDITIONS.register("on_backup_power", OnBackupPowerCondition.Serializer::new);
     public static final DeferredHolder<ConditionSerializer<?>, HasSuitPowerCondition.Serializer> HAS_SUIT_POWER =
         CONDITIONS.register("has_suit_power", HasSuitPowerCondition.Serializer::new);
+    public static final DeferredHolder<ConditionSerializer<?>, HasModuleCondition.Serializer> HAS_MODULE =
+        CONDITIONS.register("has_module", HasModuleCondition.Serializer::new);
 
     public static final DeferredHolder<ActionSerializer<?>, DrainSuitPowerAction.Serializer> DRAIN_SUIT_POWER =
         ACTIONS.register("drain_suit_power", DrainSuitPowerAction.Serializer::new);

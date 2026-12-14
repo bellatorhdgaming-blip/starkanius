@@ -1,0 +1,303 @@
+{
+  "icon": {
+    "type": "palladium:item_in_slot",
+    "slot": "chest"
+  },
+  "name": {
+    "translate": "palladium.power.stark_fusion.suit.modules"
+  },
+  "abilities": {
+    "repulsor": {
+      "type": "palladium:blast",
+      "beam_renderer": "stark_fusion:repulsor",
+      "damage": 6.0,
+      "max_distance": 32.0,
+      "speed": 3.0,
+      "properties": {
+        "title": {
+          "translate": "palladium.ability.stark_fusion.suit.repulsor"
+        },
+        "description": {
+          "translate": "palladium.ability.stark_fusion.suit.repulsor.description"
+        },
+        "icon": "minecraft:light_blue_dye",
+        "list_index": 0
+      },
+      "state": {
+        "unlocking": {
+          "type": "stark_fusion:has_module",
+          "module": "repulsor"
+        },
+        "enabling": {
+          "type": "palladium:key_bind",
+          "behaviour": "activation",
+          "cooldown": 10,
+          "conditions": {
+            "type": "stark_fusion:has_suit_power",
+            "amount": 2000,
+            "percent": 5
+          }
+        }
+      }
+    },
+    "repulsor_power": {
+      "type": "palladium:action",
+      "first_tick_action": [
+        {
+          "type": "stark_fusion:drain_suit_power",
+          "amount": 2000
+        }
+      ],
+      "properties": {
+        "hidden_in_gui": true,
+        "hidden_in_bar": true
+      },
+      "state": {
+        "unlocking": {
+          "type": "stark_fusion:has_module",
+          "module": "repulsor"
+        },
+        "enabling": {
+          "type": "palladium:ability_enabled",
+          "ability": "repulsor"
+        }
+      }
+    },
+    "unibeam": {
+      "type": "palladium:blast",
+      "beam_renderer": "stark_fusion:unibeam",
+      "damage": 16.0,
+      "max_distance": 48.0,
+      "speed": 4.0,
+      "length": 8.0,
+      "properties": {
+        "title": {
+          "translate": "palladium.ability.stark_fusion.suit.unibeam"
+        },
+        "description": {
+          "translate": "palladium.ability.stark_fusion.suit.unibeam.description"
+        },
+        "icon": "minecraft:beacon",
+        "list_index": 1
+      },
+      "state": {
+        "unlocking": {
+          "type": "stark_fusion:has_module",
+          "module": "unibeam"
+        },
+        "enabling": {
+          "type": "palladium:key_bind",
+          "behaviour": "activation",
+          "cooldown": 60,
+          "conditions": {
+            "type": "stark_fusion:has_suit_power",
+            "amount": 10000,
+            "percent": 5
+          }
+        }
+      }
+    },
+    "unibeam_power": {
+      "type": "palladium:action",
+      "first_tick_action": [
+        {
+          "type": "stark_fusion:drain_suit_power",
+          "amount": 10000
+        }
+      ],
+      "properties": {
+        "hidden_in_gui": true,
+        "hidden_in_bar": true
+      },
+      "state": {
+        "unlocking": {
+          "type": "stark_fusion:has_module",
+          "module": "unibeam"
+        },
+        "enabling": {
+          "type": "palladium:ability_enabled",
+          "ability": "unibeam"
+        }
+      }
+    },
+    "laser": {
+      "type": "palladium:beam",
+      "beam_renderer": "stark_fusion:laser",
+      "damage": 3.0,
+      "max_distance": 16.0,
+      "properties": {
+        "title": {
+          "translate": "palladium.ability.stark_fusion.suit.laser"
+        },
+        "description": {
+          "translate": "palladium.ability.stark_fusion.suit.laser.description"
+        },
+        "icon": "minecraft:red_dye",
+        "list_index": 2
+      },
+      "state": {
+        "unlocking": {
+          "type": "stark_fusion:has_module",
+          "module": "laser"
+        },
+        "enabling": {
+          "type": "palladium:key_bind",
+          "behaviour": "held",
+          "conditions": {
+            "type": "stark_fusion:has_suit_power",
+            "amount": 300
+          }
+        }
+      }
+    },
+    "laser_power": {
+      "type": "palladium:action",
+      "action": [
+        {
+          "type": "stark_fusion:drain_suit_power",
+          "amount": 300
+        }
+      ],
+      "properties": {
+        "hidden_in_gui": true,
+        "hidden_in_bar": true
+      },
+      "state": {
+        "unlocking": {
+          "type": "stark_fusion:has_module",
+          "module": "laser"
+        },
+        "enabling": {
+          "type": "palladium:ability_enabled",
+          "ability": "laser"
+        }
+      }
+    },
+    "flamethrower": {
+      "type": "palladium:beam",
+      "beam_renderer": "stark_fusion:flamethrower",
+      "damage": 2.0,
+      "max_distance": 6.0,
+      "set_on_fire_ticks": 100,
+      "cause_fire": true,
+      "properties": {
+        "title": {
+          "translate": "palladium.ability.stark_fusion.suit.flamethrower"
+        },
+        "description": {
+          "translate": "palladium.ability.stark_fusion.suit.flamethrower.description"
+        },
+        "icon": "minecraft:blaze_powder",
+        "list_index": 3
+      },
+      "state": {
+        "unlocking": {
+          "type": "stark_fusion:has_module",
+          "module": "flamethrower"
+        },
+        "enabling": {
+          "type": "palladium:key_bind",
+          "behaviour": "held",
+          "conditions": {
+            "type": "stark_fusion:has_suit_power",
+            "amount": 150
+          }
+        }
+      }
+    },
+    "flamethrower_fuel": {
+      "type": "palladium:action",
+      "action": [
+        {
+          "type": "stark_fusion:drain_suit_power",
+          "amount": 150
+        }
+      ],
+      "properties": {
+        "hidden_in_gui": true,
+        "hidden_in_bar": true
+      },
+      "state": {
+        "unlocking": {
+          "type": "stark_fusion:has_module",
+          "module": "flamethrower"
+        },
+        "enabling": {
+          "type": "palladium:ability_enabled",
+          "ability": "flamethrower"
+        }
+      }
+    },
+    "rocket_booster": {
+      "type": "palladium:action",
+      "first_tick_action": [
+        {
+          "type": "stark_fusion:drain_suit_power",
+          "amount": 5000
+        },
+        {
+          "type": "stark_fusion:launch",
+          "velocity": 1.2
+        }
+      ],
+      "properties": {
+        "title": {
+          "translate": "palladium.ability.stark_fusion.suit.rocket_booster"
+        },
+        "description": {
+          "translate": "palladium.ability.stark_fusion.suit.rocket_booster.description"
+        },
+        "icon": "minecraft:firework_rocket",
+        "list_index": 4
+      },
+      "state": {
+        "unlocking": {
+          "type": "stark_fusion:has_module",
+          "module": "rocket_booster"
+        },
+        "enabling": {
+          "type": "palladium:key_bind",
+          "behaviour": "activation",
+          "cooldown": 40,
+          "conditions": {
+            "type": "stark_fusion:has_suit_power",
+            "amount": 5000
+          }
+        }
+      }
+    },
+    "armor_plating": {
+      "type": "palladium:attribute_modifier",
+      "modifiers": [
+        {
+          "attribute": "minecraft:armor",
+          "id": "stark_fusion:armor_plating",
+          "amount": 3.0,
+          "operation": "add_value"
+        },
+        {
+          "attribute": "minecraft:armor_toughness",
+          "id": "stark_fusion:armor_plating_toughness",
+          "amount": 1.0,
+          "operation": "add_value"
+        }
+      ],
+      "properties": {
+        "title": {
+          "translate": "palladium.ability.stark_fusion.suit.armor_plating"
+        },
+        "description": {
+          "translate": "palladium.ability.stark_fusion.suit.armor_plating.description"
+        },
+        "icon": "minecraft:iron_chestplate",
+        "hidden_in_bar": true
+      },
+      "state": {
+        "unlocking": {
+          "type": "stark_fusion:has_module",
+          "module": "armor_plating"
+        }
+      }
+    }
+  }
+}

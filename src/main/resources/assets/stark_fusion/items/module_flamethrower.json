@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "stark_fusion:item/module_flamethrower"
+  }
+}

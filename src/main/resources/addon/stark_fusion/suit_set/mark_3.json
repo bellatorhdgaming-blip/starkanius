@@ -34,6 +34,12 @@
     "chestplate": {
       "components": {
         "stark_fusion:suit_battery": {},
+        "stark_fusion:suit_modules": [
+          "repulsor",
+          "unibeam",
+          "armor_plating"
+        ],
+        "stark_fusion:module_capacity": 7,
         "palladium:render_layers": {
           "chest": [
             "stark_fusion:suit/mark_3_chestplate",

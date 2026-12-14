@@ -69,103 +69,6 @@
         ]
       }
     },
-    "repulsor": {
-      "type": "palladium:blast",
-      "beam_renderer": "stark_fusion:repulsor",
-      "damage": 6.0,
-      "max_distance": 32.0,
-      "speed": 3.0,
-      "properties": {
-        "title": {
-          "translate": "palladium.ability.stark_fusion.suit.repulsor"
-        },
-        "description": {
-          "translate": "palladium.ability.stark_fusion.suit.repulsor.description"
-        },
-        "icon": "minecraft:light_blue_dye",
-        "list_index": 0
-      },
-      "state": {
-        "enabling": {
-          "type": "palladium:key_bind",
-          "behaviour": "activation",
-          "cooldown": 10,
-          "conditions": {
-            "type": "stark_fusion:has_suit_power",
-            "amount": 2000,
-            "percent": 5
-          }
-        }
-      }
-    },
-    "repulsor_power": {
-      "type": "palladium:action",
-      "first_tick_action": [
-        {
-          "type": "stark_fusion:drain_suit_power",
-          "amount": 2000
-        }
-      ],
-      "properties": {
-        "hidden_in_gui": true,
-        "hidden_in_bar": true
-      },
-      "state": {
-        "enabling": {
-          "type": "palladium:ability_enabled",
-          "ability": "repulsor"
-        }
-      }
-    },
-    "unibeam": {
-      "type": "palladium:blast",
-      "beam_renderer": "stark_fusion:unibeam",
-      "damage": 16.0,
-      "max_distance": 48.0,
-      "speed": 4.0,
-      "length": 8.0,
-      "properties": {
-        "title": {
-          "translate": "palladium.ability.stark_fusion.suit.unibeam"
-        },
-        "description": {
-          "translate": "palladium.ability.stark_fusion.suit.unibeam.description"
-        },
-        "icon": "minecraft:beacon",
-        "list_index": 1
-      },
-      "state": {
-        "enabling": {
-          "type": "palladium:key_bind",
-          "behaviour": "activation",
-          "cooldown": 60,
-          "conditions": {
-            "type": "stark_fusion:has_suit_power",
-            "amount": 10000,
-            "percent": 5
-          }
-        }
-      }
-    },
-    "unibeam_power": {
-      "type": "palladium:action",
-      "first_tick_action": [
-        {
-          "type": "stark_fusion:drain_suit_power",
-          "amount": 10000
-        }
-      ],
-      "properties": {
-        "hidden_in_gui": true,
-        "hidden_in_bar": true
-      },
-      "state": {
-        "enabling": {
-          "type": "palladium:ability_enabled",
-          "ability": "unibeam"
-        }
-      }
-    },
     "reroute_everything": {
       "type": "stark_fusion:reroute_power",
       "properties": {
@@ -176,7 +79,7 @@
           "translate": "palladium.ability.stark_fusion.suit.reroute_everything.description"
         },
         "icon": "minecraft:redstone_block",
-        "list_index": 2
+        "list_index": 0
       },
       "state": {
         "enabling": {

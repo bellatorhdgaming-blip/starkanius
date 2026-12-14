@@ -1,0 +1,26 @@
+{
+  "type": "stark_fusion:fabricating",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:iron_ingot",
+      "count": 4
+    },
+    {
+      "ingredient": "minecraft:redstone",
+      "count": 4
+    },
+    {
+      "ingredient": "stark_fusion:palladium_nugget",
+      "count": 2
+    },
+    {
+      "ingredient": "minecraft:iron_block",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "stark_fusion:module_armor_plating"
+  },
+  "energy": 10000,
+  "time": 100
+}
