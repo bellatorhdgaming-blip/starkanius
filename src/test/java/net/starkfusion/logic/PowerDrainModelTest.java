@@ -22,6 +22,12 @@ class PowerDrainModelTest {
     }
 
     @Test
+    void glideIsCheap() {
+        assertEquals(10L, PowerDrainModel.glideDrainPerTick());
+        assertTrue(PowerDrainModel.glideDrainPerTick() < PowerDrainModel.flightDrainPerTick(false));
+    }
+
+    @Test
     void t1ForcesCooldownAfter200Ticks() {
         FlightLimiter limiter = FlightLimiter.IDLE;
         for (int i = 0; i < 199; i++) {

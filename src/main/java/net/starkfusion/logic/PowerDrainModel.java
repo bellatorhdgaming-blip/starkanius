@@ -7,6 +7,9 @@ public final class PowerDrainModel {
     /** FE per tick while climbing. */
     public static final long ASCENDING_FLIGHT_DRAIN = 200L;
 
+    /** FE per tick while gliding down on the emergency reserve. */
+    public static final long GLIDE_DRAIN = 10L;
+
     private PowerDrainModel() {
     }
 
@@ -17,5 +20,10 @@ public final class PowerDrainModel {
 
     public static long flightDrainPerTick(boolean ascending) {
         return ascending ? ASCENDING_FLIGHT_DRAIN : FLIGHT_DRAIN;
+    }
+
+    /** Gliding on backup power: cheap, so the 2 % reserve is enough to get down and land. */
+    public static long glideDrainPerTick() {
+        return GLIDE_DRAIN;
     }
 }

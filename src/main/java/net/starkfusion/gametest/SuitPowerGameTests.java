@@ -29,7 +29,9 @@ import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
 import net.starkfusion.item.SFItems;
 import net.starkfusion.logic.FlightLimiter;
+import net.starkfusion.logic.PowerDrainModel;
 import net.starkfusion.logic.ReactorTier;
+import net.starkfusion.logic.SuitBatteryMath;
 import net.starkfusion.power.CanFlyCondition;
 import net.starkfusion.power.OnBackupPowerCondition;
 import net.starkfusion.power.ReactorResolver;
@@ -62,6 +64,8 @@ public final class SuitPowerGameTests {
         add(event, data, "removing_chestplate_keeps_battery_on_item", SuitPowerGameTests::removingChestplateKeepsBatteryOnItem);
         add(event, data, "cost_blocks_ability_when_empty", SuitPowerGameTests::costBlocksAbilityWhenEmpty);
         add(event, data, "conditions_and_values_follow_battery", SuitPowerGameTests::conditionsAndValuesFollowBattery);
+        add(event, data, "t1_reserve_glides_150_ticks", SuitPowerGameTests::t1ReserveGlides150Ticks);
+        add(event, data, "no_reactor_keeps_stored_power", SuitPowerGameTests::noReactorKeepsStoredPower);
         add(event, data, "palladium_ids_decode", SuitPowerGameTests::palladiumIdsDecode);
     }
 
@@ -230,5 +234,35 @@ public final class SuitPowerGameTests {
     private static <T> T decode(GameTestHelper helper, Codec<T> codec, String json) {
         return codec.parse(JsonOps.INSTANCE, JsonParser.parseString(json))
             .getOrThrow(error -> helper.assertionException(Component.literal("could not decode " + json + ": " + error)));
+    }
+
+    /**
+     * Mock players cannot enter Palladium flight, so this drives the ticker's drain step with flying = true directly.
+     * Armor 0 isolates the glide cost; base drain for armor comes on top.
+     */
+    private static void t1ReserveGlides150Ticks(GameTestHelper helper) {
+        long reserve = SuitBatteryMath.reserveSize(ReactorTier.T1_CAVE.capacity());
+        check(helper, reserve == 2_000L, "T1 reserve should be 2000 FE, got " + reserve);
+        SuitBattery battery = new SuitBattery(0L, reserve);
+        int ticks = 0;
+        while (battery.reserve() > 0L) {
+            battery = SuitPowerTicker.drain(battery, true, false, 0);
+            ticks++;
+        }
+        check(helper, ticks >= 150, "T1 reserve should glide at least 150 ticks, lasted " + ticks);
+        check(helper, SuitPowerTicker.drain(new SuitBattery(500L, reserve), true, false, 0).equals(
+                new SuitBattery(500L - PowerDrainModel.flightDrainPerTick(false), reserve)),
+            "powered flight must pay the full rate from stored power and leave the reserve alone");
+        helper.succeed();
+    }
+
+    private static void noReactorKeepsStoredPower(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemSlot(EquipmentSlot.CHEST, suitChest(new SuitBattery(5_000L, 300L)));
+        run(player, 20);
+        long expected = 5_000L - 20L * PowerDrainModel.baseDrainPerTick(player.getArmorValue());
+        check(helper, battery(player).equals(new SuitBattery(expected, 300L)),
+            "a suit without reactor must keep its charge (minus base drain), got " + battery(player));
+        helper.succeed();
     }
 }

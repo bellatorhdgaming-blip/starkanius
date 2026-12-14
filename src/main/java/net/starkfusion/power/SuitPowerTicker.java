@@ -53,16 +53,12 @@ public final class SuitPowerTicker {
         ReactorTier tier = core.tier();
         long capacity = tier.capacity();
         long charge = core.isDepleted() ? 0L : tier.chargePerTick();
-        SuitBattery charged = battery.clampToCapacity(capacity).charge(charge, capacity);
+        SuitBattery charged = charge(battery, charge, capacity);
 
         EntityFlightHandler flight = EntityFlightHandler.get(player);
         boolean flying = flight != null && flight.isFlying();
         boolean onBackup = charged.stored() == 0L;
-        long flightDrain = flying ? PowerDrainModel.flightDrainPerTick(player.getKnownMovement().y > 0.0) : 0L;
-        // Powered flight is paid from stored energy only; on backup power the reserve keeps the glide and the HUD alive.
-        SuitBattery drained = charged
-            .drain(flightDrain, onBackup)
-            .drain(PowerDrainModel.baseDrainPerTick(player.getArmorValue()), true);
+        SuitBattery drained = drain(charged, flying, player.getKnownMovement().y > 0.0, player.getArmorValue());
         setLastDrain(player, total(charged) - total(drained));
         if (!drained.equals(battery)) {
             chest.set(SFDataComponents.SUIT_BATTERY.get(), drained);
@@ -100,6 +96,32 @@ public final class SuitPowerTicker {
         }
     }
 
+    /**
+     * Adds reactor charge. Without a reactor (capacity 0) the battery is left untouched rather than emptied, and it is
+     * only trimmed when its contents exceed a smaller reactor's capacity.
+     */
+    static SuitBattery charge(SuitBattery battery, long amount, long capacity) {
+        if (capacity <= 0L) {
+            return battery;
+        }
+        SuitBattery fitted = total(battery) > capacity ? battery.clampToCapacity(capacity) : battery;
+        return amount > 0L ? fitted.charge(amount, capacity) : fitted;
+    }
+
+    /**
+     * One tick of drain. Powered flight is paid from stored energy only; on backup power (stored == 0) the flight is a
+     * cheap glide paid from the reserve. Base drain may always use the reserve, since it keeps the HUD alive.
+     */
+    public static SuitBattery drain(SuitBattery battery, boolean flying, boolean ascending, int armorPoints) {
+        boolean onBackup = battery.stored() == 0L;
+        long flightDrain = !flying ? 0L
+            : onBackup ? PowerDrainModel.glideDrainPerTick()
+            : PowerDrainModel.flightDrainPerTick(ascending);
+        return battery
+            .drain(flightDrain, onBackup)
+            .drain(PowerDrainModel.baseDrainPerTick(armorPoints), true);
+    }
+
     /** The chest item's suit battery, or {@code null} when the entity wears no powered suit. */
     public static SuitBattery chestBattery(LivingEntity entity) {
         return entity.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.SUIT_BATTERY.get());
@@ -122,6 +144,7 @@ public final class SuitPowerTicker {
     }
 
     private static boolean mayFly(SuitBattery battery, FlightLimiter limiter, ReactorTier tier) {
+        // Intentional: the reserve glide ignores the T1 cooldown, because landing safely matters more than the limit.
         return battery.stored() > 0L ? limiter.canFly(tier) : battery.reserve() > 0L;
     }
 
