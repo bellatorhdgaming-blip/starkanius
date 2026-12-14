@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "stark_fusion:suit_upgrade",
   "category": "equipment",
   "pattern": [
     " P ",
@@ -10,6 +10,7 @@
     "P": "stark_fusion:palladium_ingot",
     "X": "stark_fusion:mark_1_chestplate"
   },
+  "base": "stark_fusion:mark_1_chestplate",
   "result": {
     "id": "stark_fusion:mark_2_chestplate"
   }

@@ -24,6 +24,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.GameType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -84,6 +86,7 @@ public final class SuitSetGameTests {
         add(event, data, "mark2_flight_follows_battery", SuitSetGameTests::mark2FlightFollowsBattery);
         add(event, data, "palladium_content_loads", SuitSetGameTests::palladiumContentLoads);
         add(event, data, "suit_ability_parts_decode_and_work", SuitSetGameTests::suitAbilityPartsDecodeAndWork);
+        add(event, data, "upgrade_keeps_reactor_and_battery", SuitSetGameTests::upgradeKeepsReactorAndBattery);
     }
 
     private static void add(RegisterGameTestsEvent event, TestData<Holder<TestEnvironmentDefinition<?>>> data,
@@ -348,6 +351,48 @@ public final class SuitSetGameTests {
 
         check(helper, decode(helper, Ability.CODEC, "{\"type\":\"stark_fusion:reroute_power\"}") instanceof RerouteAbility,
             "reroute_power ability id");
+        helper.succeed();
+    }
+
+    /** Crafts {@code recipe} from a 3x3 grid with {@code base} in the middle and {@code material} on the four sides. */
+    private static ItemStack upgrade(GameTestHelper helper, String recipe, ItemStack base, Item material) {
+        RecipeHolder<?> holder = helper.getLevel().getServer().getRecipeManager()
+            .byKey(ResourceKey.create(Registries.RECIPE, StarkFusion.id(recipe))).orElse(null);
+        check(helper, holder != null && holder.value() instanceof CraftingRecipe, "recipe stark_fusion:" + recipe + " missing");
+        CraftingRecipe crafting = (CraftingRecipe) holder.value();
+        ItemStack m = new ItemStack(material);
+        CraftingInput input = CraftingInput.of(3, 3, List.of(
+            ItemStack.EMPTY, m.copy(), ItemStack.EMPTY,
+            m.copy(), base, m.copy(),
+            ItemStack.EMPTY, m.copy(), ItemStack.EMPTY));
+        check(helper, crafting.matches(input, helper.getLevel()), recipe + " should match its grid");
+        return crafting.assemble(input);
+    }
+
+    private static void upgradeKeepsReactorAndBattery(GameTestHelper helper) {
+        ArcReactorData reactor = new ArcReactorData(ReactorTier.T2_PALLADIUM, 1_234);
+        SuitBattery charge = new SuitBattery(250_000L, 8_000L);
+        ItemStack mark1 = new ItemStack(piece(helper, "mark_1", "chestplate"));
+        mark1.set(SFDataComponents.ARC_REACTOR.get(), reactor);
+        mark1.set(SFDataComponents.SUIT_BATTERY.get(), charge);
+
+        ItemStack mark2 = upgrade(helper, "mark_2_chestplate", mark1, SFItems.PALLADIUM_INGOT.get());
+        check(helper, mark2.is(piece(helper, "mark_2", "chestplate")), "Mark I chestplate + palladium should give Mark II, got " + mark2);
+        check(helper, reactor.equals(mark2.get(SFDataComponents.ARC_REACTOR.get())), "mounted reactor must survive the upgrade, got "
+            + mark2.get(SFDataComponents.ARC_REACTOR.get()));
+        check(helper, charge.equals(mark2.get(SFDataComponents.SUIT_BATTERY.get())), "battery charge must survive the upgrade, got "
+            + mark2.get(SFDataComponents.SUIT_BATTERY.get()));
+
+        ItemStack mark3 = upgrade(helper, "mark_3_chestplate", mark2, Items.GOLD_INGOT);
+        check(helper, mark3.is(piece(helper, "mark_3", "chestplate"))
+                && reactor.equals(mark3.get(SFDataComponents.ARC_REACTOR.get()))
+                && charge.equals(mark3.get(SFDataComponents.SUIT_BATTERY.get())),
+            "Mark II -> III keeps reactor and battery too, got " + mark3);
+
+        ItemStack plain = upgrade(helper, "mark_2_chestplate", new ItemStack(piece(helper, "mark_1", "chestplate")),
+            SFItems.PALLADIUM_INGOT.get());
+        check(helper, !plain.has(SFDataComponents.ARC_REACTOR.get()) && SuitBattery.EMPTY.equals(plain.get(SFDataComponents.SUIT_BATTERY.get())),
+            "an empty Mark I gives a plain Mark II, got " + plain);
         helper.succeed();
     }
 }

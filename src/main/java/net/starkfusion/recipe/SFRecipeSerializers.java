@@ -19,6 +19,9 @@ public final class SFRecipeSerializers {
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<UnmountReactorRecipe>> UNMOUNT_REACTOR =
         SERIALIZERS.register("unmount_reactor", () -> UnmountReactorRecipe.SERIALIZER);
 
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<SuitUpgradeRecipe>> SUIT_UPGRADE =
+        SERIALIZERS.register("suit_upgrade", () -> SuitUpgradeRecipe.SERIALIZER);
+
     private SFRecipeSerializers() {
     }
 
