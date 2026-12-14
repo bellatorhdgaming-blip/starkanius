@@ -2,6 +2,7 @@ package net.starkfusion.recipe;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -22,10 +23,19 @@ public final class SFRecipeSerializers {
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<SuitUpgradeRecipe>> SUIT_UPGRADE =
         SERIALIZERS.register("suit_upgrade", () -> SuitUpgradeRecipe.SERIALIZER);
 
+    private static final DeferredRegister<RecipeType<?>> TYPES = DeferredRegister.create(Registries.RECIPE_TYPE, StarkFusion.MOD_ID);
+
+    public static final DeferredHolder<RecipeType<?>, RecipeType<FabricatingRecipe>> FABRICATING_TYPE =
+        TYPES.register("fabricating", () -> RecipeType.<FabricatingRecipe>simple(StarkFusion.id("fabricating")));
+
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<FabricatingRecipe>> FABRICATING =
+        SERIALIZERS.register("fabricating", () -> FabricatingRecipe.SERIALIZER);
+
     private SFRecipeSerializers() {
     }
 
     public static void register(IEventBus modBus) {
         SERIALIZERS.register(modBus);
+        TYPES.register(modBus);
     }
 }
