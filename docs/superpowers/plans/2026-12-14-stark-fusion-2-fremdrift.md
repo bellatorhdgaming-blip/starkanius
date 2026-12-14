@@ -26,3 +26,6 @@ T2 base=b1b843e implementer=a99b29914a8cc4df5 (sonnet). Ruling F: generator reci
 - Controller commit 81c81d9 (guide + fremdrift copy) landed between T2 base b1b843e and T2 work; T2 review package must exclude it (use base 81c81d9 if implementer commits after it).
 - T2 implementer commit amended to b94aa6c (base 81c81d9). Deferred: gen_textures.py still has legacy make_armor step writing textures/entity/equipment — remove in T4 (touches gen_textures). Generator got FACING property (accepted: front texture).
 Task 2: complete (commits 81c81d9..b94aa6c, review clean). Minors deferred: no RED run; burn wasted when nearly full; literal FE tooltip; FQN style; no persistence test; verify fuel drops on break.
+T3 base=251e862 implementer=a5073a7f8b1937943 (sonnet)
+- T3 amended to 2cf73b6. Note for T4: matcher leaves surplus in slots (5 gold vs need 4 → 1 stays); recipeBookCategory placeholder CRAFTING_MISC.
+Task 3: complete (commits 251e862..2cf73b6, review clean). Minors deferred: ctor throws vs DataResult; StreamCodec no bounds; matcher multi-ingredient/order/needed=0 tests.
