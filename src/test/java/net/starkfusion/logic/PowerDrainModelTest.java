@@ -66,4 +66,12 @@ class PowerDrainModelTest {
         }
         assertEquals(FlightLimiter.IDLE, limiter);
     }
+
+    @Test
+    void groundedKeepsCoolingDown() {
+        FlightLimiter cooling = new FlightLimiter(0, 100);
+        assertEquals(new FlightLimiter(0, 99), cooling.grounded());
+        assertEquals(FlightLimiter.IDLE, new FlightLimiter(0, 1).grounded());
+        assertEquals(FlightLimiter.IDLE, new FlightLimiter(150, 0).grounded());
+    }
 }

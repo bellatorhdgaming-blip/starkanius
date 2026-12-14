@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
 import net.starkfusion.item.SFItems;
@@ -45,10 +44,9 @@ public class SuitPowerCost extends Cost {
 
     @Override
     public void consumeCurrency(LivingEntity entity) {
-        ItemStack chest = entity.getItemBySlot(EquipmentSlot.CHEST);
-        SuitBattery battery = chest.get(SFDataComponents.SUIT_BATTERY.get());
+        SuitBattery battery = SuitPowerTicker.chestBattery(entity);
         if (battery != null) {
-            chest.set(SFDataComponents.SUIT_BATTERY.get(), battery.drain(amount, false));
+            entity.getItemBySlot(EquipmentSlot.CHEST).set(SFDataComponents.SUIT_BATTERY.get(), battery.drain(amount, false));
         }
     }
 

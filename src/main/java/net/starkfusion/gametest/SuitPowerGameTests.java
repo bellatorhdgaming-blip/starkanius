@@ -14,6 +14,7 @@ import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -66,6 +67,9 @@ public final class SuitPowerGameTests {
         add(event, data, "conditions_and_values_follow_battery", SuitPowerGameTests::conditionsAndValuesFollowBattery);
         add(event, data, "t1_reserve_glides_150_ticks", SuitPowerGameTests::t1ReserveGlides150Ticks);
         add(event, data, "no_reactor_keeps_stored_power", SuitPowerGameTests::noReactorKeepsStoredPower);
+        add(event, data, "t2_charged_suit_on_t1_implant_keeps_energy", SuitPowerGameTests::t2ChargedSuitOnT1ImplantKeepsEnergy);
+        add(event, data, "over_capacity_suit_trimmed_to_full", SuitPowerGameTests::overCapacitySuitTrimmedToFull);
+        add(event, data, "removing_suit_does_not_skip_cooldown", SuitPowerGameTests::removingSuitDoesNotSkipCooldown);
         add(event, data, "palladium_ids_decode", SuitPowerGameTests::palladiumIdsDecode);
     }
 
@@ -258,11 +262,49 @@ public final class SuitPowerGameTests {
 
     private static void noReactorKeepsStoredPower(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        // Mock players never tick, so equipment armor is not applied; set the attribute so base drain is exercised.
+        player.getAttribute(Attributes.ARMOR).setBaseValue(8.0);
+        check(helper, player.getArmorValue() == 8, "armor should be 8, got " + player.getArmorValue());
         player.setItemSlot(EquipmentSlot.CHEST, suitChest(new SuitBattery(5_000L, 300L)));
         run(player, 20);
-        long expected = 5_000L - 20L * PowerDrainModel.baseDrainPerTick(player.getArmorValue());
-        check(helper, battery(player).equals(new SuitBattery(expected, 300L)),
-            "a suit without reactor must keep its charge (minus base drain), got " + battery(player));
+        check(helper, battery(player).equals(new SuitBattery(4_960L, 300L)),
+            "a suit without reactor must keep its charge minus 20 ticks of 2 FE base drain, got " + battery(player));
+        helper.succeed();
+    }
+
+    private static void t2ChargedSuitOnT1ImplantKeepsEnergy(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ReactorResolver.setImplant(player, reactor(SFItems.ARC_REACTOR_MK1.get(), ReactorTier.T1_CAVE, 0));
+        player.setItemSlot(EquipmentSlot.CHEST, suitChest(new SuitBattery(10_000L, 8_000L)));
+        run(player, 1);
+        check(helper, battery(player).equals(new SuitBattery(16_020L, 2_000L)),
+            "excess reserve should move to stored and then charge 20, got " + battery(player));
+        helper.succeed();
+    }
+
+    private static void overCapacitySuitTrimmedToFull(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ReactorResolver.setImplant(player, reactor(SFItems.ARC_REACTOR_MK1.get(), ReactorTier.T1_CAVE, 0));
+        player.setItemSlot(EquipmentSlot.CHEST, suitChest(new SuitBattery(392_000L, 8_000L)));
+        run(player, 1);
+        check(helper, battery(player).equals(new SuitBattery(98_000L, 2_000L)),
+            "a full T2 battery on a T1 reactor should be trimmed to a full T1 battery, got " + battery(player));
+        helper.succeed();
+    }
+
+    private static void removingSuitDoesNotSkipCooldown(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ReactorResolver.setImplant(player, reactor(SFItems.ARC_REACTOR_MK1.get(), ReactorTier.T1_CAVE, 0));
+        ItemStack chest = suitChest(new SuitBattery(1_000L, 0L));
+        player.setData(SFAttachments.FLIGHT_LIMITER.get(), new FlightLimiter(0, 100));
+        player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+        run(player, 10);
+        FlightLimiter limiter = player.getData(SFAttachments.FLIGHT_LIMITER.get());
+        check(helper, limiter.equals(new FlightLimiter(0, 90)), "cooldown should keep counting down without a suit, got " + limiter);
+        player.setItemSlot(EquipmentSlot.CHEST, chest);
+        check(helper, !SuitPowerTicker.canFly(player), "cooldown still blocks flight when the suit goes back on");
+        run(player, 90);
+        check(helper, SuitPowerTicker.canFly(player), "flight allowed once the cooldown has run out");
         helper.succeed();
     }
 }

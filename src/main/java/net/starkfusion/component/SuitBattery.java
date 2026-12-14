@@ -59,6 +59,13 @@ public record SuitBattery(long stored, long reserve) {
         return SuitBatteryMath.percent(asCharge(), capacity);
     }
 
+    /** See {@link SuitBatteryMath#rebalance}: fits the battery to a capacity without losing energy that still fits. */
+    public SuitBattery rebalance(long capacity) {
+        Charge c = asCharge();
+        Charge r = SuitBatteryMath.rebalance(c, capacity);
+        return r == c ? this : of(r);
+    }
+
     public SuitBattery clampToCapacity(long capacity) {
         return of(SuitBatteryMath.clampToCapacity(asCharge(), capacity));
     }

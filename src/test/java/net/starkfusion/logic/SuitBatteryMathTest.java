@@ -1,6 +1,7 @@
 package net.starkfusion.logic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import net.starkfusion.logic.SuitBatteryMath.Charge;
 import org.junit.jupiter.api.Test;
@@ -65,5 +66,36 @@ class SuitBatteryMathTest {
     @Test
     void reserveSizeIsTwoPercent() {
         assertEquals(8_000L, SuitBatteryMath.reserveSize(CAP));
+    }
+
+    private static final long T1_CAP = ReactorTier.T1_CAVE.capacity();
+
+    @Test
+    void rebalanceMovesExcessReserveIntoStored() {
+        // A T2-charged suit on a T1 reactor: reserve 8 000 > T1 reserve 2 000, total 18 000 fits.
+        assertEquals(new Charge(16_000L, 2_000L), SuitBatteryMath.rebalance(new Charge(10_000L, 8_000L), T1_CAP));
+    }
+
+    @Test
+    void rebalanceNeverLosesEnergyWithinCapacity() {
+        Charge b = new Charge(97_000L, 3_000L);
+        Charge r = SuitBatteryMath.rebalance(b, T1_CAP);
+        assertEquals(b.total(), r.total());
+        assertEquals(new Charge(98_000L, 2_000L), r);
+        Charge overStored = new Charge(99_000L, 500L);
+        assertEquals(new Charge(98_000L, 1_500L), SuitBatteryMath.rebalance(overStored, T1_CAP));
+    }
+
+    @Test
+    void rebalanceLeavesFittingBatteryAlone() {
+        Charge b = new Charge(0L, 300L);
+        assertSame(b, SuitBatteryMath.rebalance(b, T1_CAP));
+        assertSame(b, SuitBatteryMath.rebalance(b, 0L));
+    }
+
+    @Test
+    void rebalanceTrimsOverCapacityToFull() {
+        assertEquals(new Charge(98_000L, 2_000L), SuitBatteryMath.rebalance(new Charge(392_000L, 8_000L), T1_CAP));
+        assertEquals(new Charge(98_000L, 2_000L), SuitBatteryMath.rebalance(new Charge(100_500L, 0L), T1_CAP));
     }
 }

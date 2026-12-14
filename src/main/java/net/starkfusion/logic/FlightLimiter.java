@@ -31,6 +31,11 @@ public record FlightLimiter(int flownTicks, int cooldownLeft) {
         return flown >= max ? new FlightLimiter(0, tier.flightCooldownTicks()) : new FlightLimiter(flown, 0);
     }
 
+    /** State after one tick with no suit worn: a running cooldown keeps counting down, nothing else carries over. */
+    public FlightLimiter grounded() {
+        return cooldownLeft > 0 ? new FlightLimiter(0, cooldownLeft - 1) : IDLE;
+    }
+
     public boolean canFly(ReactorTier tier) {
         return tier.maxContinuousFlightTicks() <= 0 || cooldownLeft == 0;
     }

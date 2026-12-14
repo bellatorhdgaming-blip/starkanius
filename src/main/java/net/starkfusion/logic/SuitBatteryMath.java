@@ -68,4 +68,28 @@ public final class SuitBatteryMath {
         long reserve = Math.min(b.reserve(), reserveMax);
         return stored == b.stored() && reserve == b.reserve() ? b : new Charge(stored, reserve);
     }
+
+    /**
+     * Fits a battery to a (possibly different) reactor's capacity without losing energy that still fits. Within capacity,
+     * reserve above the new reserve size moves into stored, and stored above its share moves into the reserve. Over
+     * capacity, the battery is trimmed to full: stored at its share and the reserve topped up. Capacity 0 (no reactor)
+     * leaves the battery as it is.
+     */
+    public static Charge rebalance(Charge b, long capacity) {
+        if (capacity <= 0) {
+            return b;
+        }
+        long reserveMax = reserveSize(capacity);
+        long storedMax = capacity - reserveMax;
+        if (b.total() > capacity) {
+            return new Charge(storedMax, reserveMax);
+        }
+        long reserve = Math.min(b.reserve(), reserveMax);
+        long stored = b.stored() + (b.reserve() - reserve);
+        if (stored > storedMax) {
+            reserve += stored - storedMax;
+            stored = storedMax;
+        }
+        return stored == b.stored() && reserve == b.reserve() ? b : new Charge(stored, reserve);
+    }
 }

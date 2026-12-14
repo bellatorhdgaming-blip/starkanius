@@ -46,7 +46,8 @@ public final class SuitPowerTicker {
         SuitBattery battery = chest.get(SFDataComponents.SUIT_BATTERY.get());
         if (battery == null) {
             setLastDrain(player, 0L);
-            setLimiter(player, FlightLimiter.IDLE);
+            // Taking the suit off must not skip a T1 cooldown, so it keeps running down.
+            setLimiter(player, player.getData(SFAttachments.FLIGHT_LIMITER.get()).grounded());
             return;
         }
 
@@ -97,14 +98,15 @@ public final class SuitPowerTicker {
     }
 
     /**
-     * Adds reactor charge. Without a reactor (capacity 0) the battery is left untouched rather than emptied, and it is
-     * only trimmed when its contents exceed a smaller reactor's capacity.
+     * Adds reactor charge after fitting the battery to the reactor's capacity with {@link SuitBattery#rebalance}, so no
+     * energy that still fits is lost when the suit moves to a smaller reactor. Without a reactor (capacity 0) the
+     * battery is left untouched.
      */
     static SuitBattery charge(SuitBattery battery, long amount, long capacity) {
         if (capacity <= 0L) {
             return battery;
         }
-        SuitBattery fitted = total(battery) > capacity ? battery.clampToCapacity(capacity) : battery;
+        SuitBattery fitted = battery.rebalance(capacity);
         return amount > 0L ? fitted.charge(amount, capacity) : fitted;
     }
 
