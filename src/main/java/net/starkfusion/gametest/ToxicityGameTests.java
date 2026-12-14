@@ -49,6 +49,7 @@ public final class ToxicityGameTests {
         GameTestSupport.add(event, data, "stage4_damages_on_pulse", ToxicityGameTests::stage4DamagesOnPulse);
         GameTestSupport.add(event, data, "toxicity_survives_death", ToxicityGameTests::toxicitySurvivesDeath);
         GameTestSupport.add(event, data, "remedy_floors_while_implanted", ToxicityGameTests::remedyFloorsWhileImplanted);
+        GameTestSupport.add(event, data, "toxicity_nan_counts_as_zero", ToxicityGameTests::toxicityNanCountsAsZero);
     }
 
     private static ItemStack reactor(Item item, ReactorTier tier, int coreTicks) {
@@ -154,6 +155,16 @@ public final class ToxicityGameTests {
         ReactorResolver.removeImplant(player);
         ToxicityEffects.applyRemedy(player, 20.0, 0);
         check(helper, toxicity(player) == 0.0, "without implant remedy should reach 0, got " + toxicity(player));
+        helper.succeed();
+    }
+
+    /** A NaN toxicity, from the constructor or a corrupt save, is neutralised to no poisoning instead of sticking. */
+    private static void toxicityNanCountsAsZero(GameTestHelper helper) {
+        check(helper, new ToxicityData(Double.NaN, 5).equals(new ToxicityData(0.0, 5)), "NaN in the constructor counts as 0");
+        com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+        json.addProperty("value", Double.NaN);
+        ToxicityData decoded = ToxicityData.CODEC.codec().parse(com.mojang.serialization.JsonOps.INSTANCE, json).getOrThrow();
+        check(helper, decoded.value() == 0.0 && decoded.isEmpty(), "NaN from a save decodes as 0, got " + decoded);
         helper.succeed();
     }
 }

@@ -22,8 +22,9 @@ public record ToxicityData(double value, int chlorophyllTicks) {
         ByteBufCodecs.VAR_INT, ToxicityData::chlorophyllTicks,
         ToxicityData::new);
 
+    /** NaN (from a corrupt save or packet) counts as no poisoning; everything else is clamped to the model's range. */
     public ToxicityData {
-        value = ToxicityModel.clamp(value);
+        value = Double.isNaN(value) ? 0.0 : ToxicityModel.clamp(value);
         chlorophyllTicks = Math.max(0, chlorophyllTicks);
     }
 
@@ -37,13 +38,5 @@ public record ToxicityData(double value, int chlorophyllTicks) {
 
     public boolean chlorophyllActive() {
         return chlorophyllTicks > 0;
-    }
-
-    public ToxicityData withValue(double newValue) {
-        return new ToxicityData(newValue, chlorophyllTicks);
-    }
-
-    public ToxicityData withChlorophyllTicks(int ticks) {
-        return new ToxicityData(value, ticks);
     }
 }
