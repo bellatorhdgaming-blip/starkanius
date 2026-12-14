@@ -50,6 +50,7 @@ public final class ToxicityGameTests {
         add(event, data, "poisoned_only_when_implanted", ToxicityGameTests::poisonedOnlyWhenImplanted);
         add(event, data, "depleted_core_does_not_poison", ToxicityGameTests::depletedCoreDoesNotPoison);
         add(event, data, "stage2_reduces_max_health", ToxicityGameTests::stage2ReducesMaxHealth);
+        add(event, data, "stage4_damages_on_pulse", ToxicityGameTests::stage4DamagesOnPulse);
         add(event, data, "toxicity_survives_death", ToxicityGameTests::toxicitySurvivesDeath);
         add(event, data, "remedy_floors_while_implanted", ToxicityGameTests::remedyFloorsWhileImplanted);
     }
@@ -149,6 +150,19 @@ public final class ToxicityGameTests {
         player.setData(SFAttachments.TOXICITY.get(), new ToxicityData(10.0, 0));
         ToxicityEffects.process(player, level, 60);
         check(helper, player.getMaxHealth() == base, "max health should return below stage 2, got " + player.getMaxHealth());
+        helper.succeed();
+    }
+
+    private static void stage4DamagesOnPulse(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        float before = player.getHealth();
+        ToxicityEffects.applyStageEffects(player, level, 4, false);
+        check(helper, player.getHealth() == before, "no damage between pulses, got " + player.getHealth());
+        ToxicityEffects.applyStageEffects(player, level, 3, true);
+        check(helper, player.getHealth() == before, "stage 3 must not damage, got " + player.getHealth());
+        ToxicityEffects.applyStageEffects(player, level, 4, true);
+        check(helper, player.getHealth() < before, "stage 4 pulse should damage, health " + player.getHealth());
         helper.succeed();
     }
 
