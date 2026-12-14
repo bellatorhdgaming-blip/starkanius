@@ -129,6 +129,7 @@ public final class ConfigGameTests {
         helper.assertTrue(ReactorResolver.capacity(ReactorTier.NONE) == 0L, "no reactor stays at 0");
         ItemStack suit = new ItemStack(Items.IRON_CHESTPLATE);
         suit.set(SFDataComponents.ARC_REACTOR.get(), new ArcReactorData(ReactorTier.T2_PALLADIUM, 24000));
+        suit.set(SFDataComponents.SUIT_BATTERY.get(), net.starkfusion.component.SuitBattery.EMPTY);
         ChargingBenchBlockEntity.chargeStack(suit, Integer.MAX_VALUE);
         var battery = suit.get(SFDataComponents.SUIT_BATTERY.get());
         helper.assertTrue(battery != null && battery.stored() + battery.reserve() == 200_000L,

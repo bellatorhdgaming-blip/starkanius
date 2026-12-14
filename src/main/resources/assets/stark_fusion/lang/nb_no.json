@@ -4,6 +4,7 @@
   "block.stark_fusion.palladium_ore": "Palladiummalm",
   "cost.stark_fusion.suit_power": "Draktstrøm",
   "death.attack.palladium_poisoning": "%1$s døde av palladiumforgiftning",
+  "hud.stark_fusion.jarvis.no_reactor": "Ingen reaktor",
   "hud.stark_fusion.jarvis.power": "Strøm %s %%",
   "item.stark_fusion.arc_reactor_mk1": "Arc-reaktor Mk I",
   "item.stark_fusion.arc_reactor_mk2": "Arc-reaktor Mk II",

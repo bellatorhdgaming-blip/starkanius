@@ -4,6 +4,7 @@
   "block.stark_fusion.palladium_ore": "Palladium Ore",
   "cost.stark_fusion.suit_power": "Suit Power",
   "death.attack.palladium_poisoning": "%1$s succumbed to palladium poisoning",
+  "hud.stark_fusion.jarvis.no_reactor": "No reactor",
   "hud.stark_fusion.jarvis.power": "Power %s%%",
   "item.stark_fusion.arc_reactor_mk1": "Arc Reactor Mk I",
   "item.stark_fusion.arc_reactor_mk2": "Arc Reactor Mk II",

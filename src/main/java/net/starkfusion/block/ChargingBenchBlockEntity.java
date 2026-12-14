@@ -18,13 +18,15 @@ import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
 import net.starkfusion.component.ArcReactorData;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
+import net.starkfusion.item.ArcReactorItem;
 import net.starkfusion.power.ReactorResolver;
+import net.starkfusion.recipe.MountReactorRecipe;
 import net.starkfusion.power.SuitPowerTicker;
 
 /**
  * Charging bench: one item slot and an internal FE buffer. The buffer takes energy from outside through the NeoForge
  * energy capability (insert only) and moves up to {@link #MAX_TRANSFER} FE per tick into the battery of the stack in the slot.
- * The stack's capacity comes from the reactor mounted in it; a stack without one is never charged.
+ * The stack's capacity comes from the reactor mounted in it; a stack without one, or a loose reactor, is never charged.
  */
 public class ChargingBenchBlockEntity extends BaseContainerBlockEntity {
     public static final int BUFFER_CAPACITY = 100_000;
@@ -86,13 +88,14 @@ public class ChargingBenchBlockEntity extends BaseContainerBlockEntity {
     }
 
     /**
-     * Adds up to {@code available} FE to the suit battery of a stack and returns how much was actually taken. Capacity is
-     * the tier of the reactor mounted in the stack, so a stack without a reactor takes nothing, and the battery never
-     * goes above that capacity.
+     * Adds up to {@code available} FE to the suit battery of a stack and returns how much was actually taken. Only a
+     * suit is charged: a reactor-mountable chest piece or a stack that already carries a suit battery, never a loose
+     * arc reactor (it carries reactor data but has nowhere to keep the energy). Capacity is the tier of the reactor
+     * mounted in the stack, so a suit without a reactor takes nothing, and the battery never goes above that capacity.
      */
     public static int chargeStack(ItemStack stack, int available) {
         ArcReactorData reactor = stack.get(SFDataComponents.ARC_REACTOR.get());
-        if (reactor == null || available <= 0) {
+        if (reactor == null || available <= 0 || !isSuit(stack)) {
             return 0;
         }
         long capacity = ReactorResolver.capacity(reactor.tier());
@@ -107,6 +110,11 @@ public class ChargingBenchBlockEntity extends BaseContainerBlockEntity {
             stack.set(SFDataComponents.SUIT_BATTERY.get(), charged);
         }
         return (int) taken;
+    }
+
+    private static boolean isSuit(ItemStack stack) {
+        return !(stack.getItem() instanceof ArcReactorItem)
+            && (stack.is(MountReactorRecipe.REACTOR_MOUNTABLE) || stack.has(SFDataComponents.SUIT_BATTERY.get()));
     }
 
     private static long total(SuitBattery battery) {

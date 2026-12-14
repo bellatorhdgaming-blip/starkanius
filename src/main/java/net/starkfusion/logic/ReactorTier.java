@@ -1,5 +1,8 @@
 package net.starkfusion.logic;
 
+import java.util.Locale;
+import java.util.Optional;
+
 /** Reactor power tiers. Pure Java so it can be unit tested without Minecraft. */
 public enum ReactorTier {
     NONE(0L, 0, false, 0, 0),
@@ -41,5 +44,26 @@ public enum ReactorTier {
 
     public int flightCooldownTicks() {
         return flightCooldownTicks;
+    }
+
+    /** The name the tier is saved under: the enum name in lower case, e.g. {@code t1_cave}. */
+    public String serializedName() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+
+    /** The tier saved under {@code name}, in any letter case (older saves used the upper-case enum name). */
+    public static Optional<ReactorTier> byName(String name) {
+        for (ReactorTier tier : values()) {
+            if (tier.name().equalsIgnoreCase(name)) {
+                return Optional.of(tier);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The tier with this ordinal, used on the network. */
+    public static Optional<ReactorTier> byId(int id) {
+        ReactorTier[] tiers = values();
+        return id >= 0 && id < tiers.length ? Optional.of(tiers[id]) : Optional.empty();
     }
 }

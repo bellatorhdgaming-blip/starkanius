@@ -3,6 +3,7 @@ package net.starkfusion.gametest;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
@@ -21,6 +22,7 @@ import net.starkfusion.block.SFBlocks;
 import net.starkfusion.component.ArcReactorData;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
+import net.starkfusion.item.SFItems;
 import net.starkfusion.logic.ReactorTier;
 
 /** GameTests for the charging bench: FE intake through the capability and charging of the suit in its slot. */
@@ -43,6 +45,7 @@ public final class ChargingBenchGameTests {
         GameTestSupport.add(event, data, "bench_never_overfills", ChargingBenchGameTests::benchNeverOverfills);
         GameTestSupport.add(event, data, "bench_ignores_suit_without_reactor", ChargingBenchGameTests::benchIgnoresSuitWithoutReactor);
         GameTestSupport.add(event, data, "bench_survives_save_and_load", ChargingBenchGameTests::benchSurvivesSaveAndLoad);
+        GameTestSupport.add(event, data, "bench_ignores_loose_reactor", ChargingBenchGameTests::benchIgnoresLooseReactor);
     }
 
     private static ChargingBenchBlockEntity placeBench(GameTestHelper helper) {
@@ -68,9 +71,11 @@ public final class ChargingBenchGameTests {
         ChargingBenchBlockEntity.serverTick(helper.getLevel(), helper.absolutePos(BENCH), bench.getBlockState(), bench);
     }
 
+    /** A suit chest piece with a mounted reactor and an empty battery, as the mount recipe makes it. */
     private static ItemStack chestWith(ReactorTier tier) {
         ItemStack chest = new ItemStack(Items.IRON_CHESTPLATE);
         chest.set(SFDataComponents.ARC_REACTOR.get(), new ArcReactorData(tier, 0));
+        chest.set(SFDataComponents.SUIT_BATTERY.get(), SuitBattery.EMPTY);
         return chest;
     }
 
@@ -147,6 +152,29 @@ public final class ChargingBenchGameTests {
         tick(helper, bench);
         helper.assertTrue(total(bench.getItem(0)) == 0L && bench.storedEnergy() == 50_000,
             "a reactor of tier NONE has capacity 0 and must not charge");
+        helper.succeed();
+    }
+
+    /** A loose arc reactor carries reactor data but no battery; charging it would only throw the energy away. */
+    private static void benchIgnoresLooseReactor(GameTestHelper helper) {
+        ChargingBenchBlockEntity bench = placeBench(helper);
+        bench.setStoredEnergy(50_000);
+        for (ItemStack reactor : List.of(new ItemStack(SFItems.ARC_REACTOR_MK1.get()), new ItemStack(SFItems.ARC_REACTOR_MK2.get()))) {
+            bench.setItem(0, reactor);
+            tick(helper, bench);
+            helper.assertTrue(!bench.getItem(0).has(SFDataComponents.SUIT_BATTERY.get()), reactor + " must get no battery");
+            helper.assertTrue(bench.storedEnergy() == 50_000, "no FE may leave the buffer for " + reactor + ", is " + bench.storedEnergy());
+        }
+        ItemStack bare = new ItemStack(Items.IRON_CHESTPLATE);
+        bare.set(SFDataComponents.ARC_REACTOR.get(), new ArcReactorData(ReactorTier.T1_CAVE, 0));
+        bench.setItem(0, bare);
+        tick(helper, bench);
+        helper.assertTrue(bench.storedEnergy() == 50_000, "a chest piece that is neither mountable nor has a battery is no suit");
+        bench.setItem(0, new ItemStack(BuiltInRegistries.ITEM.getValue(StarkFusion.id("mark_2_chestplate"))));
+        bench.getItem(0).set(SFDataComponents.ARC_REACTOR.get(), new ArcReactorData(ReactorTier.T1_CAVE, 0));
+        bench.getItem(0).remove(SFDataComponents.SUIT_BATTERY.get());
+        tick(helper, bench);
+        helper.assertTrue(total(bench.getItem(0)) == 1_000L, "a reactor-mountable suit is charged even before it has a battery");
         helper.succeed();
     }
 

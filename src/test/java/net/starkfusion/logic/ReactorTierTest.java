@@ -49,4 +49,15 @@ class ReactorTierTest {
         assertEquals(5, CoreFuel.tick(ReactorTier.T1_CAVE, 5));
         assertFalse(CoreFuel.isDepleted(ReactorTier.T1_CAVE, 0));
     }
+
+    @Test
+    void namesDecodeInAnyCaseAndUnknownNamesAreEmpty() {
+        assertEquals("t1_cave", ReactorTier.T1_CAVE.serializedName());
+        assertEquals(java.util.Optional.of(ReactorTier.T2_PALLADIUM), ReactorTier.byName("t2_palladium"));
+        assertEquals(java.util.Optional.of(ReactorTier.T2_PALLADIUM), ReactorTier.byName("T2_PALLADIUM"));
+        assertTrue(ReactorTier.byName("t9_vibranium").isEmpty());
+        assertEquals(java.util.Optional.of(ReactorTier.NONE), ReactorTier.byId(0));
+        assertTrue(ReactorTier.byId(-1).isEmpty());
+        assertTrue(ReactorTier.byId(ReactorTier.values().length).isEmpty());
+    }
 }

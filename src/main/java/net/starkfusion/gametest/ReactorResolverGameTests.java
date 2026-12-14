@@ -1,6 +1,12 @@
 package net.starkfusion.gametest;
 
 import java.util.List;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.JsonOps;
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
@@ -49,6 +55,7 @@ public final class ReactorResolverGameTests {
         GameTestSupport.add(event, data, "remove_implant_returns_item", ReactorResolverGameTests::removeImplantReturnsItem);
         GameTestSupport.add(event, data, "mount_recipe_adds_component", ReactorResolverGameTests::mountRecipeAddsComponent);
         GameTestSupport.add(event, data, "unmount_recipe_returns_reactor", ReactorResolverGameTests::unmountRecipeReturnsReactor);
+        GameTestSupport.add(event, data, "arc_reactor_codecs_reject_bad_data", ReactorResolverGameTests::arcReactorCodecsRejectBadData);
     }
 
     private static ItemStack reactor(Item item, ReactorTier tier, int coreTicks) {
@@ -150,5 +157,45 @@ public final class ReactorResolverGameTests {
         check(helper, !recipe.matches(CraftingInput.of(1, 1, List.of(new ItemStack(Items.IRON_CHESTPLATE))), helper.getLevel()),
             "plain chestplate must not match unmount");
         helper.succeed();
+    }
+
+    /** Saved and network forms of reactor data round-trip, and bad data is an error result or a DecoderException, never a crash. */
+    private static void arcReactorCodecsRejectBadData(GameTestHelper helper) {
+        ArcReactorData data = new ArcReactorData(ReactorTier.T2_PALLADIUM, 1_234);
+        String saved = ArcReactorData.CODEC.encodeStart(JsonOps.INSTANCE, data).getOrThrow().toString();
+        check(helper, saved.contains("\"t2_palladium\""), "tier should be saved in lower case, got " + saved);
+        check(helper, decode("{\"tier\":\"t2_palladium\",\"core_ticks_left\":1234}").result().equals(java.util.Optional.of(data)),
+            "lower-case save should decode");
+        check(helper, decode("{\"tier\":\"T2_PALLADIUM\",\"core_ticks_left\":1234}").result().equals(java.util.Optional.of(data)),
+            "upper-case save should still decode");
+        DataResult<ArcReactorData> bogus = decode("{\"tier\":\"t9_vibranium\"}");
+        check(helper, bogus.isError(), "an unknown tier must be a DataResult error, got " + bogus);
+
+        for (ReactorTier tier : ReactorTier.values()) {
+            RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+            ArcReactorData sent = new ArcReactorData(tier, 77);
+            ArcReactorData.STREAM_CODEC.encode(buf, sent);
+            check(helper, ArcReactorData.STREAM_CODEC.decode(buf).equals(sent), "stream round trip of " + tier);
+        }
+        check(helper, rejected(helper, ReactorTier.values().length, 0), "an unknown tier id must be rejected");
+        check(helper, rejected(helper, -1, 0), "a negative tier id must be rejected");
+        check(helper, rejected(helper, 1, -5), "negative core ticks must be rejected");
+        helper.succeed();
+    }
+
+    private static DataResult<ArcReactorData> decode(String json) {
+        return ArcReactorData.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json));
+    }
+
+    private static boolean rejected(GameTestHelper helper, int tierId, int coreTicks) {
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+        buf.writeVarInt(tierId);
+        buf.writeVarInt(coreTicks);
+        try {
+            ArcReactorData.STREAM_CODEC.decode(buf);
+            return false;
+        } catch (DecoderException expected) {
+            return true;
+        }
     }
 }

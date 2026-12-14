@@ -24,7 +24,8 @@ import net.starkfusion.network.JarvisAlertPayload;
  * Server side of the JARVIS alerts. Every {@link #INTERVAL} ticks {@link SuitPowerTicker} hands a player here; if the
  * chest piece is in {@link #HAS_JARVIS} (Mark II and up) the battery, icing and toxicity are compared with what JARVIS
  * already said ({@link SFAttachments#JARVIS}) and each new alert is sent to that player only. Taking the suit off
- * forgets the state, so the next suit starts silent from its own readings.
+ * forgets the state, so the next suit starts silent from its own readings. Without a reactor there are no power
+ * alerts, and the power readings are forgotten until one is back.
  */
 public final class JarvisAlerts {
     /** Ticks between JARVIS readings. */
@@ -52,14 +53,22 @@ public final class JarvisAlerts {
             return List.of();
         }
         JarvisState state = player.getData(SFAttachments.JARVIS.get());
-        boolean first = state.power().lastPercent() == JarvisAlertTracker.UNKNOWN;
+        boolean first = state.toxicityStage() == JarvisState.UNKNOWN_STAGE;
         List<JarvisAlertPayload> alerts = new ArrayList<>();
 
         long capacity = ReactorResolver.capacity(ReactorResolver.resolve(player).data().tier());
-        boolean onBackup = battery.stored() == 0L && battery.reserve() > 0L;
-        JarvisAlertTracker.Result power = state.power().update(battery.percent(capacity), onBackup);
-        for (JarvisEvent event : power.events()) {
-            alerts.add(JarvisAlertPayload.of(event));
+        JarvisAlertTracker nextPower;
+        if (capacity <= 0L) {
+            // Without a reactor there is no percent to speak of. Forget the readings, so a reactor that comes back
+            // starts silent from its own level instead of replaying every threshold.
+            nextPower = JarvisAlertTracker.INITIAL;
+        } else {
+            boolean onBackup = battery.stored() == 0L && battery.reserve() > 0L;
+            JarvisAlertTracker.Result power = state.power().update(battery.percent(capacity), onBackup);
+            for (JarvisEvent event : power.events()) {
+                alerts.add(JarvisAlertPayload.of(event));
+            }
+            nextPower = power.next();
         }
 
         boolean iced = IcingTracker.isIced(player);
@@ -73,7 +82,7 @@ public final class JarvisAlerts {
             alerts.add(new JarvisAlertPayload(JarvisAlert.TOXICITY_STAGE, (int) toxicity.value()));
         }
 
-        JarvisState next = new JarvisState(power.next(), stage, iced);
+        JarvisState next = new JarvisState(nextPower, stage, iced);
         if (!next.equals(state)) {
             player.setData(SFAttachments.JARVIS.get(), next);
         }

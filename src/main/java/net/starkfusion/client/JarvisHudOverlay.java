@@ -19,8 +19,9 @@ import net.starkfusion.power.SuitPowerTicker;
 
 /**
  * The JARVIS HUD of a Mark II or later suit: the charge in the top-left corner (white, yellow at 40 % and below, red at
- * 10 % and below) with the current JARVIS line under it. Also draws the dark green vignette of toxicity stage 3+ (dark
- * veins), with or without a suit.
+ * 13 % and below, where the countdown starts), or "no reactor" in red when none powers the suit, with the current
+ * JARVIS line under it. The line queue is advanced by {@link JarvisMessages} on the client tick; this layer only reads
+ * it. Also draws the dark green vignette of toxicity stage 3+ (dark veins), with or without a suit.
  */
 @EventBusSubscriber(modid = StarkFusion.MOD_ID, value = Dist.CLIENT)
 public final class JarvisHudOverlay {
@@ -45,9 +46,14 @@ public final class JarvisHudOverlay {
         event.registerBelow(VanillaGuiLayers.CHAT, StarkFusion.id("jarvis_hud"), JarvisHudOverlay::renderHud);
     }
 
+    /** Charge at and below which the HUD turns red: the 13-11-7 % countdown. */
+    public static final int RED_PERCENT = 13;
+    /** Charge at and below which the HUD turns yellow. */
+    public static final int YELLOW_PERCENT = 40;
+
     /** Text colour of a charge level. */
     public static int powerColor(int percent) {
-        return percent <= 10 ? RED : percent <= 40 ? YELLOW : WHITE;
+        return percent <= RED_PERCENT ? RED : percent <= YELLOW_PERCENT ? YELLOW : WHITE;
     }
 
     private static void renderHud(GuiGraphicsExtractor graphics, DeltaTracker delta) {
@@ -60,9 +66,14 @@ public final class JarvisHudOverlay {
         if (battery == null || !JarvisAlerts.hasJarvis(player)) {
             return;
         }
-        int percent = battery.percent(ReactorResolver.capacity(ReactorResolver.resolve(player).data().tier()));
-        graphics.text(mc.font, Component.translatable("hud.stark_fusion.jarvis.power", percent), MARGIN, MARGIN,
-            powerColor(percent), true);
+        long capacity = ReactorResolver.capacity(ReactorResolver.resolve(player).data().tier());
+        if (capacity <= 0L) {
+            graphics.text(mc.font, Component.translatable("hud.stark_fusion.jarvis.no_reactor"), MARGIN, MARGIN, RED, true);
+        } else {
+            int percent = battery.percent(capacity);
+            graphics.text(mc.font, Component.translatable("hud.stark_fusion.jarvis.power", percent), MARGIN, MARGIN,
+                powerColor(percent), true);
+        }
         Component line = JarvisMessages.current();
         if (line != null) {
             graphics.text(mc.font, line, MARGIN, MARGIN + mc.font.lineHeight + 2, JARVIS_BLUE, true);

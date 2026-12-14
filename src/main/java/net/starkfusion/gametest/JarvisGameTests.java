@@ -66,6 +66,7 @@ public final class JarvisGameTests {
         GameTestSupport.add(event, data, "jarvis_payload_round_trip", JarvisGameTests::payloadRoundTrip);
         GameTestSupport.add(event, data, "weapons_locked_under_5_percent", JarvisGameTests::weaponsLockedUnder5Percent);
         GameTestSupport.add(event, data, "icing_climb_keeps_iced_flag", JarvisGameTests::icingClimbKeepsIcedFlag);
+        GameTestSupport.add(event, data, "jarvis_silent_without_reactor", JarvisGameTests::silentWithoutReactor);
     }
 
     private static void check(GameTestHelper helper, boolean condition, String message) {
@@ -234,6 +235,31 @@ public final class JarvisGameTests {
             IcingTracker.tick(player, true);
         }
         check(helper, player.getData(SFAttachments.ICED.get()) && IcingTracker.isIced(player), "ICED flips at 100 ticks");
+        helper.succeed();
+    }
+
+    /** Without a reactor there is no percent to report: no power alerts, and no burst when a reactor comes back. */
+    private static void silentWithoutReactor(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        suitUp(helper, player, "mark_2", 77);
+        JarvisAlerts.update(player);
+        ReactorResolver.removeImplant(player);
+        for (int percent : new int[] {39, 12, 3}) {
+            charge(player, percent);
+            check(helper, JarvisAlerts.update(player).isEmpty(), "no reactor must be silent at " + percent + " %");
+        }
+        setBattery(player, new SuitBattery(0L, RESERVE));
+        check(helper, JarvisAlerts.update(player).isEmpty(), "no reactor gives no backup-power alert either");
+        check(helper, player.getData(SFAttachments.JARVIS.get()).power().lastPercent() == -1,
+            "power readings are forgotten while there is no reactor");
+
+        ItemStack reactor = new ItemStack(SFItems.ARC_REACTOR_MK2.get());
+        reactor.set(SFDataComponents.ARC_REACTOR.get(), new ArcReactorData(ReactorTier.T2_PALLADIUM, 0));
+        ReactorResolver.setImplant(player, reactor);
+        check(helper, JarvisAlerts.update(player).isEmpty(), "a reactor coming back starts silent, even on the reserve");
+        charge(player, 2);
+        setBattery(player, new SuitBattery(0L, RESERVE));
+        check(helper, JarvisAlerts.update(player).isEmpty(), "and stays silent at the level it came back to");
         helper.succeed();
     }
 }
