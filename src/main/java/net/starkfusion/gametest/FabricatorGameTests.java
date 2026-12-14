@@ -1,6 +1,7 @@
 package net.starkfusion.gametest;
 
 import java.util.List;
+import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -25,7 +26,10 @@ import net.starkfusion.block.SFBlocks;
 import net.starkfusion.component.ArcReactorData;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
+import net.starkfusion.component.SuitModules;
+import net.starkfusion.component.SuitPaint;
 import net.starkfusion.logic.ReactorTier;
+import net.starkfusion.logic.SuitModule;
 
 /** GameTests for the fabricator block: progress, power, output space, component inheritance and the item capability. */
 @EventBusSubscriber(modid = StarkFusion.MOD_ID)
@@ -147,6 +151,10 @@ public final class FabricatorGameTests {
         ItemStack mark2 = new ItemStack(suit("mark_2_chestplate"));
         mark2.set(SFDataComponents.ARC_REACTOR.get(), reactor);
         mark2.set(SFDataComponents.SUIT_BATTERY.get(), charge);
+        SuitPaint paint = new SuitPaint(OptionalInt.of(0x3C44AA), OptionalInt.empty(), OptionalInt.of(0x80C71F));
+        SuitModules modules = new SuitModules(List.of(SuitModule.ARMOR_PLATING, SuitModule.REPULSOR));
+        mark2.set(SFDataComponents.SUIT_PAINT.get(), paint);
+        mark2.set(SFDataComponents.SUIT_MODULES.get(), modules);
         fabricator.setItem(4, mark2);
         fabricator.setItem(0, new ItemStack(Items.GOLD_INGOT, 4));
         fabricator.setStoredEnergy(100_000);
@@ -155,6 +163,9 @@ public final class FabricatorGameTests {
         helper.assertTrue(result.is(suit("mark_3_chestplate")), "the result should be a Mark III chestplate, got " + result);
         helper.assertTrue(reactor.equals(result.get(SFDataComponents.ARC_REACTOR.get())), "the reactor must follow along");
         helper.assertTrue(charge.equals(result.get(SFDataComponents.SUIT_BATTERY.get())), "the battery must follow along");
+        helper.assertTrue(paint.equals(result.get(SFDataComponents.SUIT_PAINT.get())), "the paint must follow along");
+        helper.assertTrue(modules.equals(result.get(SFDataComponents.SUIT_MODULES.get())),
+            "the installed modules must follow along, got " + result.get(SFDataComponents.SUIT_MODULES.get()));
         helper.assertTrue(fabricator.getItem(4).isEmpty() && fabricator.getItem(0).isEmpty(), "inputs are used up");
         helper.assertTrue(fabricator.storedEnergy() == 70_000, "30 000 FE spent, buffer is " + fabricator.storedEnergy());
         helper.succeed();

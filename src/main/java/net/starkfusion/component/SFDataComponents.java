@@ -26,6 +26,10 @@ public final class SFDataComponents {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> MODULE_CAPACITY = COMPONENTS.registerComponentType(
         "module_capacity", builder -> builder.persistent(ExtraCodecs.NON_NEGATIVE_INT).networkSynchronized(ByteBufCodecs.VAR_INT));
 
+    /** Paint of one suit piece: an RGB colour per channel, empty channels keep the Mark's colours. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<SuitPaint>> SUIT_PAINT = COMPONENTS.registerComponentType(
+        "suit_paint", builder -> builder.persistent(SuitPaint.CODEC).networkSynchronized(SuitPaint.STREAM_CODEC));
+
     private SFDataComponents() {
     }
 

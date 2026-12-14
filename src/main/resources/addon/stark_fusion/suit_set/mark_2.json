@@ -20,7 +20,9 @@
       "components": {
         "palladium:render_layers": {
           "head": [
-            "stark_fusion:suit/mark_2_helmet",
+            "stark_fusion:suit/mark_2_helmet_primary",
+            "stark_fusion:suit/mark_2_helmet_secondary",
+            "stark_fusion:suit/mark_2_helmet_detail",
             "stark_fusion:suit/mark_2_helmet_glow"
           ]
         },
@@ -41,7 +43,9 @@
         "stark_fusion:module_capacity": 5,
         "palladium:render_layers": {
           "chest": [
-            "stark_fusion:suit/mark_2_chestplate",
+            "stark_fusion:suit/mark_2_chestplate_primary",
+            "stark_fusion:suit/mark_2_chestplate_secondary",
+            "stark_fusion:suit/mark_2_chestplate_detail",
             "stark_fusion:suit/mark_2_chestplate_glow"
           ]
         }
@@ -51,7 +55,10 @@
       "components": {
         "palladium:render_layers": {
           "legs": [
-            "stark_fusion:suit/mark_2_leggings"
+            "stark_fusion:suit/mark_2_leggings_primary",
+            "stark_fusion:suit/mark_2_leggings_secondary",
+            "stark_fusion:suit/mark_2_leggings_detail",
+            "stark_fusion:suit/mark_2_leggings_glow"
           ]
         }
       }
@@ -60,7 +67,9 @@
       "components": {
         "palladium:render_layers": {
           "feet": [
-            "stark_fusion:suit/mark_2_boots",
+            "stark_fusion:suit/mark_2_boots_primary",
+            "stark_fusion:suit/mark_2_boots_secondary",
+            "stark_fusion:suit/mark_2_boots_detail",
             "stark_fusion:suit/mark_2_boots_glow"
           ]
         }

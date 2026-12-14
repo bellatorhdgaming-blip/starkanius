@@ -4,8 +4,6 @@
   "shrink_player_parts": [
     "hat"
   ],
-  "render_type": "palladium:glow",
-  "light_emission": 15,
   "texture": {
     "type": "palladium:configured",
     "base": "stark_fusion:textures/entity/suit/mark_3#OPENED_glow.png",
@@ -16,5 +14,12 @@
         "on_true": "_open"
       }
     }
+  },
+  "render_type": "palladium:glow",
+  "light_emission": 15,
+  "tint": {
+    "type": "stark_fusion:suit_paint",
+    "channel": "glow",
+    "default": "#FBFFFF"
   }
 }

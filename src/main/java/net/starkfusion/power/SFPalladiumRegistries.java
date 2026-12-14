@@ -31,6 +31,8 @@ public final class SFPalladiumRegistries {
         VALUES.register("suit_power", () -> new SuitPowerValue.Serializer(SuitPowerValue.Kind.STORED));
     public static final DeferredHolder<ValueSerializer<?>, SuitPowerValue.Serializer> SUIT_POWER_CAPACITY_VALUE =
         VALUES.register("suit_power_capacity", () -> new SuitPowerValue.Serializer(SuitPowerValue.Kind.CAPACITY));
+    public static final DeferredHolder<ValueSerializer<?>, SuitPaintValue.Serializer> SUIT_PAINT_VALUE =
+        VALUES.register("suit_paint", SuitPaintValue.Serializer::new);
 
     public static final DeferredHolder<ConditionSerializer<?>, CanFlyCondition.Serializer> CAN_FLY =
         CONDITIONS.register("can_fly", CanFlyCondition.Serializer::new);

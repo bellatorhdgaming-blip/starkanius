@@ -1,0 +1,23 @@
+{
+  "type": "palladium:render_layer",
+  "model_layer": "stark_fusion:suit/mark_2_helmet#main",
+  "shrink_player_parts": [
+    "hat"
+  ],
+  "texture": {
+    "type": "palladium:configured",
+    "base": "stark_fusion:textures/entity/suit/mark_2#OPENED_primary.png",
+    "variables": {
+      "OPENED": {
+        "type": "palladium:item_open",
+        "on_false": "",
+        "on_true": "_open"
+      }
+    }
+  },
+  "tint": {
+    "type": "stark_fusion:suit_paint",
+    "channel": "primary",
+    "default": "#D9DFE9"
+  }
+}

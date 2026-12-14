@@ -1,0 +1,16 @@
+{
+  "type": "palladium:render_layer",
+  "model_layer": "stark_fusion:suit/mark_1_boots#main",
+  "shrink_player_parts": [
+    "left_pants",
+    "right_pants"
+  ],
+  "texture": "stark_fusion:textures/entity/suit/mark_1_glow.png",
+  "render_type": "palladium:glow",
+  "light_emission": 15,
+  "tint": {
+    "type": "stark_fusion:suit_paint",
+    "channel": "glow",
+    "default": "#86E9FF"
+  }
+}

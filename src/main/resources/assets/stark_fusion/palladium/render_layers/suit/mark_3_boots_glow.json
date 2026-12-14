@@ -5,7 +5,12 @@
     "left_pants",
     "right_pants"
   ],
+  "texture": "stark_fusion:textures/entity/suit/mark_3_glow.png",
   "render_type": "palladium:glow",
   "light_emission": 15,
-  "texture": "stark_fusion:textures/entity/suit/mark_3_glow.png"
+  "tint": {
+    "type": "stark_fusion:suit_paint",
+    "channel": "glow",
+    "default": "#FBFFFF"
+  }
 }

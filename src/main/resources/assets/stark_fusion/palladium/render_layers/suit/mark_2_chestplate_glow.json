@@ -6,7 +6,12 @@
     "left_sleeve",
     "right_sleeve"
   ],
+  "texture": "stark_fusion:textures/entity/suit/mark_2_glow.png",
   "render_type": "palladium:glow",
   "light_emission": 15,
-  "texture": "stark_fusion:textures/entity/suit/mark_2_glow.png"
+  "tint": {
+    "type": "stark_fusion:suit_paint",
+    "channel": "glow",
+    "default": "#E9FFFF"
+  }
 }

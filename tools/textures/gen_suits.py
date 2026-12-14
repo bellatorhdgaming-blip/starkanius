@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 """Builds the 3D suit models of Stark Fusion: Palladium model layers, their textures, render layers, and previews.
 
-Run from the repo root:  python3 tools/textures/gen_suits.py [--preview DIR]
+Run from the repo root:  python3 tools/textures/gen_suits.py [--preview DIR [--tint CHANNEL=#RRGGBB ...]]
+
+Every suit piece has four render layers on the same model, one texture each (stark_fusion:suit/<mark>_<piece>_<layer>,
+the naming SuitStyles.java uses): primary and secondary hold the paintable plates as near-grey texels that the
+stark_fusion:suit_paint value tints, detail keeps its own colours, and glow holds the lights, tinted and emissive.
+A texel is colour / default tint, and the default tint is the main key colour / 0.9, so the unpainted suit looks as
+before (within rounding). `--tint primary=#3C44AA` renders the previews with that paint instead of the defaults.
 
 Every suit is a list of boxes on the player's bones (Bedrock geometry, which Palladium loads as model layers).
 Each box is painted by a style function that gets the 3D position of every texel, so a stripe or a faceplate lines
@@ -27,6 +33,8 @@ SLOT_OF = {"helmet": "head", "chestplate": "chest", "leggings": "legs", "boots":
 SHRINK = {"helmet": ["hat"], "chestplate": ["jacket", "left_sleeve", "right_sleeve"],
           "leggings": ["left_pants", "right_pants"], "boots": ["left_pants", "right_pants"]}
 GLOW_KEYS = set("ECT")
+LAYERS = ("primary", "secondary", "detail", "glow")
+HEADROOM = 0.9  # a plate texel is at most 0.9 of its tint, so bright edges (shade up to ~1.12) still fit
 
 
 def hexc(h):
@@ -302,6 +310,12 @@ PALETTES = {
     "mark_3": {"R": "#b0231b", "r": "#7a1510", "G": "#d9a632", "g": "#a77a1f", "D": "#2f2f33",
                "K": "#222226", "W": "#d7dde4", "E": "#e2fcff", "C": "#b3f1ff", "T": "#ffd27a"},
 }
+# Paint channel -> (keys on that layer, key whose colour / HEADROOM is the default tint). Every other key is detail.
+CHANNELS = {
+    "mark_1": {"primary": ("Mm", "M"), "secondary": ("", "M"), "glow": ("C", "C")},
+    "mark_2": {"primary": ("Rr", "R"), "secondary": ("Gg", "G"), "glow": ("ECT", "E")},
+    "mark_3": {"primary": ("Rr", "R"), "secondary": ("Gg", "G"), "glow": ("ECT", "E")},
+}
 STYLES = {"mark_1": style_mark1, "mark_2": style_modern, "mark_3": style_modern}
 BULKY = {"mark_1": True, "mark_2": False, "mark_3": False}
 OPENABLE = {"mark_1": False, "mark_2": True, "mark_3": True}
@@ -324,9 +338,35 @@ def color_for(mark, key, x, y, z, i, j, cols, rows):
     return shade(base, f)
 
 
+def default_tint(mark, channel):
+    key = CHANNELS[mark][channel][1]
+    return tuple(min(255, int(round(v / HEADROOM))) for v in hexc(PALETTES[mark][key])[:3])
+
+
+def tint_hex(rgb):
+    return "#%02X%02X%02X" % tuple(rgb[:3])
+
+
+def layer_of(mark, key):
+    for channel, (keys, _) in CHANNELS[mark].items():
+        if key in keys:
+            return channel
+    return "detail"
+
+
+def to_texel(col, tint):
+    """The texel that, multiplied by `tint` (as the game does), gives back `col`."""
+    return tuple(max(0, min(255, int(round(c * 255 / max(1, t))))) for c, t in zip(col[:3], tint)) + (col[3],)
+
+
+def apply_tint(texel, tint):
+    return tuple(int(round(c * t / 255)) for c, t in zip(texel[:3], tint)) + (texel[3],)
+
+
 def paint(mark, slots, opened):
-    base = Image.new("RGBA", (TEX_SIZE, TEX_SIZE), (0, 0, 0, 0))
-    glow = Image.new("RGBA", (TEX_SIZE, TEX_SIZE), (0, 0, 0, 0))
+    """One texture per layer. A glow texel is also drawn on detail, so the glow layer always sits on a solid plate."""
+    images = {layer: Image.new("RGBA", (TEX_SIZE, TEX_SIZE), (0, 0, 0, 0)) for layer in LAYERS}
+    tints = {ch: default_tint(mark, ch) for ch in CHANNELS[mark]}
     style = STYLES[mark]
     for cubes in slots.values():
         for c in cubes:
@@ -341,10 +381,14 @@ def paint(mark, slots, opened):
                         if key is None:
                             continue
                         col = color_for(mark, key, x, y, z, i, j, cols, rows)
-                        base.putpixel((ox + i, oy + j), col)
-                        if key in GLOW_KEYS:
-                            glow.putpixel((ox + i, oy + j), col)
-    return base, glow
+                        layer = layer_of(mark, key)
+                        if layer == "detail":
+                            images["detail"].putpixel((ox + i, oy + j), col)
+                            continue
+                        images[layer].putpixel((ox + i, oy + j), to_texel(col, tints[layer]))
+                        if layer == "glow":
+                            images["detail"].putpixel((ox + i, oy + j), col)
+    return images
 
 
 # ------------------------------------------------------------------ output files
@@ -380,29 +424,46 @@ def model_layer_json(cubes):
     }
 
 
-def texture_ref(mark, glow, openable):
-    suffix = "_glow" if glow else ""
+def texture_ref(mark, layer, openable):
     if not openable:
-        return f"stark_fusion:textures/entity/suit/{mark}{suffix}.png"
+        return f"stark_fusion:textures/entity/suit/{mark}_{layer}.png"
     return {
         "type": "palladium:configured",
-        "base": f"stark_fusion:textures/entity/suit/{mark}#OPENED{suffix}.png",
+        "base": f"stark_fusion:textures/entity/suit/{mark}#OPENED_{layer}.png",
         "variables": {"OPENED": {"type": "palladium:item_open", "on_false": "", "on_true": "_open"}},
     }
 
 
+def layer_ids(mark, piece):
+    return [f"stark_fusion:suit/{mark}_{piece}_{layer}" for layer in LAYERS]
+
+
+def clean_old(mark):
+    """Drops this Mark's files from before the four-layer split (one base texture, one layer per piece)."""
+    tex_dir = os.path.join(ASSETS, "textures", "entity", "suit")
+    for name in (f"{mark}.png", f"{mark}_open.png"):
+        path = os.path.join(tex_dir, name)
+        if os.path.exists(path):
+            os.remove(path)
+    rl_dir = os.path.join(ASSETS, "palladium", "render_layers", "suit")
+    wanted = {f"{mark}_{piece}_{layer}.json" for piece in SLOT_OF for layer in LAYERS}
+    if os.path.isdir(rl_dir):
+        for name in os.listdir(rl_dir):
+            if name.startswith(mark + "_") and name not in wanted:
+                os.remove(os.path.join(rl_dir, name))
+
+
 def write_suit(mark):
+    clean_old(mark)
     slots = suit_geometry(BULKY[mark])
     pack(slots)
     tex_dir = os.path.join(ASSETS, "textures", "entity", "suit")
     os.makedirs(tex_dir, exist_ok=True)
-    base, glow = paint(mark, slots, opened=False)
-    base.save(os.path.join(tex_dir, f"{mark}.png"))
-    glow.save(os.path.join(tex_dir, f"{mark}_glow.png"))
-    if OPENABLE[mark]:
-        ob, og = paint(mark, slots, opened=True)
-        ob.save(os.path.join(tex_dir, f"{mark}_open.png"))
-        og.save(os.path.join(tex_dir, f"{mark}_open_glow.png"))
+    for opened, prefix in ((False, mark), (True, f"{mark}_open")):
+        if opened and not OPENABLE[mark]:
+            continue
+        for layer, img in paint(mark, slots, opened).items():
+            img.save(os.path.join(tex_dir, f"{prefix}_{layer}.png"))
 
     layers = {}
     for piece, cubes in slots.items():
@@ -410,18 +471,16 @@ def write_suit(mark):
         write_json(os.path.join(ASSETS, "palladium", "model_layers", "suit", f"{name}.json"), model_layer_json(cubes))
         openable = OPENABLE[mark] and piece == "helmet"
         common = {"model_layer": f"stark_fusion:suit/{name}#main", "shrink_player_parts": SHRINK[piece]}
-        write_json(os.path.join(ASSETS, "palladium", "render_layers", "suit", f"{name}.json"),
-                   {"type": "palladium:render_layer", **common, "texture": texture_ref(mark, False, openable)})
-        ids = [f"stark_fusion:suit/{name}"]
-        has_glow = any(STYLES[mark](c.part, f, *texel_center(fd, i, j), i, j, fd[3], fd[4], False) in GLOW_KEYS
-                       for c in cubes for f, fd in c.faces().items()
-                       for j in range(fd[4]) for i in range(fd[3]))
-        if has_glow:
-            write_json(os.path.join(ASSETS, "palladium", "render_layers", "suit", f"{name}_glow.json"),
-                       {"type": "palladium:render_layer", **common, "render_type": "palladium:glow",
-                        "light_emission": 15, "texture": texture_ref(mark, True, openable)})
-            ids.append(f"stark_fusion:suit/{name}_glow")
-        layers[piece] = ids
+        for layer in LAYERS:
+            data = {"type": "palladium:render_layer", **common, "texture": texture_ref(mark, layer, openable)}
+            if layer == "glow":
+                data["render_type"] = "palladium:glow"
+                data["light_emission"] = 15
+            if layer != "detail":
+                data["tint"] = {"type": "stark_fusion:suit_paint", "channel": layer,
+                                "default": tint_hex(default_tint(mark, layer))}
+            write_json(os.path.join(ASSETS, "palladium", "render_layers", "suit", f"{name}_{layer}.json"), data)
+        layers[piece] = layer_ids(mark, piece)
     return slots, layers
 
 
@@ -444,7 +503,18 @@ def patch_suit_set(mark, layers):
 
 # ------------------------------------------------------------------ preview renderer
 
-def render(mark, slots, yaw_deg, opened, scale=12, pitch_deg=12):
+def shown_color(mark, key, x, y, z, i, j, cols, rows, paint_override):
+    """The colour the game shows for a texel: the layer texel times its tint (paint or default)."""
+    col = color_for(mark, key, x, y, z, i, j, cols, rows)
+    layer = layer_of(mark, key)
+    if layer == "detail":
+        return col
+    tint = default_tint(mark, layer)
+    texel = to_texel(col, tint)
+    return apply_tint(texel, paint_override.get(layer, tint))
+
+
+def render(mark, slots, yaw_deg, opened, paint_override, scale=12, pitch_deg=12):
     import math
     a, p = math.radians(yaw_deg), math.radians(pitch_deg)
     style = STYLES[mark]
@@ -475,7 +545,7 @@ def render(mark, slots, yaw_deg, opened, scale=12, pitch_deg=12):
                         key = style(c.part, face, x, y, z, i, j, cols, rows, opened)
                         if key is None:
                             continue
-                        col = shade(color_for(mark, key, x, y, z, i, j, cols, rows),
+                        col = shade(shown_color(mark, key, x, y, z, i, j, cols, rows, paint_override),
                                     1.0 if key in GLOW_KEYS else light[face])
                         corners = [tuple(p0[k] + (i + di) * u[k] + (j + dj) * v[k] for k in range(3))
                                    for di, dj in ((0, 0), (1, 0), (1, 1), (0, 1))]
@@ -491,18 +561,20 @@ def render(mark, slots, yaw_deg, opened, scale=12, pitch_deg=12):
     return img
 
 
-def preview(out_dir, built):
+def preview(out_dir, built, paint_override):
     os.makedirs(out_dir, exist_ok=True)
     views = [(0, False), (35, False), (180, False), (0, True)]
+    suffix = "".join(f"_{ch}-{tint_hex(c)[1:]}" for ch, c in sorted(paint_override.items()))
     for mark, slots in built.items():
-        tiles = [render(mark, slots, yaw, opened) for yaw, opened in views if OPENABLE[mark] or not opened]
+        tiles = [render(mark, slots, yaw, opened, paint_override)
+                 for yaw, opened in views if OPENABLE[mark] or not opened]
         sheet = Image.new("RGBA", (sum(t.width for t in tiles) + 20 * len(tiles), tiles[0].height + 20),
                           (228, 222, 204, 255))
         x = 10
         for t in tiles:
             sheet.paste(t, (x, 10), t)
             x += t.width + 20
-        sheet.save(os.path.join(out_dir, f"{mark}_preview.png"))
+        sheet.save(os.path.join(out_dir, f"{mark}_preview{suffix}.png"))
 
 
 def main():
@@ -512,7 +584,14 @@ def main():
         patch_suit_set(mark, layers)
         built[mark] = slots
     if "--preview" in sys.argv:
-        preview(sys.argv[sys.argv.index("--preview") + 1], built)
+        paint_override = {}
+        for n, arg in enumerate(sys.argv):
+            if arg == "--tint":
+                channel, color = sys.argv[n + 1].split("=")
+                if channel not in ("primary", "secondary", "glow"):
+                    raise SystemExit(f"unknown paint channel: {channel}")
+                paint_override[channel] = hexc(color)[:3]
+        preview(sys.argv[sys.argv.index("--preview") + 1], built, paint_override)
     print("suits written")
 
 
