@@ -39,3 +39,10 @@ Cloud session stopped after Task 4 at the owner's request; work continues in a n
 - Rulings A–F above still bind (A: ModuleBudget.PRESETS in Java incl. mark_5/mark_6; B: no suit_styles.json, Java SuitStyles by naming convention; C: gen_suits emits all four layers per piece).
 - Implementer reports and review packages from the cloud session are not in git; this file is the record.
 - Commit trailers: subagents sometimes add their own attribution line; keep whatever the new session's harness asks for.
+
+## Lokal økt 2026-12-14
+- Worktree C:/Users/fredr/Prosj prosj/starkanius-plan2 på claude/stark-fusion-plan2 (HEAD 1eb8468). Fortsetter fra Task 5.
+T5 base=1eb8468 (sonnet). Baseline: test+gametest grønn, 84 GameTests. Lokal Windows: bruk `python` (ikke python3).
+T5 implementer=aaa2ac07e66506097 (opus; multi-file Palladium integration)
+- Ruling G (T5 review ⚠️): keep_components_from copies only components that differ from the source prototype, so an untouched Mark III → VI would get Mark VI defaults (laser). Review focus + T8 test say modules follow. Decision: SUIT_MODULES is always inherited from the keep_components_from input (even when equal to its prototype); capacity comes from the new chassis. Implemented in Task 8 together with markSixFromMarkThreeKeepsModules — why: spec review focus «moduler følger med» — cost if wrong: Mark upgrades lose new Mark's defaults (laser on Mk VI only for fresh crafts).
+Task 5: complete (commits 1eb8468..f999fa6, review clean). Minors deferred: codec round-trip/unknown-id test; Jarvis test loop re-parses shared modules.json; ModuleBudgetTest duplicates PRESETS; tooltip «Krever reaktor: ingen» for armor_plating (final fix wave: omit line); duplicate list_index across powers (check in runClient); recipe distinguishing ingredients (blaze/gunpowder/glowstone/amethyst/glass/iron_block) are a design call for owner; laser beam render not checked in client.
