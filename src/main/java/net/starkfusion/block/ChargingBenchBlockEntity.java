@@ -13,8 +13,12 @@ import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import net.starkfusion.component.ArcReactorData;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
@@ -32,7 +36,45 @@ public class ChargingBenchBlockEntity extends BaseContainerBlockEntity {
     public static final int BUFFER_CAPACITY = 100_000;
     public static final int MAX_TRANSFER = 1_000;
 
-    private NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
+    /**
+     * The slot as seen by automation (hoppers and pipes): it takes one suit chest piece and never gives anything back,
+     * so a hopper under the bench cannot empty it. Players use the slot through the container, which is not limited.
+     */
+    private final class SuitSlot extends ItemStacksResourceHandler {
+        private SuitSlot() {
+            super(1);
+        }
+
+        NonNullList<ItemStack> list() {
+            return stacks;
+        }
+
+        void replace(NonNullList<ItemStack> list) {
+            setStacks(list);
+        }
+
+        @Override
+        public boolean isValid(int index, ItemResource resource) {
+            return isSuit(resource.toStack());
+        }
+
+        @Override
+        protected int getCapacity(int index, ItemResource resource) {
+            return 1;
+        }
+
+        @Override
+        public int extract(int index, ItemResource resource, int amount, TransactionContext transaction) {
+            return 0;
+        }
+
+        @Override
+        protected void onContentsChanged(int index, ItemStack previousContents) {
+            setChanged();
+        }
+    }
+
+    private final SuitSlot inventory = new SuitSlot();
     private final SimpleEnergyHandler energy = new SimpleEnergyHandler(BUFFER_CAPACITY, BUFFER_CAPACITY, 0) {
         @Override
         protected void onEnergyChanged(int previousAmount) {
@@ -75,12 +117,22 @@ public class ChargingBenchBlockEntity extends BaseContainerBlockEntity {
         energy.set(amount);
     }
 
+    /** Item view for the block capability: insert-only, suits only. */
+    public ResourceHandler<ItemResource> itemHandler() {
+        return inventory;
+    }
+
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        return isSuit(stack);
+    }
+
     public static void serverTick(ServerLevel level, BlockPos pos, BlockState state, ChargingBenchBlockEntity bench) {
         int available = Math.min(bench.energy.getAmountAsInt(), MAX_TRANSFER);
         if (available <= 0) {
             return;
         }
-        int used = chargeStack(bench.items.get(0), available);
+        int used = chargeStack(bench.inventory.list().get(0), available);
         if (used > 0) {
             bench.energy.set(bench.energy.getAmountAsInt() - used);
             bench.setChanged();
@@ -124,15 +176,16 @@ public class ChargingBenchBlockEntity extends BaseContainerBlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        items = NonNullList.withSize(1, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input, items);
+        NonNullList<ItemStack> loaded = NonNullList.withSize(1, ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(input, loaded);
+        inventory.replace(loaded);
         energy.deserialize(input);
     }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        ContainerHelper.saveAllItems(output, items);
+        ContainerHelper.saveAllItems(output, inventory.list());
         energy.serialize(output);
     }
 
@@ -143,12 +196,12 @@ public class ChargingBenchBlockEntity extends BaseContainerBlockEntity {
 
     @Override
     protected NonNullList<ItemStack> getItems() {
-        return items;
+        return inventory.list();
     }
 
     @Override
     protected void setItems(NonNullList<ItemStack> items) {
-        this.items = items;
+        inventory.replace(items);
     }
 
     @Override

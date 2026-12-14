@@ -2,6 +2,7 @@ package net.starkfusion.gametest;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -10,11 +11,14 @@ import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.starkfusion.StarkFusion;
 import net.starkfusion.block.ChargingBenchBlockEntity;
@@ -46,6 +50,11 @@ public final class ChargingBenchGameTests {
         GameTestSupport.add(event, data, "bench_ignores_suit_without_reactor", ChargingBenchGameTests::benchIgnoresSuitWithoutReactor);
         GameTestSupport.add(event, data, "bench_survives_save_and_load", ChargingBenchGameTests::benchSurvivesSaveAndLoad);
         GameTestSupport.add(event, data, "bench_ignores_loose_reactor", ChargingBenchGameTests::benchIgnoresLooseReactor);
+        TestData<Holder<TestEnvironmentDefinition<?>>> slow = new TestData<>(environment, EMPTY_STRUCTURE, 60, 0, true);
+        GameTestSupport.add(event, slow, "hopper_inserts_chestplate", ChargingBenchGameTests::hopperInsertsChestplate);
+        GameTestSupport.add(event, slow, "hopper_rejects_dirt", ChargingBenchGameTests::hopperRejectsDirt);
+        GameTestSupport.add(event, data, "hopper_cannot_pull_suit_out", ChargingBenchGameTests::hopperCannotPullSuitOut);
+        GameTestSupport.add(event, data, "bench_keeps_core_when_reactor_full", ChargingBenchGameTests::benchKeepsCoreWhenReactorFull);
     }
 
     private static ChargingBenchBlockEntity placeBench(GameTestHelper helper) {
@@ -192,6 +201,56 @@ public final class ChargingBenchGameTests {
             net.minecraft.util.ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), output.buildResult()));
         helper.assertTrue(fresh.storedEnergy() == 42_000, "buffer should survive saving, is " + fresh.storedEnergy());
         helper.assertTrue(fresh.getItem(0).is(Items.IRON_CHESTPLATE), "the stack should survive saving");
+        helper.succeed();
+    }
+
+    private static void hopperAbove(GameTestHelper helper, ItemStack contents) {
+        BlockPos above = BENCH.above();
+        helper.setBlock(above, Blocks.HOPPER);
+        helper.getBlockEntity(above, HopperBlockEntity.class).setItem(0, contents);
+    }
+
+    private static void hopperInsertsChestplate(GameTestHelper helper) {
+        ChargingBenchBlockEntity bench = placeBench(helper);
+        hopperAbove(helper, new ItemStack(BuiltInRegistries.ITEM.getValue(StarkFusion.id("mark_2_chestplate"))));
+        helper.succeedWhen(() -> helper.assertTrue(
+            bench.getItem(0).is(BuiltInRegistries.ITEM.getValue(StarkFusion.id("mark_2_chestplate"))),
+            "the hopper should have put the chest plate in the bench"));
+    }
+
+    private static void hopperRejectsDirt(GameTestHelper helper) {
+        ChargingBenchBlockEntity bench = placeBench(helper);
+        hopperAbove(helper, new ItemStack(Items.DIRT));
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(bench.getItem(0).isEmpty(), "dirt must not enter the bench, got " + bench.getItem(0));
+            helper.assertTrue(helper.getBlockEntity(BENCH.above(), HopperBlockEntity.class).getItem(0).is(Items.DIRT),
+                "the hopper keeps its dirt");
+            helper.succeed();
+        });
+    }
+
+    private static void hopperCannotPullSuitOut(GameTestHelper helper) {
+        ChargingBenchBlockEntity bench = placeBench(helper);
+        bench.setItem(0, chestWith(ReactorTier.T2_PALLADIUM));
+        var handler = helper.getLevel().getCapability(Capabilities.Item.BLOCK, helper.absolutePos(BENCH), Direction.DOWN);
+        helper.assertTrue(handler != null, "bench should expose the item capability");
+        try (Transaction tx = Transaction.openRoot()) {
+            helper.assertTrue(handler.extract(ItemResource.of(bench.getItem(0)), 1, tx) == 0, "nothing may be pulled out");
+        }
+        helper.assertTrue(!bench.getItem(0).isEmpty(), "the suit must stay in the bench");
+        helper.succeed();
+    }
+
+    /** The bench has no use for a loose core: a full reactor never makes it disappear. */
+    private static void benchKeepsCoreWhenReactorFull(GameTestHelper helper) {
+        ChargingBenchBlockEntity bench = placeBench(helper);
+        bench.setItem(0, new ItemStack(SFItems.PALLADIUM_CORE.get()));
+        bench.setStoredEnergy(50_000);
+        for (int i = 0; i < 40; i++) {
+            tick(helper, bench);
+        }
+        helper.assertTrue(bench.getItem(0).is(SFItems.PALLADIUM_CORE.get()), "the core must be untouched, got " + bench.getItem(0));
+        helper.assertTrue(bench.storedEnergy() == 50_000, "no FE may be spent on a core");
         helper.succeed();
     }
 }

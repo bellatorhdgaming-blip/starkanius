@@ -73,6 +73,7 @@ public final class SuitPowerGameTests {
         GameTestSupport.add(event, data, "buffer_writes_mounted_core_every_20_ticks", SuitPowerGameTests::bufferWritesMountedCoreEvery20Ticks);
         GameTestSupport.add(event, data, "buffer_flushes_when_stored_runs_dry", SuitPowerGameTests::bufferFlushesWhenStoredRunsDry);
         GameTestSupport.add(event, data, "buffer_flushes_into_moved_suit", SuitPowerGameTests::bufferFlushesIntoMovedSuit);
+        GameTestSupport.add(event, data, "equipment_change_flushes_buffer", SuitPowerGameTests::equipmentChangeFlushesBuffer);
         GameTestSupport.add(event, data, "costs_see_buffered_power", SuitPowerGameTests::costsSeeBufferedPower);
         GameTestSupport.add(event, data, "no_reactor_no_powered_flight", SuitPowerGameTests::noReactorNoPoweredFlight);
     }
@@ -354,6 +355,25 @@ public final class SuitPowerGameTests {
         player.getInventory().setItem(0, moved);
         run(player, 1);
         check(helper, worn.equals(written(moved)), "the moved suit should get the buffered charge, got " + written(moved) + " expected " + worn);
+        helper.succeed();
+    }
+
+    /**
+     * Taking the suit off, with the stack going somewhere the buffer cannot search (a machine slot), still keeps the
+     * buffered ticks: the equipment-change event flushes at once, before any ticker has run again.
+     */
+    private static void equipmentChangeFlushesBuffer(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ReactorResolver.setImplant(player, reactor(SFItems.ARC_REACTOR_MK1.get(), ReactorTier.T1_CAVE, 0));
+        ItemStack suit = suitChest(new SuitBattery(10_000L, 2_000L));
+        player.setItemSlot(EquipmentSlot.CHEST, suit);
+        run(player, 10);
+        SuitBattery worn = battery(player);
+        check(helper, !worn.equals(written(suit)), "ten ticks should be buffered");
+        player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent(
+            player, EquipmentSlot.CHEST, suit, ItemStack.EMPTY));
+        check(helper, worn.equals(written(suit)), "the removed suit should hold the buffered charge, got " + written(suit) + " expected " + worn);
         helper.succeed();
     }
 

@@ -65,5 +65,7 @@ public final class SFBlocks {
     public static void registerCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.Energy.BLOCK, CHARGING_BENCH_ENTITY.get(),
             (bench, side) -> bench.energy());
+        event.registerBlockEntity(Capabilities.Item.BLOCK, CHARGING_BENCH_ENTITY.get(),
+            (bench, side) -> bench.itemHandler());
     }
 }

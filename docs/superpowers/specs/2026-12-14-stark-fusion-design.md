@@ -93,6 +93,8 @@ Bygger på researchrapporten `docs/research/Arc reactorer i film og tegneserier.
 
 **Ekstern strøm (Claudes valg):** FE fra Mekanism/Create kan drive Stark Fusion-maskiner og lade draktbatteriet på en ladebenk. Reaktornivået bestemmer fortsatt batteristørrelse og flygetid, så ekstern strøm gjør ikke drakten sterkere.
 
+**Batteri og mindre reaktor:** et batteri kuttes aldri ned når reaktoren er mindre enn den drakten sist ble ladet med; det lades bare ikke over reaktorens kapasitet.
+
 **Strømforbruk i drakt:** grunnforbruk som skalerer med draktens tyngde/rustning, pluss flyging (stigning dyrere), repulsorer, og uni-beam (dyreste våpen).
 
 **Verkstedreaktoren (blokk):**

@@ -9,6 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.starkfusion.StarkFusion;
 import net.starkfusion.attachment.PendingSuitPower;
@@ -161,6 +162,17 @@ public final class SuitPowerBuffer {
     private static void clear(LivingEntity entity) {
         if (entity.hasData(SFAttachments.PENDING_SUIT_POWER.get())) {
             entity.removeData(SFAttachments.PENDING_SUIT_POWER.get());
+        }
+    }
+
+    /**
+     * The chest item was swapped or taken off. Flushing here, in the same tick, writes the buffered ticks into the suit
+     * before a bench or recipe can carry it off to a place the buffer cannot find it again.
+     */
+    @SubscribeEvent
+    public static void onEquipmentChange(LivingEquipmentChangeEvent event) {
+        if (event.getSlot() == EquipmentSlot.CHEST && !event.getEntity().level().isClientSide()) {
+            flush(event.getEntity());
         }
     }
 
