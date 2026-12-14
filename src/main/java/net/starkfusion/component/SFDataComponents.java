@@ -13,6 +13,9 @@ public final class SFDataComponents {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ArcReactorData>> ARC_REACTOR = COMPONENTS.registerComponentType(
         "arc_reactor", builder -> builder.persistent(ArcReactorData.CODEC).networkSynchronized(ArcReactorData.STREAM_CODEC));
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<SuitBattery>> SUIT_BATTERY = COMPONENTS.registerComponentType(
+        "suit_battery", builder -> builder.persistent(SuitBattery.CODEC).networkSynchronized(SuitBattery.STREAM_CODEC));
+
     private SFDataComponents() {
     }
 
