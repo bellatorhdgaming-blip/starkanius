@@ -1,6 +1,8 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube_bottom_top",
   "textures": {
-    "all": "minecraft:block/iron_block"
+    "top": "stark_fusion:block/charging_bench_top",
+    "side": "stark_fusion:block/charging_bench_side",
+    "bottom": "stark_fusion:block/charging_bench_bottom"
   }
 }

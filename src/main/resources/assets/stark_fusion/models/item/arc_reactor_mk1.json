@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "stark_fusion:item/arc_reactor_mk1"
+  }
+}
