@@ -1,0 +1,38 @@
+{
+  "anchor": "right_arm",
+  "offset": [
+    0.0,
+    -10.0,
+    0.0
+  ],
+  "renderer": {
+    "type": "palladium:laser",
+    "render_settings": {
+      "core": "#ffe08a",
+      "glow": {
+        "color": "#ff7a1a",
+        "opacity": 0.6
+      },
+      "size": [
+        2.0,
+        5.0
+      ]
+    }
+  },
+  "target_particles": {
+    "emitter": {
+      "amount": 4.0,
+      "motion_random": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "offset_random": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "particle_type": "minecraft:flame"
+  }
+}

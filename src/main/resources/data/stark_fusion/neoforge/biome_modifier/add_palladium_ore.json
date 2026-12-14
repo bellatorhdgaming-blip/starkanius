@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "stark_fusion:ore_palladium",
+  "step": "underground_ores"
+}

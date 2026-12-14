@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " G ",
+    "GXG",
+    " G "
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "X": "stark_fusion:mark_2_helmet"
+  },
+  "result": {
+    "id": "stark_fusion:mark_3_helmet"
+  }
+}

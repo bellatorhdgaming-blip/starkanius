@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " P ",
+    "PRP",
+    " P "
+  ],
+  "key": {
+    "P": "stark_fusion:palladium_ingot",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "stark_fusion:palladium_core"
+  }
+}

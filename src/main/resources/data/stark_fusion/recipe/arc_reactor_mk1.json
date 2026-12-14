@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NNN",
+    "NIN",
+    "CNR"
+  ],
+  "key": {
+    "N": "stark_fusion:palladium_nugget",
+    "I": "stark_fusion:palladium_ingot",
+    "C": "minecraft:copper_ingot",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "stark_fusion:arc_reactor_mk1"
+  }
+}

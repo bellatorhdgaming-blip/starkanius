@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "stark_fusion:mark_2"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "stark_fusion:mark_2"
+      }
+    ]
+  }
+}

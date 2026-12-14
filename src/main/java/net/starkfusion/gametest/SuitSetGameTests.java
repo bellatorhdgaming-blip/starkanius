@@ -1,0 +1,353 @@
+package net.starkfusion.gametest;
+
+import java.util.List;
+import java.util.function.Consumer;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInstance;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.level.GameType;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
+import net.starkfusion.StarkFusion;
+import net.starkfusion.attachment.SFAttachments;
+import net.starkfusion.component.ArcReactorData;
+import net.starkfusion.component.SFDataComponents;
+import net.starkfusion.component.SuitBattery;
+import net.starkfusion.item.SFItems;
+import net.starkfusion.logic.ReactorTier;
+import net.starkfusion.logic.SuitIcing;
+import net.starkfusion.power.IcingTracker;
+import net.starkfusion.power.ReactorResolver;
+import net.starkfusion.power.RerouteAbility;
+import net.starkfusion.power.SuitPowerTicker;
+import net.starkfusion.recipe.MountReactorRecipe;
+import net.threetag.palladium.logic.action.Action;
+import net.threetag.palladium.logic.condition.Condition;
+import net.threetag.palladium.logic.context.DataContext;
+import net.threetag.palladium.power.EntityPowerHandler;
+import net.threetag.palladium.power.ability.Ability;
+import net.threetag.palladium.power.PowerInstance;
+import net.threetag.palladium.power.energybar.EnergyBarInstance;
+import net.threetag.palladium.registry.PalladiumRegistryKeys;
+import net.threetag.palladium.power.PowerUtil;
+
+/**
+ * GameTests for the Mark I–III suit sets: Palladium grants the suit power only for the full set, Mark II ices up at
+ * altitude, and "reroute everything" empties the battery. Mock players are not ticked by the level, so the tests fire
+ * the equipment-change event and tick Palladium's power handler themselves, as a real player tick would.
+ */
+@EventBusSubscriber(modid = StarkFusion.MOD_ID)
+public final class SuitSetGameTests {
+    private static final Identifier EMPTY_STRUCTURE = Identifier.withDefaultNamespace("empty");
+    private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+    private static final String[] PIECES = {"helmet", "chestplate", "leggings", "boots"};
+
+    private SuitSetGameTests() {
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterGameTestsEvent event) {
+        Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(
+            StarkFusion.id("suit_set"), new TestEnvironmentDefinition.AllOf(List.of()));
+        TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(environment, EMPTY_STRUCTURE, 20, 0, true);
+        add(event, data, "full_mark2_grants_power", SuitSetGameTests::fullMark2GrantsPower);
+        add(event, data, "every_mark_grants_its_power", SuitSetGameTests::everyMarkGrantsItsPower);
+        add(event, data, "partial_set_grants_nothing", SuitSetGameTests::partialSetGrantsNothing);
+        add(event, data, "mark_chestplates_carry_a_battery", SuitSetGameTests::markChestplatesCarryABattery);
+        add(event, data, "mark2_ices_above_y200", SuitSetGameTests::mark2IcesAboveY200);
+        add(event, data, "mark3_does_not_ice", SuitSetGameTests::mark3DoesNotIce);
+        add(event, data, "reroute_empties_battery", SuitSetGameTests::rerouteEmptiesBattery);
+        add(event, data, "mount_recipe_matches_mark2_chestplate", SuitSetGameTests::mountRecipeMatchesMark2Chestplate);
+        add(event, data, "mark1_slows_wearer", SuitSetGameTests::mark1SlowsWearer);
+        add(event, data, "mark2_flight_follows_battery", SuitSetGameTests::mark2FlightFollowsBattery);
+        add(event, data, "palladium_content_loads", SuitSetGameTests::palladiumContentLoads);
+        add(event, data, "suit_ability_parts_decode_and_work", SuitSetGameTests::suitAbilityPartsDecodeAndWork);
+    }
+
+    private static void add(RegisterGameTestsEvent event, TestData<Holder<TestEnvironmentDefinition<?>>> data,
+                            String name, Consumer<GameTestHelper> body) {
+        event.registerTest(StarkFusion.id(name), new CodeTest(data, body));
+    }
+
+    /** A test instance whose body is a Java lambda. It lives only in the code-registered registry, never in data. */
+    private static final class CodeTest extends GameTestInstance {
+        private final Consumer<GameTestHelper> body;
+
+        CodeTest(TestData<Holder<TestEnvironmentDefinition<?>>> info, Consumer<GameTestHelper> body) {
+            super(info);
+            this.body = body;
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            body.accept(helper);
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            throw new UnsupportedOperationException("code-registered test, not serializable");
+        }
+
+        @Override
+        protected net.minecraft.network.chat.MutableComponent typeDescription() {
+            return Component.literal("stark_fusion code test");
+        }
+    }
+
+    private static void check(GameTestHelper helper, boolean condition, String message) {
+        helper.assertTrue(condition, message);
+    }
+
+    /** A suit piece registered by Palladium from {@code addon/stark_fusion/suit_set/<mark>.json}. */
+    private static Item piece(GameTestHelper helper, String mark, String piece) {
+        Identifier id = StarkFusion.id(mark + "_" + piece);
+        Item item = BuiltInRegistries.ITEM.getValue(id);
+        check(helper, item != Items.AIR, "suit piece " + id + " is not registered");
+        return item;
+    }
+
+    /** Puts the pieces on and tells Palladium about it, the way a ticking player would. */
+    private static void equip(Player player, EquipmentSlot slot, ItemStack stack) {
+        ItemStack before = player.getItemBySlot(slot);
+        player.setItemSlot(slot, stack);
+        NeoForge.EVENT_BUS.post(new LivingEquipmentChangeEvent(player, slot, before, stack));
+    }
+
+    private static void wearSet(GameTestHelper helper, Player player, String mark) {
+        for (int i = 0; i < ARMOR.length; i++) {
+            equip(player, ARMOR[i], new ItemStack(piece(helper, mark, PIECES[i])));
+        }
+    }
+
+    private static boolean hasPower(Player player, String mark) {
+        EntityPowerHandler handler = PowerUtil.getPowerHandler(player);
+        handler.tick();
+        return handler.hasPower(StarkFusion.id("suit/" + mark));
+    }
+
+    private static ItemStack reactor(Item item, ReactorTier tier) {
+        ItemStack stack = new ItemStack(item);
+        stack.set(SFDataComponents.ARC_REACTOR.get(), new ArcReactorData(tier, 0));
+        return stack;
+    }
+
+    private static void fullMark2GrantsPower(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        wearSet(helper, player, "mark_2");
+        check(helper, hasPower(player, "mark_2"), "full Mark II set should grant stark_fusion:suit/mark_2");
+        check(helper, !hasPower(player, "mark_3"), "Mark II must not grant the Mark III power");
+
+        equip(player, EquipmentSlot.FEET, ItemStack.EMPTY);
+        check(helper, !hasPower(player, "mark_2"), "taking off the boots should remove the power");
+        helper.succeed();
+    }
+
+    private static void everyMarkGrantsItsPower(GameTestHelper helper) {
+        for (String mark : List.of("mark_1", "mark_2", "mark_3")) {
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            wearSet(helper, player, mark);
+            check(helper, hasPower(player, mark), "full " + mark + " set should grant stark_fusion:suit/" + mark);
+        }
+        helper.succeed();
+    }
+
+    private static void partialSetGrantsNothing(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        equip(player, EquipmentSlot.HEAD, new ItemStack(piece(helper, "mark_2", "helmet")));
+        equip(player, EquipmentSlot.CHEST, new ItemStack(piece(helper, "mark_2", "chestplate")));
+        equip(player, EquipmentSlot.LEGS, new ItemStack(piece(helper, "mark_2", "leggings")));
+        equip(player, EquipmentSlot.FEET, new ItemStack(piece(helper, "mark_3", "boots")));
+        check(helper, !hasPower(player, "mark_2") && !hasPower(player, "mark_3"), "mixed set must grant no suit power");
+        helper.succeed();
+    }
+
+    private static void markChestplatesCarryABattery(GameTestHelper helper) {
+        for (String mark : List.of("mark_1", "mark_2", "mark_3")) {
+            ItemStack chest = new ItemStack(piece(helper, mark, "chestplate"));
+            check(helper, SuitBattery.EMPTY.equals(chest.get(SFDataComponents.SUIT_BATTERY.get())),
+                mark + " chestplate should start with an empty suit battery, got " + chest.get(SFDataComponents.SUIT_BATTERY.get()));
+            check(helper, chest.is(MountReactorRecipe.REACTOR_MOUNTABLE), mark + " chestplate should be reactor-mountable");
+        }
+        helper.succeed();
+    }
+
+    private static Player poweredMark(GameTestHelper helper, String mark) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ReactorResolver.setImplant(player, reactor(SFItems.ARC_REACTOR_MK2.get(), ReactorTier.T2_PALLADIUM));
+        wearSet(helper, player, mark);
+        player.getItemBySlot(EquipmentSlot.CHEST).set(SFDataComponents.SUIT_BATTERY.get(), new SuitBattery(300_000L, 8_000L));
+        return player;
+    }
+
+    private static void flyAt(Player player, double y, int ticks) {
+        player.setPos(player.getX(), y, player.getZ());
+        for (int i = 0; i < ticks; i++) {
+            IcingTracker.tick(player, true);
+        }
+    }
+
+    private static void mark2IcesAboveY200(GameTestHelper helper) {
+        Player player = poweredMark(helper, "mark_2");
+        flyAt(player, 210.0, 99);
+        check(helper, !IcingTracker.isIced(player) && SuitPowerTicker.canFly(player), "99 ticks above y=200 is not yet iced");
+        flyAt(player, 210.0, 1);
+        check(helper, IcingTracker.isIced(player), "Mark II should ice after 100 ticks above y=200");
+        check(helper, !SuitPowerTicker.canFly(player), "an iced Mark II must not fly");
+
+        flyAt(player, 185.0, 20);
+        check(helper, !SuitPowerTicker.canFly(player), "still iced between y=180 and y=200");
+        flyAt(player, 179.0, 1);
+        check(helper, !IcingTracker.isIced(player) && SuitPowerTicker.canFly(player), "below y=180 the suit thaws and may fly again");
+        helper.succeed();
+    }
+
+    private static void mark3DoesNotIce(GameTestHelper helper) {
+        Player player = poweredMark(helper, "mark_3");
+        flyAt(player, 250.0, 300);
+        check(helper, !IcingTracker.isIced(player), "the gold-titanium Mark III never ices");
+        check(helper, SuitPowerTicker.canFly(player), "Mark III keeps flying at altitude");
+        helper.succeed();
+    }
+
+    private static void rerouteEmptiesBattery(GameTestHelper helper) {
+        Player player = poweredMark(helper, "mark_2");
+        float damage = RerouteAbility.reroute(player);
+        check(helper, damage == 30.0F, "300 000 FE should give 30 damage, got " + damage);
+        SuitBattery after = player.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.SUIT_BATTERY.get());
+        check(helper, after.equals(new SuitBattery(0L, 8_000L)), "reroute empties stored power but keeps the reserve, got " + after);
+
+        player.getItemBySlot(EquipmentSlot.CHEST).set(SFDataComponents.SUIT_BATTERY.get(), new SuitBattery(99_999L, 8_000L));
+        check(helper, RerouteAbility.reroute(player) == 0.0F, "under 25 % of T2 capacity must not fire");
+        check(helper, player.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.SUIT_BATTERY.get())
+            .equals(new SuitBattery(99_999L, 8_000L)), "a refused reroute keeps the battery");
+        helper.succeed();
+    }
+
+    private static void mountRecipeMatchesMark2Chestplate(GameTestHelper helper) {
+        ItemStack chest = new ItemStack(piece(helper, "mark_2", "chestplate"));
+        CraftingInput input = CraftingInput.of(2, 1, List.of(chest, reactor(SFItems.ARC_REACTOR_MK2.get(), ReactorTier.T2_PALLADIUM)));
+        MountReactorRecipe recipe = new MountReactorRecipe();
+        check(helper, recipe.matches(input, helper.getLevel()), "Mark II chestplate + arc_reactor_mk2 should match");
+        ItemStack result = recipe.assemble(input);
+        check(helper, result.has(SFDataComponents.ARC_REACTOR.get()) && result.has(SFDataComponents.SUIT_BATTERY.get()),
+            "mounted Mark II chestplate should hold both reactor and battery");
+        helper.succeed();
+    }
+
+    private static PowerInstance power(Player player, String mark) {
+        EntityPowerHandler handler = PowerUtil.getPowerHandler(player);
+        handler.tick();
+        return handler.getPowerInstance(StarkFusion.id("suit/" + mark));
+    }
+
+    private static void mark1SlowsWearer(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        wearSet(helper, player, "mark_1");
+        power(player, "mark_1");
+        power(player, "mark_1");
+        // Palladium suffixes the JSON id with the power and ability key.
+        AttributeModifier modifier = player.getAttribute(Attributes.MOVEMENT_SPEED)
+            .getModifier(StarkFusion.id("mark_1_weight/stark_fusion/suit/mark_1/heavy_suit"));
+        check(helper, modifier != null && modifier.amount() == -0.15
+                && modifier.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL,
+            "full Mark I should cost 15 % speed, got " + modifier);
+        helper.succeed();
+    }
+
+    /** Palladium's own unlock logic, fed by can_fly and on_backup_power: powered flight or the backup glide, never both. */
+    private static void mark2FlightFollowsBattery(GameTestHelper helper) {
+        Player player = poweredMark(helper, "mark_2");
+        PowerInstance power = power(player, "mark_2");
+        power.tick(false);
+        check(helper, power.getAbilities().get("flight").isUnlocked() && !power.getAbilities().get("backup_glide").isUnlocked(),
+            "a charged Mark II should have powered flight, not the glide");
+        EnergyBarInstance bar = power.getEnergyBars().get("suit_power");
+        check(helper, bar.get() == 308_000 && bar.getMax() == (int) ReactorTier.T2_PALLADIUM.capacity(),
+            "energy bar should show stored + reserve of a T2 capacity, got " + bar.get() + "/" + bar.getMax());
+
+        player.getItemBySlot(EquipmentSlot.CHEST).set(SFDataComponents.SUIT_BATTERY.get(), new SuitBattery(0L, 8_000L));
+        power.tick(false);
+        check(helper, !power.getAbilities().get("flight").isUnlocked() && power.getAbilities().get("backup_glide").isUnlocked(),
+            "on the reserve only the backup glide is left");
+
+        player.getItemBySlot(EquipmentSlot.CHEST).set(SFDataComponents.SUIT_BATTERY.get(), new SuitBattery(300_000L, 8_000L));
+        player.setData(SFAttachments.ICING.get(), new SuitIcing(0, true));
+        power.tick(false);
+        check(helper, !power.getAbilities().get("flight").isUnlocked() && !power.getAbilities().get("backup_glide").isUnlocked(),
+            "an iced Mark II has no flight at all");
+        helper.succeed();
+    }
+
+    private static void palladiumContentLoads(GameTestHelper helper) {
+        for (String recipe : List.of("mark_1_chestplate", "mark_2_chestplate", "mark_3_chestplate", "arc_reactor_mk1", "arc_reactor_mk2",
+            "palladium_core", "charging_bench", "palladium_ingot_from_smelting_palladium_ore", "palladium_nugget")) {
+            check(helper, helper.getLevel().getServer().getRecipeManager()
+                    .byKey(ResourceKey.create(Registries.RECIPE, StarkFusion.id(recipe))).isPresent(),
+                "recipe stark_fusion:" + recipe + " did not load");
+        }
+        check(helper, helper.getLevel().registryAccess().lookupOrThrow(Registries.PLACED_FEATURE)
+            .get(ResourceKey.create(Registries.PLACED_FEATURE, StarkFusion.id("ore_palladium"))).isPresent(), "palladium ore feature");
+        check(helper, helper.getLevel().registryAccess().lookupOrThrow(PalladiumRegistryKeys.FLIGHT_TYPE)
+            .get(ResourceKey.create(PalladiumRegistryKeys.FLIGHT_TYPE, StarkFusion.id("backup_glide"))).isPresent(), "backup glide flight type");
+        helper.succeed();
+    }
+
+    private static <T> T decode(GameTestHelper helper, Codec<T> codec, String json) {
+        return codec.parse(JsonOps.INSTANCE, JsonParser.parseString(json))
+            .getOrThrow(error -> helper.assertionException(Component.literal("could not decode " + json + ": " + error)));
+    }
+
+    private static SuitBattery battery(Player player) {
+        return player.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.SUIT_BATTERY.get());
+    }
+
+    /** The pieces the suit JSON builds abilities from, decoded through Palladium's codecs and run on a T2 Mark II. */
+    private static void suitAbilityPartsDecodeAndWork(GameTestHelper helper) {
+        Player player = poweredMark(helper, "mark_2");
+        DataContext context = DataContext.forEntity(player);
+
+        Condition repulsorReady = decode(helper, Condition.CODEC, "{\"type\":\"stark_fusion:has_suit_power\",\"amount\":2000}");
+        Condition rerouteReady = decode(helper, Condition.CODEC, "{\"type\":\"stark_fusion:has_suit_power\",\"percent\":25}");
+        check(helper, repulsorReady.test(context) && rerouteReady.test(context), "300 000 FE stored covers both");
+
+        Action drain = decode(helper, Action.CODEC, "{\"type\":\"stark_fusion:drain_suit_power\",\"amount\":2000}");
+        check(helper, drain.run(context), "drain should succeed with power stored");
+        check(helper, battery(player).equals(new SuitBattery(298_000L, 8_000L)), "drain takes 2000 from stored, got " + battery(player));
+
+        player.getItemBySlot(EquipmentSlot.CHEST).set(SFDataComponents.SUIT_BATTERY.get(), new SuitBattery(1_500L, 8_000L));
+        check(helper, !repulsorReady.test(context), "1 500 FE is not enough for a repulsor");
+        check(helper, !rerouteReady.test(context), "1 500 FE is under 25 % of T2");
+        check(helper, !drain.run(context) && battery(player).equals(new SuitBattery(1_500L, 8_000L)),
+            "a drain the battery cannot pay changes nothing and never touches the reserve");
+
+        Action launch = decode(helper, Action.CODEC, "{\"type\":\"stark_fusion:launch\",\"velocity\":1.2}");
+        double before = player.getDeltaMovement().y;
+        check(helper, launch.run(context) && player.getDeltaMovement().y > before + 1.1, "launch should kick the wearer up");
+
+        check(helper, decode(helper, Ability.CODEC, "{\"type\":\"stark_fusion:reroute_power\"}") instanceof RerouteAbility,
+            "reroute_power ability id");
+        helper.succeed();
+    }
+}

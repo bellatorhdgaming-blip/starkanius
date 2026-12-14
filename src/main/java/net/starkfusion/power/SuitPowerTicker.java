@@ -21,7 +21,8 @@ import net.threetag.palladium.entity.flight.EntityFlightHandler;
 
 /**
  * Server-side suit power, once per player tick: burns the reactor core, charges the chest battery, drains it for
- * life support and flight, runs the T1 flight limiter and grounds Palladium flight that the battery can no longer pay for.
+ * life support and flight, runs the T1 flight limiter and altitude icing, and grounds Palladium flight that the battery
+ * can no longer pay for or that ice has stopped.
  * The battery lives on the chest item, so it travels with the suit; the reactor comes from {@link ReactorResolver}.
  */
 @EventBusSubscriber(modid = StarkFusion.MOD_ID)
@@ -46,6 +47,7 @@ public final class SuitPowerTicker {
         SuitBattery battery = chest.get(SFDataComponents.SUIT_BATTERY.get());
         if (battery == null) {
             setLastDrain(player, 0L);
+            IcingTracker.tick(player, false);
             // Taking the suit off must not skip a T1 cooldown, so it keeps running down.
             setLimiter(player, player.getData(SFAttachments.FLIGHT_LIMITER.get()).grounded());
             return;
@@ -67,7 +69,8 @@ public final class SuitPowerTicker {
 
         FlightLimiter limiter = player.getData(SFAttachments.FLIGHT_LIMITER.get()).next(flying && !onBackup, tier);
         setLimiter(player, limiter);
-        if (flying && !mayFly(drained, limiter, tier)) {
+        IcingTracker.tick(player, flying);
+        if (flying && (!mayFly(drained, limiter, tier) || IcingTracker.blocksFlight(player))) {
             flight.forceStopFlight();
         }
     }
@@ -131,12 +134,12 @@ public final class SuitPowerTicker {
 
     /**
      * Whether the suit may fly: powered flight needs stored energy and a T1 reactor out of cooldown; with only the
-     * reserve left it may still glide (see {@link #onBackupPower}).
+     * reserve left it may still glide (see {@link #onBackupPower}). An iced Mark II may not fly at all.
      */
     public static boolean canFly(LivingEntity entity) {
         SuitBattery battery = chestBattery(entity);
-        return battery != null && mayFly(battery, entity.getData(SFAttachments.FLIGHT_LIMITER.get()),
-            ReactorResolver.resolve(entity).data().tier());
+        return battery != null && !IcingTracker.blocksFlight(entity)
+            && mayFly(battery, entity.getData(SFAttachments.FLIGHT_LIMITER.get()), ReactorResolver.resolve(entity).data().tier());
     }
 
     /** Stored energy is gone but the emergency reserve is not: only glide flight and the HUD remain. */

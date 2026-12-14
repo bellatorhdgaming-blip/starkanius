@@ -10,6 +10,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.starkfusion.StarkFusion;
 import net.starkfusion.logic.FlightLimiter;
+import net.starkfusion.logic.SuitIcing;
 
 public final class SFAttachments {
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
@@ -47,6 +48,20 @@ public final class SFAttachments {
     public static final Supplier<AttachmentType<FlightLimiter>> FLIGHT_LIMITER = ATTACHMENTS.register("flight_limiter",
         () -> AttachmentType.builder(() -> FlightLimiter.IDLE)
             .sync((holder, to) -> holder == to, FLIGHT_LIMITER_STREAM_CODEC)
+            .build());
+
+    private static final StreamCodec<RegistryFriendlyByteBuf, SuitIcing> ICING_STREAM_CODEC = StreamCodec.composite(
+        ByteBufCodecs.VAR_INT, SuitIcing::ticksHigh,
+        ByteBufCodecs.BOOL, SuitIcing::iced,
+        SuitIcing::new);
+
+    /**
+     * Altitude icing of a Mark II suit. Never saved (a relog thaws the suit), synced to the owner so the
+     * {@code stark_fusion:can_fly} condition agrees on both sides.
+     */
+    public static final Supplier<AttachmentType<SuitIcing>> ICING = ATTACHMENTS.register("icing",
+        () -> AttachmentType.builder(() -> SuitIcing.CLEAR)
+            .sync((holder, to) -> holder == to, ICING_STREAM_CODEC)
             .build());
 
     private SFAttachments() {

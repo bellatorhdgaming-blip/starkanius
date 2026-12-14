@@ -1,0 +1,22 @@
+{
+  "anchor": "right_arm",
+  "offset": [
+    0.0,
+    -10.0,
+    0.0
+  ],
+  "renderer": {
+    "type": "palladium:laser",
+    "render_settings": {
+      "core": "#f0fbff",
+      "glow": {
+        "color": "#7fd4ff",
+        "opacity": 0.6
+      },
+      "size": [
+        1.0,
+        3.0
+      ]
+    }
+  }
+}

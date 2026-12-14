@@ -4,12 +4,14 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.starkfusion.StarkFusion;
+import net.threetag.palladium.logic.action.ActionSerializer;
 import net.threetag.palladium.logic.condition.ConditionSerializer;
 import net.threetag.palladium.logic.cost.CostSerializer;
 import net.threetag.palladium.logic.value.ValueSerializer;
+import net.threetag.palladium.power.ability.AbilitySerializer;
 import net.threetag.palladium.registry.PalladiumRegistryKeys;
 
-/** Stark Fusion's entries in Palladium's cost, value and condition registries. */
+/** Stark Fusion's entries in Palladium's cost, value, condition, action and ability registries. */
 public final class SFPalladiumRegistries {
     private static final DeferredRegister<CostSerializer<?>> COSTS =
         DeferredRegister.create(PalladiumRegistryKeys.COST_SERIALIZER, StarkFusion.MOD_ID);
@@ -17,6 +19,10 @@ public final class SFPalladiumRegistries {
         DeferredRegister.create(PalladiumRegistryKeys.VALUE_SERIALIZER, StarkFusion.MOD_ID);
     private static final DeferredRegister<ConditionSerializer<?>> CONDITIONS =
         DeferredRegister.create(PalladiumRegistryKeys.CONDITION_SERIALIZER, StarkFusion.MOD_ID);
+    private static final DeferredRegister<ActionSerializer<?>> ACTIONS =
+        DeferredRegister.create(PalladiumRegistryKeys.ACTION_SERIALIZER, StarkFusion.MOD_ID);
+    private static final DeferredRegister<AbilitySerializer<?>> ABILITIES =
+        DeferredRegister.create(PalladiumRegistryKeys.ABILITY_SERIALIZER, StarkFusion.MOD_ID);
 
     public static final DeferredHolder<CostSerializer<?>, SuitPowerCost.Serializer> SUIT_POWER_COST =
         COSTS.register("suit_power", SuitPowerCost.Serializer::new);
@@ -30,6 +36,16 @@ public final class SFPalladiumRegistries {
         CONDITIONS.register("can_fly", CanFlyCondition.Serializer::new);
     public static final DeferredHolder<ConditionSerializer<?>, OnBackupPowerCondition.Serializer> ON_BACKUP_POWER =
         CONDITIONS.register("on_backup_power", OnBackupPowerCondition.Serializer::new);
+    public static final DeferredHolder<ConditionSerializer<?>, HasSuitPowerCondition.Serializer> HAS_SUIT_POWER =
+        CONDITIONS.register("has_suit_power", HasSuitPowerCondition.Serializer::new);
+
+    public static final DeferredHolder<ActionSerializer<?>, DrainSuitPowerAction.Serializer> DRAIN_SUIT_POWER =
+        ACTIONS.register("drain_suit_power", DrainSuitPowerAction.Serializer::new);
+    public static final DeferredHolder<ActionSerializer<?>, LaunchAction.Serializer> LAUNCH =
+        ACTIONS.register("launch", LaunchAction.Serializer::new);
+
+    public static final DeferredHolder<AbilitySerializer<?>, RerouteAbility.Serializer> REROUTE_POWER =
+        ABILITIES.register("reroute_power", RerouteAbility.Serializer::new);
 
     private SFPalladiumRegistries() {
     }
@@ -38,5 +54,7 @@ public final class SFPalladiumRegistries {
         COSTS.register(modBus);
         VALUES.register(modBus);
         CONDITIONS.register(modBus);
+        ACTIONS.register(modBus);
+        ABILITIES.register(modBus);
     }
 }

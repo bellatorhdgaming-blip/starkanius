@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "stark_fusion:palladium_ingot"
+  ],
+  "result": {
+    "count": 9,
+    "id": "stark_fusion:palladium_nugget"
+  }
+}

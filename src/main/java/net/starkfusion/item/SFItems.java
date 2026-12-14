@@ -33,6 +33,10 @@ public final class SFItems {
     public static final DeferredItem<RemedyItem> LITHIUM_DIOXIDE = ITEMS.registerItem("lithium_dioxide",
         props -> new RemedyItem(props, 20.0, 0));
 
+    /** The element, always prefixed: {@code stark_fusion:palladium_*}. */
+    public static final DeferredItem<Item> PALLADIUM_INGOT = ITEMS.registerSimpleItem("palladium_ingot");
+    public static final DeferredItem<Item> PALLADIUM_NUGGET = ITEMS.registerSimpleItem("palladium_nugget");
+
     private SFItems() {
     }
 

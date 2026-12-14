@@ -4,8 +4,11 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -29,6 +32,17 @@ public final class SFBlocks {
         ChargingBenchBlock::new, () -> BlockBehaviour.Properties.of().strength(3.5F, 6.0F).requiresCorrectToolForDrops());
 
     public static final DeferredItem<BlockItem> CHARGING_BENCH_ITEM = BLOCK_ITEMS.registerSimpleBlockItem(CHARGING_BENCH);
+
+    /** Palladium ore, as common as copper between y -32 and 32 (see worldgen). Drops itself; smelts to an ingot. */
+    public static final DeferredBlock<Block> PALLADIUM_ORE = BLOCKS.registerBlock("palladium_ore", Block::new,
+        () -> BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(3.0F, 3.0F).requiresCorrectToolForDrops());
+
+    public static final DeferredBlock<Block> DEEPSLATE_PALLADIUM_ORE = BLOCKS.registerBlock("deepslate_palladium_ore", Block::new,
+        () -> BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE).strength(4.5F, 3.0F).sound(SoundType.DEEPSLATE)
+            .requiresCorrectToolForDrops());
+
+    public static final DeferredItem<BlockItem> PALLADIUM_ORE_ITEM = BLOCK_ITEMS.registerSimpleBlockItem(PALLADIUM_ORE);
+    public static final DeferredItem<BlockItem> DEEPSLATE_PALLADIUM_ORE_ITEM = BLOCK_ITEMS.registerSimpleBlockItem(DEEPSLATE_PALLADIUM_ORE);
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ChargingBenchBlockEntity>> CHARGING_BENCH_ENTITY =
         BLOCK_ENTITIES.register("charging_bench",

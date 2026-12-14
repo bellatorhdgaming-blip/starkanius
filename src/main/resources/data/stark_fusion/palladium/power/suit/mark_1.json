@@ -1,0 +1,118 @@
+{
+  "icon": {
+    "type": "palladium:item_in_slot",
+    "slot": "head"
+  },
+  "name": {
+    "translate": "palladium.power.stark_fusion.suit.mark_1"
+  },
+  "energy_bars": {
+    "suit_power": {
+      "color": "F2C94C",
+      "max": {
+        "type": "stark_fusion:suit_power_capacity"
+      },
+      "synced_value": {
+        "type": "stark_fusion:suit_power"
+      }
+    }
+  },
+  "abilities": {
+    "heavy_suit": {
+      "type": "palladium:attribute_modifier",
+      "modifiers": [
+        {
+          "attribute": "minecraft:movement_speed",
+          "id": "stark_fusion:mark_1_weight",
+          "amount": -0.15,
+          "operation": "add_multiplied_total"
+        }
+      ],
+      "properties": {
+        "hidden_in_gui": true,
+        "hidden_in_bar": true
+      }
+    },
+    "flamethrower": {
+      "type": "palladium:beam",
+      "beam_renderer": "stark_fusion:flamethrower",
+      "damage": 2.0,
+      "max_distance": 6.0,
+      "set_on_fire_ticks": 100,
+      "cause_fire": true,
+      "properties": {
+        "title": {
+          "translate": "palladium.ability.stark_fusion.suit.flamethrower"
+        },
+        "description": {
+          "translate": "palladium.ability.stark_fusion.suit.flamethrower.description"
+        },
+        "icon": "minecraft:blaze_powder",
+        "list_index": 0
+      },
+      "state": {
+        "enabling": {
+          "type": "palladium:key_bind",
+          "behaviour": "held",
+          "conditions": {
+            "type": "stark_fusion:has_suit_power",
+            "amount": 150
+          }
+        }
+      }
+    },
+    "flamethrower_fuel": {
+      "type": "palladium:action",
+      "action": [
+        {
+          "type": "stark_fusion:drain_suit_power",
+          "amount": 150
+        }
+      ],
+      "properties": {
+        "hidden_in_gui": true,
+        "hidden_in_bar": true
+      },
+      "state": {
+        "enabling": {
+          "type": "palladium:ability_enabled",
+          "ability": "flamethrower"
+        }
+      }
+    },
+    "rocket_booster": {
+      "type": "palladium:action",
+      "first_tick_action": [
+        {
+          "type": "stark_fusion:drain_suit_power",
+          "amount": 5000
+        },
+        {
+          "type": "stark_fusion:launch",
+          "velocity": 1.2
+        }
+      ],
+      "properties": {
+        "title": {
+          "translate": "palladium.ability.stark_fusion.suit.rocket_booster"
+        },
+        "description": {
+          "translate": "palladium.ability.stark_fusion.suit.rocket_booster.description"
+        },
+        "icon": "minecraft:firework_rocket",
+        "list_index": 1
+      },
+      "state": {
+        "enabling": {
+          "type": "palladium:key_bind",
+          "behaviour": "activation",
+          "cooldown": 40,
+          "conditions": {
+            "type": "stark_fusion:has_suit_power",
+            "amount": 5000
+          }
+        }
+      }
+    }
+  }
+}

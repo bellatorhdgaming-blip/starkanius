@@ -1,0 +1,29 @@
+{
+  "armor_material": {
+    "durability": 25,
+    "defense": {
+      "helmet": 2,
+      "chestplate": 6,
+      "leggings": 5,
+      "boots": 2,
+      "body": 6
+    },
+    "enchantment_value": 10,
+    "equip_sound": "minecraft:item.armor.equip_iron",
+    "toughness": 0.0,
+    "knockback_resistance": 0.0,
+    "repair_items": "#stark_fusion:repairs_mark_suit",
+    "asset_id": "stark_fusion:mark_2"
+  },
+  "tab": "minecraft:combat",
+  "slots": {
+    "helmet": {},
+    "chestplate": {
+      "components": {
+        "stark_fusion:suit_battery": {}
+      }
+    },
+    "leggings": {},
+    "boots": {}
+  }
+}
