@@ -19,6 +19,18 @@ public final class SFAttachments {
             .sync(ImplantData.STREAM_CODEC)
             .build());
 
+    /** Palladium poisoning. Persisted, kept on death, and synced to the owner so the client knows the stage. */
+    public static final Supplier<AttachmentType<ToxicityData>> TOXICITY = ATTACHMENTS.register("toxicity",
+        () -> AttachmentType.builder(() -> ToxicityData.EMPTY)
+            .serialize(ToxicityData.CODEC, data -> !data.isEmpty())
+            .copyOnDeath()
+            .sync((holder, to) -> holder == to, ToxicityData.STREAM_CODEC)
+            .build());
+
+    /** FE the suit drained last tick. Written each tick by the suit power ticker; never saved or synced. */
+    public static final Supplier<AttachmentType<Long>> LAST_SUIT_DRAIN = ATTACHMENTS.register("last_suit_drain",
+        () -> AttachmentType.builder(() -> 0L).build());
+
     private SFAttachments() {
     }
 

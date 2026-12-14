@@ -27,6 +27,12 @@ public final class SFItems {
     public static final DeferredItem<ImplantKitItem> IMPLANT_KIT = ITEMS.registerItem("implant_kit",
         ImplantKitItem::new, () -> new Item.Properties().stacksTo(1));
 
+    public static final DeferredItem<RemedyItem> CHLOROPHYLL_DRINK = ITEMS.registerItem("chlorophyll_drink",
+        props -> new RemedyItem(props, 5.0, 6000), () -> new Item.Properties().stacksTo(16));
+
+    public static final DeferredItem<RemedyItem> LITHIUM_DIOXIDE = ITEMS.registerItem("lithium_dioxide",
+        props -> new RemedyItem(props, 20.0, 0));
+
     private SFItems() {
     }
 
