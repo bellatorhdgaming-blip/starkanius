@@ -25,7 +25,7 @@ import net.starkfusion.logic.FabricatorMatcher;
 /**
  * {@code stark_fusion:fabricating}: counted ingredients, a total energy cost in FE and a time in ticks. When
  * {@code keep_components_from} points at an ingredient, the result inherits that stack's component changes (mounted
- * reactor, charge, modules, paint), the way {@link SuitUpgradeRecipe} does for crafting.
+ * reactor, charge, modules, paint), the way vanilla {@code crafting_transmute} does.
  */
 public class FabricatingRecipe implements Recipe<FabricatorInput> {
     public static final MapCodec<FabricatingRecipe> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(

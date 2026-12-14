@@ -1,0 +1,22 @@
+{
+  "type": "stark_fusion:fabricating",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:glass",
+      "count": 4
+    },
+    {
+      "ingredient": "stark_fusion:palladium_ingot",
+      "count": 4
+    },
+    {
+      "ingredient": "stark_fusion:arc_reactor_mk1",
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "stark_fusion:arc_reactor_mk2"
+  },
+  "energy": 40000,
+  "time": 200
+}

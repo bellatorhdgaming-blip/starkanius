@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "stark_fusion:block/fabricator_top",
+    "front": "stark_fusion:block/fabricator_front",
+    "side": "stark_fusion:block/fabricator_side"
+  }
+}

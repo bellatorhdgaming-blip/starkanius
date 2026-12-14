@@ -1,0 +1,19 @@
+{
+  "type": "stark_fusion:fabricating",
+  "ingredients": [
+    {
+      "ingredient": "stark_fusion:mark_2_leggings",
+      "count": 1
+    },
+    {
+      "ingredient": "minecraft:gold_ingot",
+      "count": 4
+    }
+  ],
+  "result": {
+    "id": "stark_fusion:mark_3_leggings"
+  },
+  "energy": 30000,
+  "time": 200,
+  "keep_components_from": 0
+}

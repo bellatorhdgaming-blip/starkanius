@@ -1,0 +1,19 @@
+{
+  "type": "stark_fusion:fabricating",
+  "ingredients": [
+    {
+      "ingredient": "stark_fusion:mark_1_helmet",
+      "count": 1
+    },
+    {
+      "ingredient": "stark_fusion:palladium_ingot",
+      "count": 4
+    }
+  ],
+  "result": {
+    "id": "stark_fusion:mark_2_helmet"
+  },
+  "energy": 20000,
+  "time": 200,
+  "keep_components_from": 0
+}

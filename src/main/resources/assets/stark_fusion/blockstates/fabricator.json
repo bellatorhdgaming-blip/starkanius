@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "stark_fusion:block/fabricator" },
+    "facing=east": { "model": "stark_fusion:block/fabricator", "y": 90 },
+    "facing=south": { "model": "stark_fusion:block/fabricator", "y": 180 },
+    "facing=west": { "model": "stark_fusion:block/fabricator", "y": 270 }
+  }
+}

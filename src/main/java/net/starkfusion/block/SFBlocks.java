@@ -38,6 +38,11 @@ public final class SFBlocks {
 
     public static final DeferredItem<BlockItem> STARK_GENERATOR_ITEM = BLOCK_ITEMS.registerSimpleBlockItem(STARK_GENERATOR);
 
+    public static final DeferredBlock<FabricatorBlock> FABRICATOR = BLOCKS.registerBlock("fabricator",
+        FabricatorBlock::new, () -> BlockBehaviour.Properties.of().strength(3.5F, 6.0F).requiresCorrectToolForDrops());
+
+    public static final DeferredItem<BlockItem> FABRICATOR_ITEM = BLOCK_ITEMS.registerSimpleBlockItem(FABRICATOR);
+
     /** Palladium ore, as common as copper between y -32 and 32 (see worldgen). Drops itself; smelts to an ingot. */
     public static final DeferredBlock<Block> PALLADIUM_ORE = BLOCKS.registerBlock("palladium_ore", Block::new,
         () -> BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(3.0F, 3.0F).requiresCorrectToolForDrops());
@@ -63,6 +68,13 @@ public final class SFBlocks {
     public static final DeferredHolder<MenuType<?>, MenuType<StarkGeneratorMenu>> STARK_GENERATOR_MENU =
         MENUS.register("stark_generator", () -> new MenuType<>(StarkGeneratorMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FabricatorBlockEntity>> FABRICATOR_ENTITY =
+        BLOCK_ENTITIES.register("fabricator",
+            () -> new BlockEntityType<>(FabricatorBlockEntity::new, FABRICATOR.get()));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<FabricatorMenu>> FABRICATOR_MENU =
+        MENUS.register("fabricator", () -> new MenuType<>(FabricatorMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
     private SFBlocks() {
     }
 
@@ -83,5 +95,9 @@ public final class SFBlocks {
             (generator, side) -> generator.energy());
         event.registerBlockEntity(Capabilities.Item.BLOCK, STARK_GENERATOR_ENTITY.get(),
             (generator, side) -> generator.itemHandler());
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, FABRICATOR_ENTITY.get(),
+            (fabricator, side) -> fabricator.energy());
+        event.registerBlockEntity(Capabilities.Item.BLOCK, FABRICATOR_ENTITY.get(),
+            (fabricator, side) -> fabricator.itemHandler());
     }
 }

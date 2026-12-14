@@ -1,0 +1,18 @@
+{
+  "type": "stark_fusion:fabricating",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:iron_ingot",
+      "count": 2
+    },
+    {
+      "ingredient": "minecraft:iron_block",
+      "count": 2
+    }
+  ],
+  "result": {
+    "id": "stark_fusion:mark_1_boots"
+  },
+  "energy": 5000,
+  "time": 100
+}

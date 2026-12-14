@@ -20,9 +20,6 @@ public final class SFRecipeSerializers {
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<UnmountReactorRecipe>> UNMOUNT_REACTOR =
         SERIALIZERS.register("unmount_reactor", () -> UnmountReactorRecipe.SERIALIZER);
 
-    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<SuitUpgradeRecipe>> SUIT_UPGRADE =
-        SERIALIZERS.register("suit_upgrade", () -> SuitUpgradeRecipe.SERIALIZER);
-
     private static final DeferredRegister<RecipeType<?>> TYPES = DeferredRegister.create(Registries.RECIPE_TYPE, StarkFusion.MOD_ID);
 
     public static final DeferredHolder<RecipeType<?>, RecipeType<FabricatingRecipe>> FABRICATING_TYPE =

@@ -1,5 +1,7 @@
 package net.starkfusion.gametest;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
@@ -21,7 +23,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.GameType;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -40,6 +41,8 @@ import net.starkfusion.power.IcingTracker;
 import net.starkfusion.power.ReactorResolver;
 import net.starkfusion.power.RerouteAbility;
 import net.starkfusion.power.SuitPowerTicker;
+import net.starkfusion.recipe.FabricatingRecipe;
+import net.starkfusion.recipe.FabricatorInput;
 import net.starkfusion.recipe.MountReactorRecipe;
 import net.threetag.palladium.logic.action.Action;
 import net.threetag.palladium.logic.condition.Condition;
@@ -270,8 +273,8 @@ public final class SuitSetGameTests {
     }
 
     private static void palladiumContentLoads(GameTestHelper helper) {
-        for (String recipe : List.of("mark_1_chestplate", "mark_2_chestplate", "mark_3_chestplate", "arc_reactor_mk1", "arc_reactor_mk2",
-            "palladium_core", "charging_bench", "palladium_ingot_from_smelting_palladium_ore", "palladium_nugget")) {
+        for (String recipe : List.of("fabricating/mark_1_chestplate", "fabricating/mark_2_chestplate", "fabricating/mark_3_chestplate",
+            "arc_reactor_mk1", "fabricating/arc_reactor_mk2", "fabricator", "palladium_core", "charging_bench", "palladium_ingot_from_smelting_palladium_ore", "palladium_nugget")) {
             check(helper, helper.getLevel().getServer().getRecipeManager()
                     .byKey(ResourceKey.create(Registries.RECIPE, StarkFusion.id(recipe))).isPresent(),
                 "recipe stark_fusion:" + recipe + " did not load");
@@ -320,19 +323,18 @@ public final class SuitSetGameTests {
         helper.succeed();
     }
 
-    /** Crafts {@code recipe} from a 3x3 grid with {@code base} in the middle and {@code material} on the four sides. */
+    /** Fabricates {@code recipe} from a 3x3 input with {@code base} in the middle and four {@code material} items in a corner slot. */
     private static ItemStack upgrade(GameTestHelper helper, String recipe, ItemStack base, Item material) {
         RecipeHolder<?> holder = helper.getLevel().getServer().getRecipeManager()
-            .byKey(ResourceKey.create(Registries.RECIPE, StarkFusion.id(recipe))).orElse(null);
-        check(helper, holder != null && holder.value() instanceof CraftingRecipe, "recipe stark_fusion:" + recipe + " missing");
-        CraftingRecipe crafting = (CraftingRecipe) holder.value();
-        ItemStack m = new ItemStack(material);
-        CraftingInput input = CraftingInput.of(3, 3, List.of(
-            ItemStack.EMPTY, m.copy(), ItemStack.EMPTY,
-            m.copy(), base, m.copy(),
-            ItemStack.EMPTY, m.copy(), ItemStack.EMPTY));
-        check(helper, crafting.matches(input, helper.getLevel()), recipe + " should match its grid");
-        return crafting.assemble(input);
+            .byKey(ResourceKey.create(Registries.RECIPE, StarkFusion.id("fabricating/" + recipe))).orElse(null);
+        check(helper, holder != null && holder.value() instanceof FabricatingRecipe, "recipe stark_fusion:fabricating/" + recipe + " missing");
+        FabricatingRecipe fabricating = (FabricatingRecipe) holder.value();
+        List<ItemStack> slots = new ArrayList<>(Collections.nCopies(FabricatorInput.SLOTS, ItemStack.EMPTY));
+        slots.set(0, new ItemStack(material, 4));
+        slots.set(4, base);
+        FabricatorInput input = new FabricatorInput(slots);
+        check(helper, fabricating.matches(input, helper.getLevel()), recipe + " should match its input");
+        return fabricating.assemble(input);
     }
 
     private static void upgradeKeepsReactorAndBattery(GameTestHelper helper) {

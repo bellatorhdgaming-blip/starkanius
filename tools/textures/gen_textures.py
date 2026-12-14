@@ -271,237 +271,6 @@ def make_items():
     save(grid_icon(LITHIUM, ICON_PAL["lithium"], 16), "item", "lithium_dioxide.png")
 
 
-# ---------------------------------------------------------------- armor layers (64x32 humanoid UV)
-
-def box_faces(u, v, w, h, d):
-    """UV rectangles (x, y, width, height) of a Minecraft model box at texture offset (u, v)."""
-    return {
-        "top": (u + d, v, w, d),
-        "bottom": (u + d + w, v, w, d),
-        "right": (u, v + d, d, h),
-        "front": (u + d, v + d, w, h),
-        "left": (u + d + w, v + d, d, h),
-        "back": (u + d + w + d, v + d, w, h),
-    }
-
-
-HEAD = box_faces(0, 0, 8, 8, 8)
-BODY = box_faces(16, 16, 8, 12, 4)
-ARM = box_faces(40, 16, 4, 12, 4)
-LEG = box_faces(0, 16, 4, 12, 4)
-
-
-class Painter:
-    def __init__(self, pal, seed):
-        self.img = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
-        self.pal = {k: hexc(v) for k, v in pal.items()}
-        self.rng = random.Random(seed)
-
-    def px(self, x, y, key_or_color, noise=0.05):
-        c = self.pal[key_or_color] if isinstance(key_or_color, str) else key_or_color
-        if noise:
-            c = jitter(c, self.rng, noise)
-        self.img.putpixel((x, y), c)
-
-    def fill(self, rect, key, rows=None, bevel=True):
-        x0, y0, w, h = rect
-        rows = rows if rows is not None else range(h)
-        for dy in rows:
-            for dx in range(w):
-                c = self.pal[key]
-                if bevel:
-                    if dy == min(rows) or dx == 0:
-                        c = shade(c, 1.12)
-                    elif dy == max(rows) or dx == w - 1:
-                        c = shade(c, 0.82)
-                self.px(x0 + dx, y0 + dy, c)
-
-    def at(self, rect, dx, dy, key, noise=0.0):
-        x0, y0, _, _ = rect
-        self.px(x0 + dx, y0 + dy, key, noise)
-
-    def hline(self, rect, dy, key, x_from=0, x_to=None):
-        _, _, w, _ = rect
-        for dx in range(x_from, w if x_to is None else x_to):
-            self.at(rect, dx, dy, key, 0.04)
-
-
-def paint_head(p, mark):
-    for face in ("top", "bottom", "right", "left", "back"):
-        p.fill(HEAD[face], "b")
-    f = HEAD["front"]
-    p.fill(f, "b")
-    if mark == "mark_1":
-        # flat riveted mask with two dark slits and a mouth slot
-        for dx in range(1, 7):
-            for dy in range(1, 7):
-                p.at(f, dx, dy, "a", 0.06)
-        for dx in (1, 2, 5, 6):
-            p.at(f, dx, 3, "e")
-        for dx in (3, 4):
-            p.at(f, dx, 5, "e")
-        for dx, dy in ((0, 0), (7, 0), (0, 7), (7, 7), (3, 1), (4, 1)):
-            p.at(f, dx, dy, "h")
-        for face in ("right", "left", "back"):
-            p.at(HEAD[face], 1, 1, "h")
-            p.at(HEAD[face], 6, 1, "h")
-            p.hline(HEAD[face], 4, "s")
-    else:
-        # faceplate with glowing eyes
-        for dx in range(1, 7):
-            for dy in range(1, 8):
-                p.at(f, dx, dy, "a", 0.05)
-        for dx in (1, 2):
-            p.at(f, dx, 3, "a")
-        for dx in (1, 2, 5, 6):
-            p.at(f, dx, 3, "e")
-        for dx in (2, 3, 4, 5):
-            p.at(f, dx, 6, "s")
-        for dy in range(1, 8):
-            p.at(f, 0, dy, "s")
-            p.at(f, 7, dy, "s")
-        # cheek seams and forehead ridge
-        p.hline(HEAD["top"], 3, "h", 2, 6)
-        for face in ("right", "left"):
-            for dy in range(2, 7):
-                p.at(HEAD[face], 5 if face == "right" else 2, dy, "s")
-        p.hline(HEAD["back"], 5, "s")
-
-
-def reactor(p, rect, cx, cy):
-    for dx, dy in ((0, -1), (1, -1), (-1, 0), (2, 0), (-1, 1), (2, 1), (0, 2), (1, 2)):
-        p.at(rect, cx + dx, cy + dy, "w")
-    for dx in (0, 1):
-        for dy in (0, 1):
-            p.at(rect, cx + dx, cy + dy, "g")
-
-
-def paint_body(p, mark):
-    for face in ("top", "bottom", "right", "left"):
-        p.fill(BODY[face], "b")
-    f, b = BODY["front"], BODY["back"]
-    p.fill(f, "b")
-    p.fill(b, "b")
-    if mark == "mark_1":
-        for dy in (4, 8):
-            p.hline(f, dy, "s")
-            p.hline(b, dy, "s")
-        for dx, dy in ((0, 0), (7, 0), (0, 5), (7, 5), (0, 9), (7, 9), (2, 11), (5, 11)):
-            p.at(f, dx, dy, "h")
-            p.at(b, dx, dy, "h")
-        for dx, dy in ((5, 6), (6, 7), (1, 10), (2, 9)):
-            p.at(f, dx, dy, "r", 0.1)
-        reactor(p, f, 3, 2)
-    else:
-        # pecs, abdomen plates, reactor
-        for dx in range(8):
-            p.at(f, dx, 0, "h", 0.04)
-        for dx in range(1, 7):
-            p.at(f, dx, 5, "s")
-        for dy in range(6, 12):
-            for dx in range(1, 7):
-                p.at(f, dx, dy, "a", 0.05)
-        for dy in (8, 10):
-            p.hline(f, dy, "r", 1, 7)
-        p.at(f, 3, 7, "r")
-        p.at(f, 4, 7, "r")
-        reactor(p, f, 3, 2)
-        # back: spine and flaps
-        for dy in range(1, 11):
-            p.at(b, 3, dy, "s")
-            p.at(b, 4, dy, "s")
-        for dx in (1, 6):
-            for dy in range(2, 6):
-                p.at(b, dx, dy, "a" if mark == "mark_3" else "s")
-        for dx in (0, 7):
-            for dy in range(0, 12):
-                p.at(f, dx, dy, "s", 0.04)
-
-
-def paint_arm(p, mark):
-    for name, rect in ARM.items():
-        p.fill(rect, "b")
-    for face in ("right", "front", "left", "back"):
-        r = ARM[face]
-        if mark == "mark_1":
-            p.hline(r, 4, "s")
-            p.hline(r, 8, "s")
-            p.at(r, 0, 1, "h")
-            p.at(r, 3, 1, "h")
-            p.at(r, 1, 6, "r", 0.1)
-        else:
-            for dy in (3, 4, 5):
-                p.hline(r, dy, "a")
-            p.hline(r, 7, "s")
-            p.hline(r, 11, "s")
-            if mark == "mark_3":
-                p.hline(r, 0, "h")
-    if mark != "mark_1":  # palm repulsor
-        bot = ARM["bottom"]
-        p.at(bot, 1, 1, "g")
-        p.at(bot, 2, 1, "g")
-        p.at(bot, 1, 2, "g")
-        p.at(bot, 2, 2, "g")
-
-
-def paint_boots(p, mark):
-    for face in ("right", "front", "left", "back"):
-        r = LEG[face]
-        p.fill(r, "b", rows=range(7, 12))
-        p.hline(r, 7, "a" if mark != "mark_1" else "s")
-        if mark == "mark_1":
-            p.at(r, 0, 9, "h")
-            p.at(r, 3, 9, "h")
-    bot = LEG["bottom"]
-    p.fill(bot, "t", bevel=False)
-    if mark != "mark_1":  # foot thrusters
-        for dx in (1, 2):
-            for dy in (1, 2):
-                p.at(bot, dx, dy, "g")
-
-
-def paint_legs(p, mark):
-    for face in ("right", "front", "left", "back"):
-        r = LEG[face]
-        p.fill(r, "b")
-        if mark == "mark_1":
-            p.hline(r, 5, "s")
-            p.at(r, 0, 1, "h")
-            p.at(r, 3, 1, "h")
-            p.at(r, 0, 7, "h")
-            p.at(r, 3, 7, "h")
-            p.at(r, 2, 3, "r", 0.1)
-        else:
-            if face in ("front", "back"):
-                for dy in range(1, 5):
-                    for dx in (1, 2):
-                        p.at(r, dx, dy, "a", 0.05)
-            p.hline(r, 6, "a")
-            p.hline(r, 9, "s")
-    p.fill(LEG["top"], "s", bevel=False)
-    # waist / belt on the body box
-    for face in ("front", "back", "right", "left"):
-        r = BODY[face]
-        p.fill(r, "b", rows=range(7, 12))
-        p.hline(r, 8, "a" if mark != "mark_1" else "s")
-        if mark != "mark_1" and face == "front":
-            p.at(r, 3, 9, "a")
-            p.at(r, 4, 9, "a")
-
-
-def make_armor():
-    for mark, pal in MARKS.items():
-        p = Painter(pal, seed_of(mark))
-        paint_head(p, mark)
-        paint_body(p, mark)
-        paint_arm(p, mark)
-        paint_boots(p, mark)
-        save(p.img, "entity", "equipment", "humanoid", f"{mark}.png")
-        q = Painter(pal, seed_of(mark) + 1)
-        paint_legs(q, mark)
-        save(q.img, "entity", "equipment", "humanoid_leggings", f"{mark}.png")
-
-
 # ---------------------------------------------------------------- charging bench
 
 BENCH_PAL = {"o": "#1d2026", "d": "#3b4049", "b": "#5c636e", "h": "#8a929e", "s": "#2c3037",
@@ -640,6 +409,75 @@ def make_generator():
     save(grid_icon(GEN_FRONT, GEN_PAL, 33, 0.04), "block", "stark_generator_front.png")
 
 
+# ---------------------------------------------------------------- fabricator
+
+FAB_PAL = {"o": "#1d2026", "d": "#3b4049", "b": "#5c636e", "h": "#8a929e", "s": "#2c3037",
+           "c": "#b87333", "k": "#16181c", "g": "#43d3ff", "y": "#e2b33c", "r": "#b3231c"}
+
+FAB_TOP = [
+    "oooooooooooooooo",
+    "ohhhhhhhhhhhhhbo",
+    "ohbbbbbbbbbbbbso",
+    "ohbssssssssssbso",
+    "ohbsdddddddddsso",
+    "ohbsdkkkkkkkdsso",
+    "ohbsdkcccccdkdso",
+    "ohbsdkcbbbcdkdso",
+    "ohbsdkcbbbcdkdso",
+    "ohbsdkcbbbcdkdso",
+    "ohbsdkcccccdkdso",
+    "ohbsdkkkkkkkdsso",
+    "ohbsdddddddddsso",
+    "ohbssssssssssbso",
+    "obssssssssssssso",
+    "oooooooooooooooo",
+]
+
+FAB_SIDE = [
+    "oooooooooooooooo",
+    "ohhhhhhhhhhhhhso",
+    "osssssssssssssso",
+    "obbbbbbbbbbbbbso",
+    "obddddddddddbbso",
+    "obdcccccccccdbso",
+    "obdbbbbbbbbbdbso",
+    "obdcccccccccdbso",
+    "obddddddddddbbso",
+    "obbbbbbbbbbbbbso",
+    "obhyyyyhhhhhhbso",
+    "obbbbbbbbbbbbbso",
+    "obsbbbbbbbbbbsbo",
+    "obssssssssssssso",
+    "obssssssssssssso",
+    "oooooooooooooooo",
+]
+
+FAB_FRONT = [
+    "oooooooooooooooo",
+    "ohhhhhhhhhhhhhso",
+    "osssssssssssssso",
+    "obbbbbbbbbbbbbso",
+    "obkkkkkkkkkkkbso",
+    "obkddddddddgkbso",
+    "obkdbbbbbbdgkbso",
+    "obkdbccccbdgkbso",
+    "obkdbccccbdgkbso",
+    "obkdbbbbbbdgkbso",
+    "obkddddddddgkbso",
+    "obkkkkkkkkkkkbso",
+    "obhrrhyyhhhhhbso",
+    "obbbbbbbbbbbbbso",
+    "obssssssssssssso",
+    "oooooooooooooooo",
+]
+
+
+def make_fabricator():
+    save(grid_icon(FAB_TOP, FAB_PAL, 41, 0.04), "block", "fabricator_top.png")
+    save(grid_icon(FAB_SIDE, FAB_PAL, 42, 0.04), "block", "fabricator_side.png")
+    save(grid_icon(FAB_FRONT, FAB_PAL, 43, 0.04), "block", "fabricator_front.png")
+
+
 # ---------------------------------------------------------------- models
 
 def write_json(rel, data):
@@ -665,6 +503,14 @@ def make_models():
             "side": "stark_fusion:block/stark_generator_side",
         },
     })
+    write_json("models/block/fabricator.json", {
+        "parent": "minecraft:block/orientable",
+        "textures": {
+            "top": "stark_fusion:block/fabricator_top",
+            "front": "stark_fusion:block/fabricator_front",
+            "side": "stark_fusion:block/fabricator_side",
+        },
+    })
     write_json("models/block/charging_bench.json", {
         "parent": "minecraft:block/cube_bottom_top",
         "textures": {
@@ -677,7 +523,7 @@ def make_models():
 
 if __name__ == "__main__":
     make_items()
-    make_armor()
+    make_fabricator()
     make_bench()
     make_generator()
     make_models()
