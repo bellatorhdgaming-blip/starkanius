@@ -1,6 +1,8 @@
 package net.starkfusion.power;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -8,6 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.starkfusion.SFConfig;
 import net.starkfusion.StarkFusion;
 import net.starkfusion.attachment.ImplantData;
 import net.starkfusion.attachment.SFAttachments;
@@ -27,17 +30,42 @@ import net.threetag.palladium.entity.flight.EntityFlightHandler;
  */
 @EventBusSubscriber(modid = StarkFusion.MOD_ID)
 public final class SuitPowerTicker {
+    private static final int PENALTY_REFRESH = 20;
+    private static final int PENALTY_DURATION = 60;
+    private static final int HARDCORE_DAMAGE_INTERVAL = 40;
+
     private SuitPowerTicker() {
     }
 
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
-        if (player.level() instanceof ServerLevel) {
+        if (player.level() instanceof ServerLevel level) {
+            implantPenalty(player, level, player.tickCount);
             tick(player);
             if (player.tickCount % JarvisAlerts.INTERVAL == 0) {
                 JarvisAlerts.update(player);
             }
+        }
+    }
+
+    /**
+     * The cost of a dead implant: slowness II and weakness II while the implanted reactor is empty (a depleted T2 core),
+     * refreshed every second, and with {@link SFConfig#hardcoreImplant()} also 1 damage every 40 ticks. A mounted
+     * reactor never triggers it, and neither does having no implant at all.
+     */
+    public static void implantPenalty(Player player, ServerLevel level, int age) {
+        if (age % PENALTY_REFRESH != 0) {
+            return;
+        }
+        ResolvedReactor reactor = ReactorResolver.resolve(player);
+        if (reactor.source() != ReactorSource.IMPLANT || !reactor.data().isDepleted()) {
+            return;
+        }
+        player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, PENALTY_DURATION, 1, true, false, true));
+        player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, PENALTY_DURATION, 1, true, false, true));
+        if (SFConfig.hardcoreImplant() && age % HARDCORE_DAMAGE_INTERVAL == 0) {
+            player.hurtServer(level, level.damageSources().generic(), 1.0F);
         }
     }
 
@@ -57,7 +85,7 @@ public final class SuitPowerTicker {
         }
 
         ReactorTier tier = core.tier();
-        long capacity = tier.capacity();
+        long capacity = ReactorResolver.capacity(tier);
         long charge = core.isDepleted() ? 0L : tier.chargePerTick();
         SuitBattery charged = charge(battery, charge, capacity);
 

@@ -2,21 +2,17 @@ package net.starkfusion.gametest;
 
 import java.io.Reader;
 import java.util.List;
-import java.util.function.Consumer;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
-import com.mojang.serialization.MapCodec;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
@@ -63,43 +59,13 @@ public final class JarvisGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(
             StarkFusion.id("jarvis"), new TestEnvironmentDefinition.AllOf(List.of()));
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(environment, EMPTY_STRUCTURE, 20, 0, true);
-        add(event, data, "jarvis_power_alerts_follow_battery", JarvisGameTests::powerAlertsFollowBattery);
-        add(event, data, "jarvis_needs_mark2_or_later", JarvisGameTests::needsMark2OrLater);
-        add(event, data, "jarvis_icing_once", JarvisGameTests::icingOnce);
-        add(event, data, "jarvis_toxicity_stage_rises", JarvisGameTests::toxicityStageRises);
-        add(event, data, "jarvis_payload_round_trip", JarvisGameTests::payloadRoundTrip);
-        add(event, data, "weapons_locked_under_5_percent", JarvisGameTests::weaponsLockedUnder5Percent);
-        add(event, data, "icing_climb_keeps_iced_flag", JarvisGameTests::icingClimbKeepsIcedFlag);
-    }
-
-    private static void add(RegisterGameTestsEvent event, TestData<Holder<TestEnvironmentDefinition<?>>> data,
-                            String name, Consumer<GameTestHelper> body) {
-        event.registerTest(StarkFusion.id(name), new CodeTest(data, body));
-    }
-
-    /** A test instance whose body is a Java lambda. It lives only in the code-registered registry, never in data. */
-    private static final class CodeTest extends GameTestInstance {
-        private final Consumer<GameTestHelper> body;
-
-        CodeTest(TestData<Holder<TestEnvironmentDefinition<?>>> info, Consumer<GameTestHelper> body) {
-            super(info);
-            this.body = body;
-        }
-
-        @Override
-        public void run(GameTestHelper helper) {
-            body.accept(helper);
-        }
-
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            throw new UnsupportedOperationException("code-registered test, not serializable");
-        }
-
-        @Override
-        protected net.minecraft.network.chat.MutableComponent typeDescription() {
-            return Component.literal("stark_fusion code test");
-        }
+        GameTestSupport.add(event, data, "jarvis_power_alerts_follow_battery", JarvisGameTests::powerAlertsFollowBattery);
+        GameTestSupport.add(event, data, "jarvis_needs_mark2_or_later", JarvisGameTests::needsMark2OrLater);
+        GameTestSupport.add(event, data, "jarvis_icing_once", JarvisGameTests::icingOnce);
+        GameTestSupport.add(event, data, "jarvis_toxicity_stage_rises", JarvisGameTests::toxicityStageRises);
+        GameTestSupport.add(event, data, "jarvis_payload_round_trip", JarvisGameTests::payloadRoundTrip);
+        GameTestSupport.add(event, data, "weapons_locked_under_5_percent", JarvisGameTests::weaponsLockedUnder5Percent);
+        GameTestSupport.add(event, data, "icing_climb_keeps_iced_flag", JarvisGameTests::icingClimbKeepsIcedFlag);
     }
 
     private static void check(GameTestHelper helper, boolean condition, String message) {

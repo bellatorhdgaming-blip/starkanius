@@ -60,7 +60,7 @@ public final class JarvisHudOverlay {
         if (battery == null || !JarvisAlerts.hasJarvis(player)) {
             return;
         }
-        int percent = battery.percent(ReactorResolver.resolve(player).data().tier().capacity());
+        int percent = battery.percent(ReactorResolver.capacity(ReactorResolver.resolve(player).data().tier()));
         graphics.text(mc.font, Component.translatable("hud.stark_fusion.jarvis.power", percent), MARGIN, MARGIN,
             powerColor(percent), true);
         Component line = JarvisMessages.current();

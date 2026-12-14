@@ -15,6 +15,7 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.starkfusion.SFConfig;
 import net.starkfusion.StarkFusion;
 import net.starkfusion.attachment.SFAttachments;
 import net.starkfusion.attachment.ToxicityData;
@@ -59,7 +60,8 @@ public final class ToxicityEffects {
         ToxicityData data = player.getData(SFAttachments.TOXICITY.get());
         boolean burning = isBurningImplant(ReactorResolver.resolve(player));
         long drain = player.getData(SFAttachments.LAST_SUIT_DRAIN.get());
-        double gain = ToxicityModel.gainPerTick(burning, drain, data.chlorophyllActive()) * INTERVAL;
+        double gain = ToxicityModel.gainPerTick(burning, drain, data.chlorophyllActive()) * INTERVAL
+            * SFConfig.toxicityGainMultiplier();
         ToxicityData next = new ToxicityData(data.value() + gain, data.chlorophyllTicks() - INTERVAL);
         if (!next.equals(data)) {
             player.setData(SFAttachments.TOXICITY.get(), next);

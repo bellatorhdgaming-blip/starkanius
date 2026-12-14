@@ -1,14 +1,10 @@
 package net.starkfusion.gametest;
 
 import java.util.List;
-import java.util.function.Consumer;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffects;
@@ -47,42 +43,12 @@ public final class ToxicityGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(
             StarkFusion.id("toxicity"), new TestEnvironmentDefinition.AllOf(List.of()));
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(environment, EMPTY_STRUCTURE, 20, 0, true);
-        add(event, data, "poisoned_only_when_implanted", ToxicityGameTests::poisonedOnlyWhenImplanted);
-        add(event, data, "depleted_core_does_not_poison", ToxicityGameTests::depletedCoreDoesNotPoison);
-        add(event, data, "stage2_reduces_max_health", ToxicityGameTests::stage2ReducesMaxHealth);
-        add(event, data, "stage4_damages_on_pulse", ToxicityGameTests::stage4DamagesOnPulse);
-        add(event, data, "toxicity_survives_death", ToxicityGameTests::toxicitySurvivesDeath);
-        add(event, data, "remedy_floors_while_implanted", ToxicityGameTests::remedyFloorsWhileImplanted);
-    }
-
-    private static void add(RegisterGameTestsEvent event, TestData<Holder<TestEnvironmentDefinition<?>>> data,
-                            String name, Consumer<GameTestHelper> body) {
-        event.registerTest(StarkFusion.id(name), new CodeTest(data, body));
-    }
-
-    /** A test instance whose body is a Java lambda. It lives only in the code-registered registry, never in data. */
-    private static final class CodeTest extends GameTestInstance {
-        private final Consumer<GameTestHelper> body;
-
-        CodeTest(TestData<Holder<TestEnvironmentDefinition<?>>> info, Consumer<GameTestHelper> body) {
-            super(info);
-            this.body = body;
-        }
-
-        @Override
-        public void run(GameTestHelper helper) {
-            body.accept(helper);
-        }
-
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            throw new UnsupportedOperationException("code-registered test, not serializable");
-        }
-
-        @Override
-        protected net.minecraft.network.chat.MutableComponent typeDescription() {
-            return Component.literal("stark_fusion code test");
-        }
+        GameTestSupport.add(event, data, "poisoned_only_when_implanted", ToxicityGameTests::poisonedOnlyWhenImplanted);
+        GameTestSupport.add(event, data, "depleted_core_does_not_poison", ToxicityGameTests::depletedCoreDoesNotPoison);
+        GameTestSupport.add(event, data, "stage2_reduces_max_health", ToxicityGameTests::stage2ReducesMaxHealth);
+        GameTestSupport.add(event, data, "stage4_damages_on_pulse", ToxicityGameTests::stage4DamagesOnPulse);
+        GameTestSupport.add(event, data, "toxicity_survives_death", ToxicityGameTests::toxicitySurvivesDeath);
+        GameTestSupport.add(event, data, "remedy_floors_while_implanted", ToxicityGameTests::remedyFloorsWhileImplanted);
     }
 
     private static ItemStack reactor(Item item, ReactorTier tier, int coreTicks) {

@@ -1,15 +1,11 @@
 package net.starkfusion.gametest;
 
 import java.util.List;
-import java.util.function.Consumer;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -41,41 +37,12 @@ public final class ChargingBenchGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(
             StarkFusion.id("charging_bench"), new TestEnvironmentDefinition.AllOf(List.of()));
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(environment, EMPTY_STRUCTURE, 20, 0, true);
-        add(event, data, "bench_accepts_fe", ChargingBenchGameTests::benchAcceptsFe);
-        add(event, data, "bench_gives_no_fe_out", ChargingBenchGameTests::benchGivesNoFeOut);
-        add(event, data, "bench_charges_mounted_suit", ChargingBenchGameTests::benchChargesMountedSuit);
-        add(event, data, "bench_never_overfills", ChargingBenchGameTests::benchNeverOverfills);
-        add(event, data, "bench_ignores_suit_without_reactor", ChargingBenchGameTests::benchIgnoresSuitWithoutReactor);
-        add(event, data, "bench_survives_save_and_load", ChargingBenchGameTests::benchSurvivesSaveAndLoad);
-    }
-
-    private static void add(RegisterGameTestsEvent event, TestData<Holder<TestEnvironmentDefinition<?>>> data,
-                            String name, Consumer<GameTestHelper> body) {
-        event.registerTest(StarkFusion.id(name), new CodeTest(data, body));
-    }
-
-    private static final class CodeTest extends GameTestInstance {
-        private final Consumer<GameTestHelper> body;
-
-        CodeTest(TestData<Holder<TestEnvironmentDefinition<?>>> info, Consumer<GameTestHelper> body) {
-            super(info);
-            this.body = body;
-        }
-
-        @Override
-        public void run(GameTestHelper helper) {
-            body.accept(helper);
-        }
-
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            throw new UnsupportedOperationException("code-registered test, not serializable");
-        }
-
-        @Override
-        protected net.minecraft.network.chat.MutableComponent typeDescription() {
-            return Component.literal("stark_fusion code test");
-        }
+        GameTestSupport.add(event, data, "bench_accepts_fe", ChargingBenchGameTests::benchAcceptsFe);
+        GameTestSupport.add(event, data, "bench_gives_no_fe_out", ChargingBenchGameTests::benchGivesNoFeOut);
+        GameTestSupport.add(event, data, "bench_charges_mounted_suit", ChargingBenchGameTests::benchChargesMountedSuit);
+        GameTestSupport.add(event, data, "bench_never_overfills", ChargingBenchGameTests::benchNeverOverfills);
+        GameTestSupport.add(event, data, "bench_ignores_suit_without_reactor", ChargingBenchGameTests::benchIgnoresSuitWithoutReactor);
+        GameTestSupport.add(event, data, "bench_survives_save_and_load", ChargingBenchGameTests::benchSurvivesSaveAndLoad);
     }
 
     private static ChargingBenchBlockEntity placeBench(GameTestHelper helper) {

@@ -53,7 +53,7 @@ public class RerouteAbility extends Ability {
     public static float reroute(LivingEntity entity) {
         SuitBattery battery = SuitPowerTicker.chestBattery(entity);
         if (battery == null
-            || !RerouteMath.canFire(battery.stored(), ReactorResolver.resolve(entity).data().tier().capacity())) {
+            || !RerouteMath.canFire(battery.stored(), ReactorResolver.capacity(ReactorResolver.resolve(entity).data().tier()))) {
             return 0.0F;
         }
         float damage = RerouteMath.damage(battery.stored());

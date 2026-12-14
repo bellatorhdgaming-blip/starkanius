@@ -1,14 +1,10 @@
 package net.starkfusion.gametest;
 
 import java.util.List;
-import java.util.function.Consumer;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
@@ -46,43 +42,13 @@ public final class ReactorResolverGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(
             StarkFusion.id("reactor_resolver"), new TestEnvironmentDefinition.AllOf(List.of()));
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(environment, EMPTY_STRUCTURE, 20, 0, true);
-        add(event, data, "implant_wins_over_suit", ReactorResolverGameTests::implantWinsOverSuit);
-        add(event, data, "suit_used_without_implant", ReactorResolverGameTests::suitUsedWithoutImplant);
-        add(event, data, "none_without_either", ReactorResolverGameTests::noneWithoutEither);
-        add(event, data, "implant_survives_death", ReactorResolverGameTests::implantSurvivesDeath);
-        add(event, data, "remove_implant_returns_item", ReactorResolverGameTests::removeImplantReturnsItem);
-        add(event, data, "mount_recipe_adds_component", ReactorResolverGameTests::mountRecipeAddsComponent);
-        add(event, data, "unmount_recipe_returns_reactor", ReactorResolverGameTests::unmountRecipeReturnsReactor);
-    }
-
-    private static void add(RegisterGameTestsEvent event, TestData<Holder<TestEnvironmentDefinition<?>>> data,
-                            String name, Consumer<GameTestHelper> body) {
-        event.registerTest(StarkFusion.id(name), new CodeTest(data, body));
-    }
-
-    /** A test instance whose body is a Java lambda. It lives only in the code-registered registry, never in data. */
-    private static final class CodeTest extends GameTestInstance {
-        private final Consumer<GameTestHelper> body;
-
-        CodeTest(TestData<Holder<TestEnvironmentDefinition<?>>> info, Consumer<GameTestHelper> body) {
-            super(info);
-            this.body = body;
-        }
-
-        @Override
-        public void run(GameTestHelper helper) {
-            body.accept(helper);
-        }
-
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            throw new UnsupportedOperationException("code-registered test, not serializable");
-        }
-
-        @Override
-        protected net.minecraft.network.chat.MutableComponent typeDescription() {
-            return Component.literal("stark_fusion code test");
-        }
+        GameTestSupport.add(event, data, "implant_wins_over_suit", ReactorResolverGameTests::implantWinsOverSuit);
+        GameTestSupport.add(event, data, "suit_used_without_implant", ReactorResolverGameTests::suitUsedWithoutImplant);
+        GameTestSupport.add(event, data, "none_without_either", ReactorResolverGameTests::noneWithoutEither);
+        GameTestSupport.add(event, data, "implant_survives_death", ReactorResolverGameTests::implantSurvivesDeath);
+        GameTestSupport.add(event, data, "remove_implant_returns_item", ReactorResolverGameTests::removeImplantReturnsItem);
+        GameTestSupport.add(event, data, "mount_recipe_adds_component", ReactorResolverGameTests::mountRecipeAddsComponent);
+        GameTestSupport.add(event, data, "unmount_recipe_returns_reactor", ReactorResolverGameTests::unmountRecipeReturnsReactor);
     }
 
     private static ItemStack reactor(Item item, ReactorTier tier, int coreTicks) {

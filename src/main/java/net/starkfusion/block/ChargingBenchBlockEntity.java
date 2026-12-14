@@ -18,6 +18,7 @@ import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
 import net.starkfusion.component.ArcReactorData;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
+import net.starkfusion.power.ReactorResolver;
 import net.starkfusion.power.SuitPowerTicker;
 
 /**
@@ -94,7 +95,7 @@ public class ChargingBenchBlockEntity extends BaseContainerBlockEntity {
         if (reactor == null || available <= 0) {
             return 0;
         }
-        long capacity = reactor.tier().capacity();
+        long capacity = ReactorResolver.capacity(reactor.tier());
         if (capacity <= 0L) {
             return 0;
         }

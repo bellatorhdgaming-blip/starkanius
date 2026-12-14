@@ -53,7 +53,7 @@ public class SuitPowerValue extends IntegerValue {
         }
         long value = kind == Kind.STORED
             ? battery.stored() + battery.reserve()
-            : ReactorResolver.resolve(entity).data().tier().capacity();
+            : ReactorResolver.capacity(ReactorResolver.resolve(entity).data().tier());
         return (int) Math.min(Integer.MAX_VALUE, value);
     }
 

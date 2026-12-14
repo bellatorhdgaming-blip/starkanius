@@ -55,7 +55,7 @@ public final class JarvisAlerts {
         boolean first = state.power().lastPercent() == JarvisAlertTracker.UNKNOWN;
         List<JarvisAlertPayload> alerts = new ArrayList<>();
 
-        long capacity = ReactorResolver.resolve(player).data().tier().capacity();
+        long capacity = ReactorResolver.capacity(ReactorResolver.resolve(player).data().tier());
         boolean onBackup = battery.stored() == 0L && battery.reserve() > 0L;
         JarvisAlertTracker.Result power = state.power().update(battery.percent(capacity), onBackup);
         for (JarvisEvent event : power.events()) {

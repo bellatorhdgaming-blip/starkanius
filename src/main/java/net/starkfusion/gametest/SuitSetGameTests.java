@@ -1,11 +1,9 @@
 package net.starkfusion.gametest;
 
 import java.util.List;
-import java.util.function.Consumer;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -13,7 +11,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
@@ -73,49 +70,19 @@ public final class SuitSetGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(
             StarkFusion.id("suit_set"), new TestEnvironmentDefinition.AllOf(List.of()));
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(environment, EMPTY_STRUCTURE, 20, 0, true);
-        add(event, data, "full_mark2_grants_power", SuitSetGameTests::fullMark2GrantsPower);
-        add(event, data, "every_mark_grants_its_power", SuitSetGameTests::everyMarkGrantsItsPower);
-        add(event, data, "partial_set_grants_nothing", SuitSetGameTests::partialSetGrantsNothing);
-        add(event, data, "mark_chestplates_carry_a_battery", SuitSetGameTests::markChestplatesCarryABattery);
-        add(event, data, "mark2_ices_above_y200", SuitSetGameTests::mark2IcesAboveY200);
-        add(event, data, "mark3_does_not_ice", SuitSetGameTests::mark3DoesNotIce);
-        add(event, data, "reroute_empties_battery", SuitSetGameTests::rerouteEmptiesBattery);
-        add(event, data, "mount_recipe_matches_mark2_chestplate", SuitSetGameTests::mountRecipeMatchesMark2Chestplate);
-        add(event, data, "mark1_slows_wearer", SuitSetGameTests::mark1SlowsWearer);
-        add(event, data, "mark2_flight_follows_battery", SuitSetGameTests::mark2FlightFollowsBattery);
-        add(event, data, "palladium_content_loads", SuitSetGameTests::palladiumContentLoads);
-        add(event, data, "suit_ability_parts_decode_and_work", SuitSetGameTests::suitAbilityPartsDecodeAndWork);
-        add(event, data, "upgrade_keeps_reactor_and_battery", SuitSetGameTests::upgradeKeepsReactorAndBattery);
-    }
-
-    private static void add(RegisterGameTestsEvent event, TestData<Holder<TestEnvironmentDefinition<?>>> data,
-                            String name, Consumer<GameTestHelper> body) {
-        event.registerTest(StarkFusion.id(name), new CodeTest(data, body));
-    }
-
-    /** A test instance whose body is a Java lambda. It lives only in the code-registered registry, never in data. */
-    private static final class CodeTest extends GameTestInstance {
-        private final Consumer<GameTestHelper> body;
-
-        CodeTest(TestData<Holder<TestEnvironmentDefinition<?>>> info, Consumer<GameTestHelper> body) {
-            super(info);
-            this.body = body;
-        }
-
-        @Override
-        public void run(GameTestHelper helper) {
-            body.accept(helper);
-        }
-
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            throw new UnsupportedOperationException("code-registered test, not serializable");
-        }
-
-        @Override
-        protected net.minecraft.network.chat.MutableComponent typeDescription() {
-            return Component.literal("stark_fusion code test");
-        }
+        GameTestSupport.add(event, data, "full_mark2_grants_power", SuitSetGameTests::fullMark2GrantsPower);
+        GameTestSupport.add(event, data, "every_mark_grants_its_power", SuitSetGameTests::everyMarkGrantsItsPower);
+        GameTestSupport.add(event, data, "partial_set_grants_nothing", SuitSetGameTests::partialSetGrantsNothing);
+        GameTestSupport.add(event, data, "mark_chestplates_carry_a_battery", SuitSetGameTests::markChestplatesCarryABattery);
+        GameTestSupport.add(event, data, "mark2_ices_above_y200", SuitSetGameTests::mark2IcesAboveY200);
+        GameTestSupport.add(event, data, "mark3_does_not_ice", SuitSetGameTests::mark3DoesNotIce);
+        GameTestSupport.add(event, data, "reroute_empties_battery", SuitSetGameTests::rerouteEmptiesBattery);
+        GameTestSupport.add(event, data, "mount_recipe_matches_mark2_chestplate", SuitSetGameTests::mountRecipeMatchesMark2Chestplate);
+        GameTestSupport.add(event, data, "mark1_slows_wearer", SuitSetGameTests::mark1SlowsWearer);
+        GameTestSupport.add(event, data, "mark2_flight_follows_battery", SuitSetGameTests::mark2FlightFollowsBattery);
+        GameTestSupport.add(event, data, "palladium_content_loads", SuitSetGameTests::palladiumContentLoads);
+        GameTestSupport.add(event, data, "suit_ability_parts_decode_and_work", SuitSetGameTests::suitAbilityPartsDecodeAndWork);
+        GameTestSupport.add(event, data, "upgrade_keeps_reactor_and_battery", SuitSetGameTests::upgradeKeepsReactorAndBattery);
     }
 
     private static void check(GameTestHelper helper, boolean condition, String message) {

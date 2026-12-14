@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.starkfusion.attachment.SFAttachments;
 import net.starkfusion.block.SFBlocks;
 import net.starkfusion.component.SFDataComponents;
@@ -23,6 +24,7 @@ public class StarkFusion {
         SFRecipeSerializers.register(modBus);
         SFPalladiumRegistries.register(modBus);
         SFSounds.register(modBus);
+        container.registerConfig(ModConfig.Type.SERVER, SFConfig.SERVER);
     }
 
     public static Identifier id(String path) {

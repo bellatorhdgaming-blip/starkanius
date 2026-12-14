@@ -30,7 +30,7 @@ public record HasSuitPowerCondition(int amount, int percent) implements Conditio
         if (battery == null || battery.stored() < amount) {
             return false;
         }
-        long capacity = ReactorResolver.resolve(entity).data().tier().capacity();
+        long capacity = ReactorResolver.capacity(ReactorResolver.resolve(entity).data().tier());
         return percent == 0 || capacity > 0L && battery.stored() * 100L >= capacity * percent;
     }
 

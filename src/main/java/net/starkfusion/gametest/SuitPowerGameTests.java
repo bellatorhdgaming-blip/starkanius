@@ -1,14 +1,11 @@
 package net.starkfusion.gametest;
 
 import java.util.List;
-import java.util.function.Consumer;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
@@ -60,47 +57,17 @@ public final class SuitPowerGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(
             StarkFusion.id("suit_power"), new TestEnvironmentDefinition.AllOf(List.of()));
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(environment, EMPTY_STRUCTURE, 20, 0, true);
-        add(event, data, "charges_from_implant", SuitPowerGameTests::chargesFromImplant);
-        add(event, data, "empty_core_stops_charging", SuitPowerGameTests::emptyCoreStopsCharging);
-        add(event, data, "removing_chestplate_keeps_battery_on_item", SuitPowerGameTests::removingChestplateKeepsBatteryOnItem);
-        add(event, data, "cost_blocks_ability_when_empty", SuitPowerGameTests::costBlocksAbilityWhenEmpty);
-        add(event, data, "conditions_and_values_follow_battery", SuitPowerGameTests::conditionsAndValuesFollowBattery);
-        add(event, data, "t1_reserve_glides_150_ticks", SuitPowerGameTests::t1ReserveGlides150Ticks);
-        add(event, data, "no_reactor_keeps_stored_power", SuitPowerGameTests::noReactorKeepsStoredPower);
-        add(event, data, "t2_charged_suit_on_t1_implant_keeps_energy", SuitPowerGameTests::t2ChargedSuitOnT1ImplantKeepsEnergy);
-        add(event, data, "over_capacity_suit_trimmed_to_full", SuitPowerGameTests::overCapacitySuitTrimmedToFull);
-        add(event, data, "removing_suit_does_not_skip_cooldown", SuitPowerGameTests::removingSuitDoesNotSkipCooldown);
-        add(event, data, "palladium_ids_decode", SuitPowerGameTests::palladiumIdsDecode);
-    }
-
-    private static void add(RegisterGameTestsEvent event, TestData<Holder<TestEnvironmentDefinition<?>>> data,
-                            String name, Consumer<GameTestHelper> body) {
-        event.registerTest(StarkFusion.id(name), new CodeTest(data, body));
-    }
-
-    /** A test instance whose body is a Java lambda. It lives only in the code-registered registry, never in data. */
-    private static final class CodeTest extends GameTestInstance {
-        private final Consumer<GameTestHelper> body;
-
-        CodeTest(TestData<Holder<TestEnvironmentDefinition<?>>> info, Consumer<GameTestHelper> body) {
-            super(info);
-            this.body = body;
-        }
-
-        @Override
-        public void run(GameTestHelper helper) {
-            body.accept(helper);
-        }
-
-        @Override
-        public MapCodec<? extends GameTestInstance> codec() {
-            throw new UnsupportedOperationException("code-registered test, not serializable");
-        }
-
-        @Override
-        protected net.minecraft.network.chat.MutableComponent typeDescription() {
-            return Component.literal("stark_fusion code test");
-        }
+        GameTestSupport.add(event, data, "charges_from_implant", SuitPowerGameTests::chargesFromImplant);
+        GameTestSupport.add(event, data, "empty_core_stops_charging", SuitPowerGameTests::emptyCoreStopsCharging);
+        GameTestSupport.add(event, data, "removing_chestplate_keeps_battery_on_item", SuitPowerGameTests::removingChestplateKeepsBatteryOnItem);
+        GameTestSupport.add(event, data, "cost_blocks_ability_when_empty", SuitPowerGameTests::costBlocksAbilityWhenEmpty);
+        GameTestSupport.add(event, data, "conditions_and_values_follow_battery", SuitPowerGameTests::conditionsAndValuesFollowBattery);
+        GameTestSupport.add(event, data, "t1_reserve_glides_150_ticks", SuitPowerGameTests::t1ReserveGlides150Ticks);
+        GameTestSupport.add(event, data, "no_reactor_keeps_stored_power", SuitPowerGameTests::noReactorKeepsStoredPower);
+        GameTestSupport.add(event, data, "t2_charged_suit_on_t1_implant_keeps_energy", SuitPowerGameTests::t2ChargedSuitOnT1ImplantKeepsEnergy);
+        GameTestSupport.add(event, data, "over_capacity_suit_trimmed_to_full", SuitPowerGameTests::overCapacitySuitTrimmedToFull);
+        GameTestSupport.add(event, data, "removing_suit_does_not_skip_cooldown", SuitPowerGameTests::removingSuitDoesNotSkipCooldown);
+        GameTestSupport.add(event, data, "palladium_ids_decode", SuitPowerGameTests::palladiumIdsDecode);
     }
 
     private static ItemStack reactor(Item item, ReactorTier tier, int coreTicks) {
