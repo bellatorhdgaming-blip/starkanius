@@ -33,6 +33,11 @@ public final class SFBlocks {
 
     public static final DeferredItem<BlockItem> CHARGING_BENCH_ITEM = BLOCK_ITEMS.registerSimpleBlockItem(CHARGING_BENCH);
 
+    public static final DeferredBlock<StarkGeneratorBlock> STARK_GENERATOR = BLOCKS.registerBlock("stark_generator",
+        StarkGeneratorBlock::new, () -> BlockBehaviour.Properties.of().strength(3.5F, 6.0F).requiresCorrectToolForDrops());
+
+    public static final DeferredItem<BlockItem> STARK_GENERATOR_ITEM = BLOCK_ITEMS.registerSimpleBlockItem(STARK_GENERATOR);
+
     /** Palladium ore, as common as copper between y -32 and 32 (see worldgen). Drops itself; smelts to an ingot. */
     public static final DeferredBlock<Block> PALLADIUM_ORE = BLOCKS.registerBlock("palladium_ore", Block::new,
         () -> BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(3.0F, 3.0F).requiresCorrectToolForDrops());
@@ -51,6 +56,13 @@ public final class SFBlocks {
     public static final DeferredHolder<MenuType<?>, MenuType<ChargingBenchMenu>> CHARGING_BENCH_MENU =
         MENUS.register("charging_bench", () -> new MenuType<>(ChargingBenchMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StarkGeneratorBlockEntity>> STARK_GENERATOR_ENTITY =
+        BLOCK_ENTITIES.register("stark_generator",
+            () -> new BlockEntityType<>(StarkGeneratorBlockEntity::new, STARK_GENERATOR.get()));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<StarkGeneratorMenu>> STARK_GENERATOR_MENU =
+        MENUS.register("stark_generator", () -> new MenuType<>(StarkGeneratorMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
     private SFBlocks() {
     }
 
@@ -67,5 +79,9 @@ public final class SFBlocks {
             (bench, side) -> bench.energy());
         event.registerBlockEntity(Capabilities.Item.BLOCK, CHARGING_BENCH_ENTITY.get(),
             (bench, side) -> bench.itemHandler());
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, STARK_GENERATOR_ENTITY.get(),
+            (generator, side) -> generator.energy());
+        event.registerBlockEntity(Capabilities.Item.BLOCK, STARK_GENERATOR_ENTITY.get(),
+            (generator, side) -> generator.itemHandler());
     }
 }

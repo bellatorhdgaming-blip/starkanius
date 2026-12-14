@@ -571,6 +571,75 @@ def make_bench():
     save(grid_icon(BENCH_BOTTOM, BENCH_PAL, 23, 0.04), "block", "charging_bench_bottom.png")
 
 
+# ---------------------------------------------------------------- stark generator
+
+GEN_PAL = {"o": "#1d2026", "d": "#3b4049", "b": "#5c636e", "h": "#8a929e", "s": "#2c3037",
+           "y": "#e2b33c", "f": "#ff8a1f", "F": "#ffd25a", "k": "#16181c", "c": "#b87333"}
+
+GEN_TOP = [
+    "oooooooooooooooo",
+    "ohhhhhhhhhhhhhbo",
+    "ohbbbbbbbbbbbbso",
+    "ohbssssssssssbso",
+    "ohbsdddddddddsso",
+    "ohbsdbbbbbbbdsso",
+    "ohbsdbyyyybbdsso",
+    "ohbsdbyccybbdsso",
+    "ohbsdbyccybbdsso",
+    "ohbsdbyyyybbdsso",
+    "ohbsdbbbbbbbdsso",
+    "ohbsdddddddddsso",
+    "ohbssssssssssbso",
+    "ohbbbbbbbbbbbbso",
+    "obssssssssssssso",
+    "oooooooooooooooo",
+]
+
+GEN_SIDE = [
+    "oooooooooooooooo",
+    "ohhhhhhhhhhhhhso",
+    "osssssssssssssso",
+    "obbbbbbbbbbbbbso",
+    "obdddddbbbsbsbso",
+    "obdcccdbbbsbsbso",
+    "obdddddbbbsbsbso",
+    "obbbbbbbbbbbbbso",
+    "osssssssssssssso",
+    "obhyyyhhhhhhhhbo",
+    "obbbbbbbbbbbbbso",
+    "obsbbbbbbbbbbsbo",
+    "obbbbbbbbbbbbbso",
+    "obssssssssssssso",
+    "obssssssssssssso",
+    "oooooooooooooooo",
+]
+
+GEN_FRONT = [
+    "oooooooooooooooo",
+    "ohhhhhhhhhhhhhso",
+    "osssssssssssssso",
+    "obbbbbbbbbbbbbso",
+    "obbyyyyyyyyyybso",
+    "obbykkkkkkkyybso",
+    "obbykkkkkkkyybso",
+    "obbykkkkkkkyybso",
+    "obbykkkkkkkyybso",
+    "obbyyyyyyyyyybso",
+    "obbbbbbbbbbbbbso",
+    "osssssssssssssso",
+    "obhfFfhhhhhhhhbo",
+    "obbbbbbbbbbbbbso",
+    "obssssssssssssso",
+    "oooooooooooooooo",
+]
+
+
+def make_generator():
+    save(grid_icon(GEN_TOP, GEN_PAL, 31, 0.04), "block", "stark_generator_top.png")
+    save(grid_icon(GEN_SIDE, GEN_PAL, 32, 0.04), "block", "stark_generator_side.png")
+    save(grid_icon(GEN_FRONT, GEN_PAL, 33, 0.04), "block", "stark_generator_front.png")
+
+
 # ---------------------------------------------------------------- models
 
 def write_json(rel, data):
@@ -588,6 +657,14 @@ def make_models():
                    {"parent": "minecraft:item/generated", "textures": {"layer0": f"stark_fusion:item/{name}"}})
         write_json(f"items/{name}.json",
                    {"model": {"type": "minecraft:model", "model": f"stark_fusion:item/{name}"}})
+    write_json("models/block/stark_generator.json", {
+        "parent": "minecraft:block/orientable",
+        "textures": {
+            "top": "stark_fusion:block/stark_generator_top",
+            "front": "stark_fusion:block/stark_generator_front",
+            "side": "stark_fusion:block/stark_generator_side",
+        },
+    })
     write_json("models/block/charging_bench.json", {
         "parent": "minecraft:block/cube_bottom_top",
         "textures": {
@@ -602,5 +679,6 @@ if __name__ == "__main__":
     make_items()
     make_armor()
     make_bench()
+    make_generator()
     make_models()
     print("textures written to", os.path.abspath(TEX))

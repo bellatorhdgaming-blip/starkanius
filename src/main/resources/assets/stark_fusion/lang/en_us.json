@@ -2,6 +2,7 @@
   "block.stark_fusion.charging_bench": "Charging Bench",
   "block.stark_fusion.deepslate_palladium_ore": "Deepslate Palladium Ore",
   "block.stark_fusion.palladium_ore": "Palladium Ore",
+  "block.stark_fusion.stark_generator": "Stark Generator",
   "cost.stark_fusion.suit_power": "Suit Power",
   "death.attack.palladium_poisoning": "%1$s succumbed to palladium poisoning",
   "hud.stark_fusion.jarvis.no_reactor": "No reactor",

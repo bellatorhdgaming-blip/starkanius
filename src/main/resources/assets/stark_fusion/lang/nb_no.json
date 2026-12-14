@@ -2,6 +2,7 @@
   "block.stark_fusion.charging_bench": "Ladebenk",
   "block.stark_fusion.deepslate_palladium_ore": "Dypskifer-palladiummalm",
   "block.stark_fusion.palladium_ore": "Palladiummalm",
+  "block.stark_fusion.stark_generator": "Stark-generator",
   "cost.stark_fusion.suit_power": "Draktstrøm",
   "death.attack.palladium_poisoning": "%1$s døde av palladiumforgiftning",
   "hud.stark_fusion.jarvis.no_reactor": "Ingen reaktor",
