@@ -16,6 +16,7 @@ public final class SFAttachments {
         () -> AttachmentType.builder(() -> ImplantData.EMPTY)
             .serialize(ImplantData.CODEC, data -> !data.isEmpty())
             .copyOnDeath()
+            .sync(ImplantData.STREAM_CODEC)
             .build());
 
     private SFAttachments() {

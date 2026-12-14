@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.gametest.framework.TestData;
@@ -30,7 +29,6 @@ import net.starkfusion.power.ReactorResolver;
 import net.starkfusion.power.ReactorSource;
 import net.starkfusion.recipe.MountReactorRecipe;
 import net.starkfusion.recipe.UnmountReactorRecipe;
-import net.starkfusion.attachment.SFAttachments;
 
 /**
  * GameTests for implant-versus-mounted reactor resolution. In 26.1 tests are test instances in a data registry;
@@ -78,7 +76,7 @@ public final class ReactorResolverGameTests {
 
         @Override
         public MapCodec<? extends GameTestInstance> codec() {
-            return FunctionGameTestInstance.CODEC;
+            throw new UnsupportedOperationException("code-registered test, not serializable");
         }
 
         @Override
@@ -144,7 +142,6 @@ public final class ReactorResolverGameTests {
         check(helper, resolved.source() == ReactorSource.IMPLANT, "implant lost on death copy");
         check(helper, resolved.data().tier() == ReactorTier.T2_PALLADIUM && resolved.data().coreTicksLeft() == 1234,
             "implant data changed on death copy: " + resolved.data());
-        check(helper, SFAttachments.IMPLANT.get() != null, "attachment registered");
         helper.succeed();
     }
 

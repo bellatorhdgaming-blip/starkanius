@@ -7,6 +7,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.starkfusion.attachment.SFAttachments;
 import net.starkfusion.power.ReactorResolver;
 
 /** Surgical kit. Use with a reactor in the other hand to implant it; sneak-use with no reactor to remove the implant. */
@@ -21,7 +22,7 @@ public class ImplantKitItem extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack other = player.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
-        boolean hasImplant = !player.getData(net.starkfusion.attachment.SFAttachments.IMPLANT.get()).isEmpty();
+        boolean hasImplant = !player.getData(SFAttachments.IMPLANT.get()).isEmpty();
         if (other.getItem() instanceof ArcReactorItem && !hasImplant) {
             if (level instanceof ServerLevel serverLevel) {
                 ReactorResolver.setImplant(player, other);
@@ -31,12 +32,11 @@ public class ImplantKitItem extends Item {
             return InteractionResult.SUCCESS;
         }
         if (player.isShiftKeyDown() && other.isEmpty() && hasImplant) {
-            if (level instanceof ServerLevel serverLevel) {
+            if (level instanceof ServerLevel) {
                 ItemStack removed = ReactorResolver.removeImplant(player);
                 if (!player.getInventory().add(removed)) {
                     player.drop(removed, false);
                 }
-                player.hurtServer(serverLevel, level.damageSources().generic(), OPERATION_DAMAGE);
             }
             return InteractionResult.SUCCESS;
         }
