@@ -1,9 +1,7 @@
 package net.starkfusion.attachment;
 
 import java.util.function.Supplier;
-import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -36,18 +34,28 @@ public final class SFAttachments {
     public static final Supplier<AttachmentType<Long>> LAST_SUIT_DRAIN = ATTACHMENTS.register("last_suit_drain",
         () -> AttachmentType.builder(() -> 0L).build());
 
-    private static final StreamCodec<RegistryFriendlyByteBuf, FlightLimiter> FLIGHT_LIMITER_STREAM_CODEC = StreamCodec.composite(
-        ByteBufCodecs.VAR_INT, FlightLimiter::flownTicks,
-        ByteBufCodecs.VAR_INT, FlightLimiter::cooldownLeft,
-        FlightLimiter::new);
+    /**
+     * Suit power the server has worked out but not yet written into the worn chest item, see
+     * {@code SuitPowerBuffer}. Never saved or synced; flushed on logout and death.
+     */
+    public static final Supplier<AttachmentType<PendingSuitPower>> PENDING_SUIT_POWER = ATTACHMENTS.register("pending_suit_power",
+        () -> AttachmentType.builder(() -> PendingSuitPower.NONE).build());
 
     /**
-     * Continuous-flight limiter state. Never saved (a relog simply ends the cooldown), but synced to the owner so the
-     * {@code stark_fusion:can_fly} condition gives the same answer on the client as on the server.
+     * Continuous-flight limiter state, including the per-tick flight counter. Never saved (a relog simply ends the
+     * cooldown) and never synced: only the {@link #FLIGHT_COOLDOWN} flag the client needs is sent. Write it through
+     * {@code SuitPowerTicker.setLimiter}, which keeps {@link #FLIGHT_COOLDOWN} in step.
      */
     public static final Supplier<AttachmentType<FlightLimiter>> FLIGHT_LIMITER = ATTACHMENTS.register("flight_limiter",
-        () -> AttachmentType.builder(() -> FlightLimiter.IDLE)
-            .sync((holder, to) -> holder == to, FLIGHT_LIMITER_STREAM_CODEC)
+        () -> AttachmentType.builder(() -> FlightLimiter.IDLE).build());
+
+    /**
+     * Whether a T1 flight cooldown is running, mirrored from {@link #FLIGHT_LIMITER} only when it flips. Never saved,
+     * synced to the owner so the {@code stark_fusion:can_fly} condition agrees on both sides.
+     */
+    public static final Supplier<AttachmentType<Boolean>> FLIGHT_COOLDOWN = ATTACHMENTS.register("flight_cooldown",
+        () -> AttachmentType.builder(() -> false)
+            .sync((holder, to) -> holder == to, ByteBufCodecs.BOOL)
             .build());
 
     /**

@@ -33,6 +33,7 @@ import net.starkfusion.logic.SuitBatteryMath;
 import net.starkfusion.power.CanFlyCondition;
 import net.starkfusion.power.OnBackupPowerCondition;
 import net.starkfusion.power.ReactorResolver;
+import net.starkfusion.power.SuitPowerBuffer;
 import net.starkfusion.power.SuitPowerCost;
 import net.starkfusion.power.SuitPowerTicker;
 import net.starkfusion.power.SuitPowerValue;
@@ -65,9 +66,15 @@ public final class SuitPowerGameTests {
         GameTestSupport.add(event, data, "t1_reserve_glides_150_ticks", SuitPowerGameTests::t1ReserveGlides150Ticks);
         GameTestSupport.add(event, data, "no_reactor_keeps_stored_power", SuitPowerGameTests::noReactorKeepsStoredPower);
         GameTestSupport.add(event, data, "t2_charged_suit_on_t1_implant_keeps_energy", SuitPowerGameTests::t2ChargedSuitOnT1ImplantKeepsEnergy);
-        GameTestSupport.add(event, data, "over_capacity_suit_trimmed_to_full", SuitPowerGameTests::overCapacitySuitTrimmedToFull);
+        GameTestSupport.add(event, data, "over_capacity_suit_keeps_energy", SuitPowerGameTests::overCapacitySuitKeepsEnergy);
         GameTestSupport.add(event, data, "removing_suit_does_not_skip_cooldown", SuitPowerGameTests::removingSuitDoesNotSkipCooldown);
         GameTestSupport.add(event, data, "palladium_ids_decode", SuitPowerGameTests::palladiumIdsDecode);
+        GameTestSupport.add(event, data, "buffer_writes_item_every_20_ticks", SuitPowerGameTests::bufferWritesItemEvery20Ticks);
+        GameTestSupport.add(event, data, "buffer_writes_mounted_core_every_20_ticks", SuitPowerGameTests::bufferWritesMountedCoreEvery20Ticks);
+        GameTestSupport.add(event, data, "buffer_flushes_when_stored_runs_dry", SuitPowerGameTests::bufferFlushesWhenStoredRunsDry);
+        GameTestSupport.add(event, data, "buffer_flushes_into_moved_suit", SuitPowerGameTests::bufferFlushesIntoMovedSuit);
+        GameTestSupport.add(event, data, "costs_see_buffered_power", SuitPowerGameTests::costsSeeBufferedPower);
+        GameTestSupport.add(event, data, "no_reactor_no_powered_flight", SuitPowerGameTests::noReactorNoPoweredFlight);
     }
 
     private static ItemStack reactor(Item item, ReactorTier tier, int coreTicks) {
@@ -83,8 +90,14 @@ public final class SuitPowerGameTests {
         return chest;
     }
 
+    /** The battery as the server sees it, buffered changes included. */
     private static SuitBattery battery(Player player) {
-        return player.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.SUIT_BATTERY.get());
+        return SuitPowerTicker.chestBattery(player);
+    }
+
+    /** The battery as last written into the chest item. */
+    private static SuitBattery written(ItemStack chest) {
+        return chest.get(SFDataComponents.SUIT_BATTERY.get());
     }
 
     private static void run(Player player, int ticks) {
@@ -122,17 +135,18 @@ public final class SuitPowerGameTests {
         helper.succeed();
     }
 
+    /** Taking the suit off flushes the buffered ticks into the very stack that was worn, to the last FE. */
     private static void removingChestplateKeepsBatteryOnItem(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         ReactorResolver.setImplant(player, reactor(SFItems.ARC_REACTOR_MK1.get(), ReactorTier.T1_CAVE, 0));
         player.setItemSlot(EquipmentSlot.CHEST, suitChest(SuitBattery.EMPTY));
         run(player, 50);
         SuitBattery worn = battery(player);
-        ItemStack removed = player.getItemBySlot(EquipmentSlot.CHEST).copy();
+        ItemStack removed = player.getItemBySlot(EquipmentSlot.CHEST);
+        check(helper, !worn.equals(written(removed)), "the last ticks should still be buffered, item " + written(removed) + " worn " + worn);
         player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
         run(player, 50);
-        check(helper, worn.equals(removed.get(SFDataComponents.SUIT_BATTERY.get())), "battery must stay on the item, got "
-            + removed.get(SFDataComponents.SUIT_BATTERY.get()) + " expected " + worn);
+        check(helper, worn.equals(written(removed)), "battery must reach the item exactly, got " + written(removed) + " expected " + worn);
         check(helper, player.getData(SFAttachments.LAST_SUIT_DRAIN.get()) == 0L, "no suit, no drain");
         player.setItemSlot(EquipmentSlot.CHEST, removed);
         check(helper, battery(player).equals(worn), "putting the chestplate back restores its charge");
@@ -173,9 +187,9 @@ public final class SuitPowerGameTests {
         check(helper, capacity.getAsInt(context) == (int) ReactorTier.T1_CAVE.capacity(),
             "capacity value should be T1 capacity, got " + capacity.getAsInt(context));
 
-        player.setData(SFAttachments.FLIGHT_LIMITER.get(), new FlightLimiter(0, 50));
+        SuitPowerTicker.setLimiter(player, new FlightLimiter(0, 50));
         check(helper, !canFly.test(context), "T1 cooldown blocks powered flight");
-        player.setData(SFAttachments.FLIGHT_LIMITER.get(), FlightLimiter.IDLE);
+        SuitPowerTicker.setLimiter(player, FlightLimiter.IDLE);
 
         player.setItemSlot(EquipmentSlot.CHEST, suitChest(new SuitBattery(0L, 300L)));
         check(helper, canFly.test(context) && onBackup.test(context), "reserve only allows glide on backup power");
@@ -249,13 +263,16 @@ public final class SuitPowerGameTests {
         helper.succeed();
     }
 
-    private static void overCapacitySuitTrimmedToFull(GameTestHelper helper) {
+    /** A friend's full T2 suit on a T1 implant keeps all its energy; it just takes no charge above T1 capacity. */
+    private static void overCapacitySuitKeepsEnergy(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         ReactorResolver.setImplant(player, reactor(SFItems.ARC_REACTOR_MK1.get(), ReactorTier.T1_CAVE, 0));
         player.setItemSlot(EquipmentSlot.CHEST, suitChest(new SuitBattery(392_000L, 8_000L)));
-        run(player, 1);
-        check(helper, battery(player).equals(new SuitBattery(98_000L, 2_000L)),
-            "a full T2 battery on a T1 reactor should be trimmed to a full T1 battery, got " + battery(player));
+        run(player, 40);
+        check(helper, battery(player).equals(new SuitBattery(392_000L, 8_000L)),
+            "a full T2 battery on a T1 reactor must keep its energy and not charge, got " + battery(player));
+        check(helper, written(player.getItemBySlot(EquipmentSlot.CHEST)).equals(new SuitBattery(392_000L, 8_000L)),
+            "the item must not be trimmed either, got " + written(player.getItemBySlot(EquipmentSlot.CHEST)));
         helper.succeed();
     }
 
@@ -263,7 +280,7 @@ public final class SuitPowerGameTests {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         ReactorResolver.setImplant(player, reactor(SFItems.ARC_REACTOR_MK1.get(), ReactorTier.T1_CAVE, 0));
         ItemStack chest = suitChest(new SuitBattery(1_000L, 0L));
-        player.setData(SFAttachments.FLIGHT_LIMITER.get(), new FlightLimiter(0, 100));
+        SuitPowerTicker.setLimiter(player, new FlightLimiter(0, 100));
         player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
         run(player, 10);
         FlightLimiter limiter = player.getData(SFAttachments.FLIGHT_LIMITER.get());
@@ -272,6 +289,104 @@ public final class SuitPowerGameTests {
         check(helper, !SuitPowerTicker.canFly(player), "cooldown still blocks flight when the suit goes back on");
         run(player, 90);
         check(helper, SuitPowerTicker.canFly(player), "flight allowed once the cooldown has run out");
+        helper.succeed();
+    }
+
+    /** A T1 implant charges 20 FE a tick; the item only learns of it on the 20th tick, readers see it at once. */
+    private static void bufferWritesItemEvery20Ticks(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ReactorResolver.setImplant(player, reactor(SFItems.ARC_REACTOR_MK1.get(), ReactorTier.T1_CAVE, 0));
+        SuitBattery start = new SuitBattery(10_000L, 2_000L);
+        player.setItemSlot(EquipmentSlot.CHEST, suitChest(start));
+        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        for (int tick = 1; tick < SuitPowerBuffer.FLUSH_INTERVAL; tick++) {
+            SuitPowerTicker.tick(player);
+            check(helper, written(chest).equals(start), "tick " + tick + " must not touch the chest item, got " + written(chest));
+            check(helper, battery(player).stored() == 10_000L + 20L * tick, "tick " + tick + " should read the buffer, got " + battery(player));
+        }
+        SuitPowerTicker.tick(player);
+        SuitBattery expected = new SuitBattery(10_000L + 20L * SuitPowerBuffer.FLUSH_INTERVAL, 2_000L);
+        check(helper, written(chest).equals(expected), "tick 20 should write the item, got " + written(chest));
+        check(helper, player.getItemBySlot(EquipmentSlot.CHEST) == chest, "the worn stack itself is updated");
+        check(helper, battery(player).equals(expected), "after the write the buffer and item agree, got " + battery(player));
+        helper.succeed();
+    }
+
+    /** A mounted T2 core burns a tick of palladium every tick, but the item's reactor data is written once a second. */
+    private static void bufferWritesMountedCoreEvery20Ticks(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack chest = suitChest(new SuitBattery(10_000L, 8_000L));
+        chest.set(SFDataComponents.ARC_REACTOR.get(), new ArcReactorData(ReactorTier.T2_PALLADIUM, 1_000));
+        player.setItemSlot(EquipmentSlot.CHEST, chest);
+        run(player, SuitPowerBuffer.FLUSH_INTERVAL - 1);
+        check(helper, chest.get(SFDataComponents.ARC_REACTOR.get()).coreTicksLeft() == 1_000,
+            "19 ticks must not touch the item's core, got " + chest.get(SFDataComponents.ARC_REACTOR.get()));
+        check(helper, ReactorResolver.resolve(player).data().coreTicksLeft() == 981,
+            "the resolver sees the buffered burn, got " + ReactorResolver.resolve(player).data());
+        run(player, 1);
+        check(helper, chest.get(SFDataComponents.ARC_REACTOR.get()).coreTicksLeft() == 980,
+            "tick 20 writes the core, got " + chest.get(SFDataComponents.ARC_REACTOR.get()));
+        helper.succeed();
+    }
+
+    /** Running dry is written at once, so the client switches to the glide on the same tick. */
+    private static void bufferFlushesWhenStoredRunsDry(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.getAttribute(Attributes.ARMOR).setBaseValue(8.0);
+        ItemStack chest = suitChest(new SuitBattery(3L, 300L));
+        player.setItemSlot(EquipmentSlot.CHEST, chest);
+        run(player, 1);
+        check(helper, written(chest).equals(new SuitBattery(3L, 300L)), "1 FE stored left is still buffered, got " + written(chest));
+        run(player, 1);
+        check(helper, written(chest).equals(new SuitBattery(0L, 299L)), "running dry must be written at once, got " + written(chest));
+        helper.succeed();
+    }
+
+    /** Moving the worn suit into the inventory copies the stack; the buffered ticks follow it there. */
+    private static void bufferFlushesIntoMovedSuit(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ReactorResolver.setImplant(player, reactor(SFItems.ARC_REACTOR_MK1.get(), ReactorTier.T1_CAVE, 0));
+        player.setItemSlot(EquipmentSlot.CHEST, suitChest(new SuitBattery(10_000L, 2_000L)));
+        run(player, 10);
+        SuitBattery worn = battery(player);
+        // What a container click does: split the worn stack (leaving it empty) and put the copy elsewhere.
+        ItemStack moved = player.getItemBySlot(EquipmentSlot.CHEST).split(1);
+        player.getInventory().setItem(0, moved);
+        run(player, 1);
+        check(helper, worn.equals(written(moved)), "the moved suit should get the buffered charge, got " + written(moved) + " expected " + worn);
+        helper.succeed();
+    }
+
+    /** Costs and the reroute read the buffer, and paying writes the item straight away. */
+    private static void costsSeeBufferedPower(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ReactorResolver.setImplant(player, reactor(SFItems.ARC_REACTOR_MK1.get(), ReactorTier.T1_CAVE, 0));
+        ItemStack chest = suitChest(new SuitBattery(10_000L, 2_000L));
+        player.setItemSlot(EquipmentSlot.CHEST, chest);
+        run(player, 10);
+        check(helper, written(chest).stored() == 10_000L, "still buffered, item has " + written(chest));
+        check(helper, new SuitPowerCost(10_200).hasEnoughCurrency(player), "10 buffered ticks of charge pay for 10 200");
+        check(helper, !new SuitPowerCost(10_201).hasEnoughCurrency(player), "but not for one FE more");
+        new SuitPowerCost(10_000).consumeCurrency(player);
+        check(helper, written(chest).equals(new SuitBattery(200L, 2_000L)), "paying writes buffer minus cost into the item, got " + written(chest));
+        check(helper, battery(player).equals(new SuitBattery(200L, 2_000L)), "and the reading agrees, got " + battery(player));
+        run(player, 1);
+        check(helper, battery(player).equals(new SuitBattery(220L, 2_000L)), "buffering goes on from the paid value, got " + battery(player));
+        helper.succeed();
+    }
+
+    /** Without a reactor the suit cannot take off on stored power; only the reserve glide is left. */
+    private static void noReactorNoPoweredFlight(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        DataContext context = DataContext.forEntity(player);
+        player.setItemSlot(EquipmentSlot.CHEST, suitChest(new SuitBattery(50_000L, 300L)));
+        check(helper, !CanFlyCondition.INSTANCE.test(context) && !OnBackupPowerCondition.INSTANCE.test(context),
+            "stored power without a reactor must not fly");
+        check(helper, SuitPowerValue.capacity().getAsInt(context) == 1, "the bar maximum must never be 0, got "
+            + SuitPowerValue.capacity().getAsInt(context));
+        player.setItemSlot(EquipmentSlot.CHEST, suitChest(new SuitBattery(0L, 300L)));
+        check(helper, CanFlyCondition.INSTANCE.test(context) && OnBackupPowerCondition.INSTANCE.test(context),
+            "the reserve may still glide without a reactor");
         helper.succeed();
     }
 }

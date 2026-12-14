@@ -6,13 +6,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
 import net.starkfusion.logic.RerouteMath;
 import net.threetag.palladium.documentation.CodecDocumentationBuilder;
@@ -57,7 +55,7 @@ public class RerouteAbility extends Ability {
             return 0.0F;
         }
         float damage = RerouteMath.damage(battery.stored());
-        entity.getItemBySlot(EquipmentSlot.CHEST).set(SFDataComponents.SUIT_BATTERY.get(), new SuitBattery(0L, battery.reserve()));
+        SuitPowerBuffer.setBattery(entity, new SuitBattery(0L, battery.reserve()));
 
         HitResult hit = EntityUtil.rayTraceWithEntities(entity, null, null, RANGE,
             ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, target -> target != entity);

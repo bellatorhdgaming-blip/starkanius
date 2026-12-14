@@ -1,6 +1,5 @@
 package net.starkfusion.power;
 
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -8,11 +7,13 @@ import net.starkfusion.SFConfig;
 import net.starkfusion.attachment.ImplantData;
 import net.starkfusion.attachment.SFAttachments;
 import net.starkfusion.component.ArcReactorData;
-import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.item.ArcReactorItem;
 import net.starkfusion.logic.ReactorTier;
 
-/** Finds the reactor that powers an entity: the implant first, otherwise one mounted in the chestplate. */
+/**
+ * Finds the reactor that powers an entity: the implant first, otherwise one mounted in the chestplate (with core burn
+ * the server has not yet written into the item, see {@link SuitPowerBuffer}).
+ */
 public final class ReactorResolver {
     private ReactorResolver() {
     }
@@ -24,7 +25,7 @@ public final class ReactorResolver {
                 return new ResolvedReactor(ReactorSource.IMPLANT, ArcReactorItem.dataOf(implant));
             }
         }
-        ArcReactorData mounted = entity.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.ARC_REACTOR.get());
+        ArcReactorData mounted = SuitPowerBuffer.mountedCore(entity);
         if (mounted != null) {
             return new ResolvedReactor(ReactorSource.SUIT, mounted);
         }

@@ -3,7 +3,9 @@ package net.starkfusion.power;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
 import net.threetag.palladium.documentation.CodecDocumentationBuilder;
 import net.threetag.palladium.logic.context.DataContext;
@@ -12,8 +14,10 @@ import net.threetag.palladium.logic.value.Value;
 import net.threetag.palladium.logic.value.ValueSerializer;
 
 /**
- * Palladium values for the suit energy bar: {@code stark_fusion:suit_power} (stored plus reserve, in FE) and
- * {@code stark_fusion:suit_power_capacity} (the effective reactor's capacity). Both are 0 without a powered suit.
+ * Palladium values for the suit energy bar: {@code stark_fusion:suit_power} (stored plus reserve, in FE, 0 without a
+ * powered suit) and {@code stark_fusion:suit_power_capacity} (the effective reactor's capacity, at least 1 so the bar
+ * never divides by zero). The stored value reads the chest item as last written by {@link SuitPowerBuffer}, not the
+ * per-tick buffer, so Palladium re-syncs the bar about once a second rather than every tick.
  */
 public class SuitPowerValue extends IntegerValue {
     public enum Kind { STORED, CAPACITY }
@@ -44,17 +48,12 @@ public class SuitPowerValue extends IntegerValue {
     @Override
     public int getInteger(DataContext context) {
         LivingEntity entity = context.getLivingEntity();
-        if (entity == null) {
-            return 0;
+        if (kind == Kind.CAPACITY) {
+            long capacity = entity == null ? 0L : ReactorResolver.capacity(ReactorResolver.resolve(entity).data().tier());
+            return (int) Math.clamp(capacity, 1L, Integer.MAX_VALUE);
         }
-        SuitBattery battery = SuitPowerTicker.chestBattery(entity);
-        if (battery == null) {
-            return 0;
-        }
-        long value = kind == Kind.STORED
-            ? battery.stored() + battery.reserve()
-            : ReactorResolver.capacity(ReactorResolver.resolve(entity).data().tier());
-        return (int) Math.min(Integer.MAX_VALUE, value);
+        SuitBattery battery = entity == null ? null : entity.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.SUIT_BATTERY.get());
+        return battery == null ? 0 : (int) Math.min(Integer.MAX_VALUE, battery.stored() + battery.reserve());
     }
 
     @Override
@@ -79,7 +78,7 @@ public class SuitPowerValue extends IntegerValue {
             builder.setName(kind == Kind.STORED ? "Suit Power" : "Suit Power Capacity")
                 .setDescription(kind == Kind.STORED
                     ? "FE in the chest suit battery, reserve included. 0 without a powered suit."
-                    : "Suit battery capacity in FE, set by the effective arc reactor. 0 without a powered suit.")
+                    : "Suit battery capacity in FE, set by the effective arc reactor. At least 1, also without a reactor.")
                 .addExampleObject(new SuitPowerValue(kind, ""));
         }
     }

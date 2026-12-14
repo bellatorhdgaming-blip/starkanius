@@ -5,9 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ExtraCodecs;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
 import net.starkfusion.item.SFItems;
 import net.threetag.palladium.documentation.CodecDocumentationBuilder;
@@ -46,7 +44,7 @@ public class SuitPowerCost extends Cost {
     public void consumeCurrency(LivingEntity entity) {
         SuitBattery battery = SuitPowerTicker.chestBattery(entity);
         if (battery != null) {
-            entity.getItemBySlot(EquipmentSlot.CHEST).set(SFDataComponents.SUIT_BATTERY.get(), battery.drain(amount, false));
+            SuitPowerBuffer.setBattery(entity, battery.drain(amount, false));
         }
     }
 

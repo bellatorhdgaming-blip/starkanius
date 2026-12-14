@@ -3,7 +3,6 @@ package net.starkfusion.power;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -26,7 +25,8 @@ import net.threetag.palladium.entity.flight.EntityFlightHandler;
  * Server-side suit power, once per player tick: burns the reactor core, charges the chest battery, drains it for
  * life support and flight, runs the T1 flight limiter and altitude icing, and grounds Palladium flight that the battery
  * can no longer pay for or that ice has stopped. Every {@link JarvisAlerts#INTERVAL} ticks it also lets JARVIS speak.
- * The battery lives on the chest item, so it travels with the suit; the reactor comes from {@link ReactorResolver}.
+ * The battery lives on the chest item, so it travels with the suit; per-tick changes reach the item through
+ * {@link SuitPowerBuffer}, about once a second. The reactor comes from {@link ReactorResolver}.
  */
 @EventBusSubscriber(modid = StarkFusion.MOD_ID)
 public final class SuitPowerTicker {
@@ -70,13 +70,16 @@ public final class SuitPowerTicker {
     }
 
     public static void tick(Player player) {
+        SuitPowerBuffer.reconcile(player);
         ResolvedReactor reactor = ReactorResolver.resolve(player);
         ArcReactorData core = reactor.data();
-        burnCore(player, reactor);
+        ArcReactorData mountedAfter = burnCore(player, reactor);
 
-        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
-        SuitBattery battery = chest.get(SFDataComponents.SUIT_BATTERY.get());
+        SuitBattery battery = chestBattery(player);
         if (battery == null) {
+            if (mountedAfter != null) {
+                SuitPowerBuffer.record(player, null, mountedAfter);
+            }
             setLastDrain(player, 0L);
             IcingTracker.tick(player, false);
             // Taking the suit off must not skip a T1 cooldown, so it keeps running down.
@@ -94,47 +97,43 @@ public final class SuitPowerTicker {
         boolean onBackup = charged.stored() == 0L;
         SuitBattery drained = drain(charged, flying, player.getKnownMovement().y > 0.0, player.getArmorValue());
         setLastDrain(player, total(charged) - total(drained));
-        if (!drained.equals(battery)) {
-            chest.set(SFDataComponents.SUIT_BATTERY.get(), drained);
-        }
+        SuitPowerBuffer.record(player, drained, mountedAfter);
 
         FlightLimiter limiter = player.getData(SFAttachments.FLIGHT_LIMITER.get()).next(flying && !onBackup, tier);
         setLimiter(player, limiter);
         IcingTracker.tick(player, flying);
-        if (flying && (!mayFly(drained, limiter, tier) || IcingTracker.blocksFlight(player))) {
+        if (flying && (!mayFly(drained, limiter.cooldownLeft() > 0, tier, capacity) || IcingTracker.blocksFlight(player))) {
             flight.forceStopFlight();
         }
     }
 
     /**
      * Burns one tick of palladium in the effective reactor. The implant always burns (it sits in the body); a mounted
-     * reactor only while its suit is worn. The implant stack is updated in place and only re-synced when it runs dry,
-     * so a burning T2 implant does not send a packet every tick.
+     * reactor only while its suit is worn. The implant stack lives in the never-equipped implant attachment, so it is
+     * updated in place without any packet and only re-synced when it runs dry. A mounted core is returned instead of
+     * written, so {@link SuitPowerBuffer} can buffer it with the battery; {@code null} means no mounted core changed.
      */
-    private static void burnCore(Player player, ResolvedReactor reactor) {
+    private static ArcReactorData burnCore(Player player, ResolvedReactor reactor) {
         ArcReactorData before = reactor.data();
         ArcReactorData after = before.tick();
         if (after == before) {
-            return;
+            return null;
         }
-        switch (reactor.source()) {
-            case IMPLANT -> {
-                ItemStack implant = player.getData(SFAttachments.IMPLANT.get()).reactor();
-                implant.set(SFDataComponents.ARC_REACTOR.get(), after);
-                if (after.isDepleted() != before.isDepleted()) {
-                    player.setData(SFAttachments.IMPLANT.get(), new ImplantData(implant));
-                }
+        if (reactor.source() == ReactorSource.IMPLANT) {
+            ItemStack implant = player.getData(SFAttachments.IMPLANT.get()).reactor();
+            implant.set(SFDataComponents.ARC_REACTOR.get(), after);
+            if (after.isDepleted() != before.isDepleted()) {
+                player.setData(SFAttachments.IMPLANT.get(), new ImplantData(implant));
             }
-            case SUIT -> player.getItemBySlot(EquipmentSlot.CHEST).set(SFDataComponents.ARC_REACTOR.get(), after);
-            case NONE -> {
-            }
+            return null;
         }
+        return reactor.source() == ReactorSource.SUIT ? after : null;
     }
 
     /**
-     * Adds reactor charge after fitting the battery to the reactor's capacity with {@link SuitBattery#rebalance}, so no
-     * energy that still fits is lost when the suit moves to a smaller reactor. Without a reactor (capacity 0) the
-     * battery is left untouched.
+     * Adds reactor charge after fitting the battery to the reactor's capacity with {@link SuitBattery#rebalance}. No
+     * energy is ever lost when the suit moves to a smaller reactor: a battery above its capacity is kept and just not
+     * charged. Without a reactor (capacity 0) the battery is left untouched.
      */
     public static SuitBattery charge(SuitBattery battery, long amount, long capacity) {
         if (capacity <= 0L) {
@@ -158,19 +157,26 @@ public final class SuitPowerTicker {
             .drain(PowerDrainModel.baseDrainPerTick(armorPoints), true);
     }
 
-    /** The chest item's suit battery, or {@code null} when the entity wears no powered suit. */
+    /**
+     * The chest item's suit battery, or {@code null} when the entity wears no powered suit. On the server this includes
+     * the changes {@link SuitPowerBuffer} has not yet written into the item.
+     */
     public static SuitBattery chestBattery(LivingEntity entity) {
-        return entity.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.SUIT_BATTERY.get());
+        return SuitPowerBuffer.battery(entity);
     }
 
     /**
-     * Whether the suit may fly: powered flight needs stored energy and a T1 reactor out of cooldown; with only the
-     * reserve left it may still glide (see {@link #onBackupPower}). An iced Mark II may not fly at all.
+     * Whether the suit may fly: powered flight needs a reactor, stored energy and a T1 reactor out of cooldown; with
+     * only the reserve left it may still glide (see {@link #onBackupPower}). A suit without a reactor never has powered
+     * flight. An iced Mark II may not fly at all.
      */
     public static boolean canFly(LivingEntity entity) {
         SuitBattery battery = chestBattery(entity);
-        return battery != null && !IcingTracker.blocksFlight(entity)
-            && mayFly(battery, entity.getData(SFAttachments.FLIGHT_LIMITER.get()), ReactorResolver.resolve(entity).data().tier());
+        if (battery == null || IcingTracker.blocksFlight(entity)) {
+            return false;
+        }
+        ReactorTier tier = ReactorResolver.resolve(entity).data().tier();
+        return mayFly(battery, entity.getData(SFAttachments.FLIGHT_COOLDOWN.get()), tier, ReactorResolver.capacity(tier));
     }
 
     /** Stored energy is gone but the emergency reserve is not: only glide flight and the HUD remain. */
@@ -179,9 +185,13 @@ public final class SuitPowerTicker {
         return battery != null && battery.stored() == 0L && battery.reserve() > 0L;
     }
 
-    private static boolean mayFly(SuitBattery battery, FlightLimiter limiter, ReactorTier tier) {
+    private static boolean mayFly(SuitBattery battery, boolean coolingDown, ReactorTier tier, long capacity) {
+        if (battery.stored() > 0L) {
+            // No reactor, no powered flight, whatever charge the suit still holds.
+            return capacity > 0L && (tier.maxContinuousFlightTicks() <= 0 || !coolingDown);
+        }
         // Intentional: the reserve glide ignores the T1 cooldown, because landing safely matters more than the limit.
-        return battery.stored() > 0L ? limiter.canFly(tier) : battery.reserve() > 0L;
+        return battery.reserve() > 0L;
     }
 
     private static long total(SuitBattery battery) {
@@ -194,9 +204,14 @@ public final class SuitPowerTicker {
         }
     }
 
-    private static void setLimiter(Player player, FlightLimiter limiter) {
+    /** Stores the flight limiter, and re-syncs the cooldown flag only when it flips. */
+    public static void setLimiter(Player player, FlightLimiter limiter) {
         if (!player.getData(SFAttachments.FLIGHT_LIMITER.get()).equals(limiter)) {
             player.setData(SFAttachments.FLIGHT_LIMITER.get(), limiter);
+        }
+        boolean coolingDown = limiter.cooldownLeft() > 0;
+        if (player.getData(SFAttachments.FLIGHT_COOLDOWN.get()) != coolingDown) {
+            player.setData(SFAttachments.FLIGHT_COOLDOWN.get(), coolingDown);
         }
     }
 }

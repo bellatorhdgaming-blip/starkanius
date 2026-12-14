@@ -49,16 +49,25 @@ class SuitBatteryMathTest {
     }
 
     @Test
-    void clampWhenCapacityDrops() {
-        Charge c = SuitBatteryMath.clampToCapacity(new Charge(392_000L, 8_000L), 100_000L);
-        assertEquals(98_000L, c.stored());
-        assertEquals(2_000L, c.reserve());
+    void biggerBatteryOnSmallerCapacityKeepsItsEnergyAndTakesNoCharge() {
+        Charge full = new Charge(392_000L, 8_000L);
+        assertSame(full, SuitBatteryMath.charge(full, 1_000L, 100_000L));
+        assertEquals(100, SuitBatteryMath.percent(full, 100_000L));
+        // Exactly at capacity: nothing more fits.
+        Charge atCap = new Charge(99_000L, 1_000L);
+        assertSame(atCap, SuitBatteryMath.charge(atCap, 1_000L, 100_000L));
+    }
+
+    @Test
+    void chargeStopsAtCapacityEvenWithStoredAboveItsShare() {
+        // 99 500 stored is above the 98 000 share; only the 500 FE of room left may be added, all to the reserve.
+        assertEquals(new Charge(99_500L, 500L), SuitBatteryMath.charge(new Charge(99_500L, 0L), 1_000L, 100_000L));
     }
 
     @Test
     void zeroCapacityHoldsNothing() {
         assertEquals(Charge.EMPTY, SuitBatteryMath.charge(Charge.EMPTY, 1_000L, 0L));
-        assertEquals(Charge.EMPTY, SuitBatteryMath.clampToCapacity(new Charge(5L, 5L), 0L));
+        assertEquals(new Charge(5L, 5L), SuitBatteryMath.charge(new Charge(5L, 5L), 1_000L, 0L));
         assertEquals(0, SuitBatteryMath.percent(new Charge(5L, 5L), 0L));
         assertEquals(0L, SuitBatteryMath.reserveSize(0L));
     }
@@ -94,8 +103,10 @@ class SuitBatteryMathTest {
     }
 
     @Test
-    void rebalanceTrimsOverCapacityToFull() {
-        assertEquals(new Charge(98_000L, 2_000L), SuitBatteryMath.rebalance(new Charge(392_000L, 8_000L), T1_CAP));
-        assertEquals(new Charge(98_000L, 2_000L), SuitBatteryMath.rebalance(new Charge(100_500L, 0L), T1_CAP));
+    void rebalanceNeverTrimsOverCapacity() {
+        Charge t2Full = new Charge(392_000L, 8_000L);
+        assertSame(t2Full, SuitBatteryMath.rebalance(t2Full, T1_CAP));
+        Charge justOver = new Charge(100_500L, 0L);
+        assertSame(justOver, SuitBatteryMath.rebalance(justOver, T1_CAP));
     }
 }
