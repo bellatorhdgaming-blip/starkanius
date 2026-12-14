@@ -1,0 +1,20 @@
+{
+  "jarvis.notice": {
+    "subtitle": "subtitles.stark_fusion.jarvis.notice",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.chime",
+        "type": "event"
+      }
+    ]
+  },
+  "jarvis.warning": {
+    "subtitle": "subtitles.stark_fusion.jarvis.warning",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.bit",
+        "type": "event"
+      }
+    ]
+  }
+}

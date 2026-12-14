@@ -33,7 +33,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.starkfusion.StarkFusion;
-import net.starkfusion.attachment.SFAttachments;
 import net.starkfusion.component.ArcReactorData;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
@@ -296,7 +295,7 @@ public final class SuitSetGameTests {
             "on the reserve only the backup glide is left");
 
         player.getItemBySlot(EquipmentSlot.CHEST).set(SFDataComponents.SUIT_BATTERY.get(), new SuitBattery(300_000L, 8_000L));
-        player.setData(SFAttachments.ICING.get(), new SuitIcing(0, true));
+        IcingTracker.set(player, new SuitIcing(0, true));
         power.tick(false);
         check(helper, !power.getAbilities().get("flight").isUnlocked() && !power.getAbilities().get("backup_glide").isUnlocked(),
             "an iced Mark II has no flight at all");

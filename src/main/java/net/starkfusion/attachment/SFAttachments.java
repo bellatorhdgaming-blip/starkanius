@@ -50,19 +50,26 @@ public final class SFAttachments {
             .sync((holder, to) -> holder == to, FLIGHT_LIMITER_STREAM_CODEC)
             .build());
 
-    private static final StreamCodec<RegistryFriendlyByteBuf, SuitIcing> ICING_STREAM_CODEC = StreamCodec.composite(
-        ByteBufCodecs.VAR_INT, SuitIcing::ticksHigh,
-        ByteBufCodecs.BOOL, SuitIcing::iced,
-        SuitIcing::new);
-
     /**
-     * Altitude icing of a Mark II suit. Never saved (a relog thaws the suit), synced to the owner so the
-     * {@code stark_fusion:can_fly} condition agrees on both sides.
+     * Altitude icing of a Mark II suit, including the per-tick climb counter. Never saved (a relog thaws the suit) and
+     * never synced: only the {@link #ICED} flag the client needs is sent, so climbing does not send a packet each tick.
+     * Write it through {@code IcingTracker.set}, which keeps {@link #ICED} in step.
      */
     public static final Supplier<AttachmentType<SuitIcing>> ICING = ATTACHMENTS.register("icing",
-        () -> AttachmentType.builder(() -> SuitIcing.CLEAR)
-            .sync((holder, to) -> holder == to, ICING_STREAM_CODEC)
+        () -> AttachmentType.builder(() -> SuitIcing.CLEAR).build());
+
+    /**
+     * Whether the suit is iced, mirrored from {@link #ICING} only when it flips. Never saved, synced to the owner so the
+     * {@code stark_fusion:can_fly} condition agrees on both sides.
+     */
+    public static final Supplier<AttachmentType<Boolean>> ICED = ATTACHMENTS.register("iced",
+        () -> AttachmentType.builder(() -> false)
+            .sync((holder, to) -> holder == to, ByteBufCodecs.BOOL)
             .build());
+
+    /** Server-side JARVIS alert memory. Never saved or synced; alerts reach the owner as payloads. */
+    public static final Supplier<AttachmentType<JarvisState>> JARVIS = ATTACHMENTS.register("jarvis",
+        () -> AttachmentType.builder(() -> JarvisState.INITIAL).build());
 
     private SFAttachments() {
     }

@@ -22,6 +22,7 @@ public class StarkFusion {
         SFBlocks.register(modBus);
         SFRecipeSerializers.register(modBus);
         SFPalladiumRegistries.register(modBus);
+        SFSounds.register(modBus);
     }
 
     public static Identifier id(String path) {

@@ -22,7 +22,7 @@ import net.threetag.palladium.entity.flight.EntityFlightHandler;
 /**
  * Server-side suit power, once per player tick: burns the reactor core, charges the chest battery, drains it for
  * life support and flight, runs the T1 flight limiter and altitude icing, and grounds Palladium flight that the battery
- * can no longer pay for or that ice has stopped.
+ * can no longer pay for or that ice has stopped. Every {@link JarvisAlerts#INTERVAL} ticks it also lets JARVIS speak.
  * The battery lives on the chest item, so it travels with the suit; the reactor comes from {@link ReactorResolver}.
  */
 @EventBusSubscriber(modid = StarkFusion.MOD_ID)
@@ -35,6 +35,9 @@ public final class SuitPowerTicker {
         Player player = event.getEntity();
         if (player.level() instanceof ServerLevel) {
             tick(player);
+            if (player.tickCount % JarvisAlerts.INTERVAL == 0) {
+                JarvisAlerts.update(player);
+            }
         }
     }
 

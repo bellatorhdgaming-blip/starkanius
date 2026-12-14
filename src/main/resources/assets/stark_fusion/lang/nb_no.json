@@ -4,6 +4,7 @@
   "block.stark_fusion.palladium_ore": "Palladiummalm",
   "cost.stark_fusion.suit_power": "Draktstrøm",
   "death.attack.palladium_poisoning": "%1$s døde av palladiumforgiftning",
+  "hud.stark_fusion.jarvis.power": "Strøm %s %%",
   "item.stark_fusion.arc_reactor_mk1": "Arc-reaktor Mk I",
   "item.stark_fusion.arc_reactor_mk2": "Arc-reaktor Mk II",
   "item.stark_fusion.chlorophyll_drink": "Klorofylldrikk",
@@ -24,6 +25,14 @@
   "item.stark_fusion.palladium_core": "Palladiumkjerne",
   "item.stark_fusion.palladium_ingot": "Palladiumbarre",
   "item.stark_fusion.palladium_nugget": "Palladiumklump",
+  "jarvis.stark_fusion.backup_power": "Kjører på nødstrøm.",
+  "jarvis.stark_fusion.countdown": "%s %%…",
+  "jarvis.stark_fusion.icing": "Isdannelse oppdaget.",
+  "jarvis.stark_fusion.power_15": "Med bare 15 prosent strøm anbefaler jeg å lande.",
+  "jarvis.stark_fusion.power_20": "Strøm redusert til 19 prosent.",
+  "jarvis.stark_fusion.power_40": "Strøm på 40 prosent, sir.",
+  "jarvis.stark_fusion.power_critical_5": "Strømnivå kritisk. Våpen deaktivert.",
+  "jarvis.stark_fusion.toxicity_stage": "Blodtoksisitet: %s %%.",
   "palladium.ability.stark_fusion.suit.backup_glide": "Nødglid",
   "palladium.ability.stark_fusion.suit.backup_glide.description": "Sakte glid på nødreserven, nok til å lande.",
   "palladium.ability.stark_fusion.suit.flamethrower": "Flammekaster",
@@ -40,5 +49,7 @@
   "palladium.ability.stark_fusion.suit.unibeam.description": "Skyter uni-strålen fra brystet. Koster 10 000 FE.",
   "palladium.power.stark_fusion.suit.mark_1": "Mark I",
   "palladium.power.stark_fusion.suit.mark_2": "Mark II",
-  "palladium.power.stark_fusion.suit.mark_3": "Mark III"
+  "palladium.power.stark_fusion.suit.mark_3": "Mark III",
+  "subtitles.stark_fusion.jarvis.notice": "JARVIS varsler",
+  "subtitles.stark_fusion.jarvis.warning": "JARVIS advarer"
 }
