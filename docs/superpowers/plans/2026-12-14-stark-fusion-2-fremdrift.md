@@ -29,3 +29,13 @@ Task 2: complete (commits 81c81d9..b94aa6c, review clean). Minors deferred: no R
 T3 base=251e862 implementer=a5073a7f8b1937943 (sonnet)
 - T3 amended to 2cf73b6. Note for T4: matcher leaves surplus in slots (5 gold vs need 4 → 1 stays); recipeBookCategory placeholder CRAFTING_MISC.
 Task 3: complete (commits 251e862..2cf73b6, review clean). Minors deferred: ctor throws vs DataResult; StreamCodec no bounds; matcher multi-ingredient/order/needed=0 tests.
+T4 base=f7fa718 implementer=a8975af0532de99fd (sonnet)
+Task 4: complete (commits f7fa718..1fb939f, review clean). Minors deferred: idle fabricator does getRecipeFor every tick (add early return when inputs empty — do in final fix wave); reset keyed on recipe id only; reset test implicit comment; gen_textures docstring mentions armor layers; lang key order; FQN style in FabricatorBlock. Mark I→II recipes also keep components (needed by existing test).
+
+## Overlevering (handoff) 2026-12-14
+Cloud session stopped after Task 4 at the owner's request; work continues in a new (local) session.
+- Branch: claude/stark-fusion-plan2. Next: Task 5 (Moduler og budsjett). BASE for Task 5 = HEAD of branch at handoff.
+- Remaining: Task 5, 6, 7, 8, 9, then final whole-branch review (most capable model) + one fix wave, then finishing-a-development-branch.
+- Rulings A–F above still bind (A: ModuleBudget.PRESETS in Java incl. mark_5/mark_6; B: no suit_styles.json, Java SuitStyles by naming convention; C: gen_suits emits all four layers per piece).
+- Implementer reports and review packages from the cloud session are not in git; this file is the record.
+- Commit trailers: subagents sometimes add their own attribution line; keep whatever the new session's harness asks for.
