@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " P ",
+    "III",
+    " S "
+  ],
+  "key": {
+    "P": "stark_fusion:palladium_ingot",
+    "I": "minecraft:iron_ingot",
+    "S": "minecraft:smithing_table"
+  },
+  "result": {
+    "id": "stark_fusion:suit_workbench"
+  }
+}

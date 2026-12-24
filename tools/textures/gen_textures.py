@@ -513,6 +513,56 @@ def make_fabricator():
     save(grid_icon(FAB_FRONT, FAB_PAL, 43, 0.04), "block", "fabricator_front.png")
 
 
+# ---------------------------------------------------------------- suit workbench
+
+WB_PAL = {"o": "#1d2026", "d": "#3b4049", "b": "#5c636e", "h": "#8a929e", "s": "#2c3037",
+          "r": "#b3231c", "R": "#e04a40", "y": "#e2b33c", "g": "#43d3ff", "w": "#cfd5dc", "k": "#16181c"}
+
+WB_TOP = [
+    "oooooooooooooooo",
+    "ohhhhhhhhhhhhhbo",
+    "ohbbbbbbbbbbbbso",
+    "ohbkkkkkkkkkkbso",
+    "ohbkrRRRRRRrkbso",
+    "ohbkrRRRRRRrkbso",
+    "ohbkryyyyyyrkbso",
+    "ohbkyggyyggykbso",
+    "ohbkyyyyyyyykbso",
+    "ohbkryyyyyyrkbso",
+    "ohbkrrryyrrrkbso",
+    "ohbkkkkkkkkkkbso",
+    "ohbbbbbbbbbbbbso",
+    "ohwbwwbbbbsbdbso",
+    "obssssssssssssso",
+    "oooooooooooooooo",
+]
+
+WB_SIDE = [
+    "oooooooooooooooo",
+    "ohhhhhhhhhhhhhso",
+    "osssssssssssssso",
+    "obbbbbbbbbbbbbso",
+    "obddddddbddddbso",
+    "obdhhhhdbdhhdbso",
+    "obddyyddbddddbso",
+    "obddddddbdrRdbso",
+    "obdhhhhdbddddbso",
+    "obddyyddbdyydbso",
+    "obddddddbddddbso",
+    "obbbbbbbbbbbbbso",
+    "osssssssssssssso",
+    "obsbbbbbbbbbbsbo",
+    "obssssssssssssso",
+    "oooooooooooooooo",
+]
+
+
+def make_workbench():
+    save(grid_icon(WB_TOP, WB_PAL, 51, 0.04), "block", "suit_workbench_top.png")
+    save(grid_icon(WB_SIDE, WB_PAL, 52, 0.04), "block", "suit_workbench_side.png")
+    save(grid_icon(BENCH_BOTTOM, BENCH_PAL, 53, 0.04), "block", "suit_workbench_bottom.png")
+
+
 # ---------------------------------------------------------------- models
 
 def write_json(rel, data):
@@ -546,6 +596,14 @@ def make_models():
             "side": "stark_fusion:block/fabricator_side",
         },
     })
+    write_json("models/block/suit_workbench.json", {
+        "parent": "minecraft:block/cube_bottom_top",
+        "textures": {
+            "top": "stark_fusion:block/suit_workbench_top",
+            "side": "stark_fusion:block/suit_workbench_side",
+            "bottom": "stark_fusion:block/suit_workbench_bottom",
+        },
+    })
     write_json("models/block/charging_bench.json", {
         "parent": "minecraft:block/cube_bottom_top",
         "textures": {
@@ -561,5 +619,6 @@ if __name__ == "__main__":
     make_fabricator()
     make_bench()
     make_generator()
+    make_workbench()
     make_models()
     print("textures written to", os.path.abspath(TEX))

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "stark_fusion:block/suit_workbench_top",
+    "side": "stark_fusion:block/suit_workbench_side",
+    "bottom": "stark_fusion:block/suit_workbench_bottom"
+  }
+}

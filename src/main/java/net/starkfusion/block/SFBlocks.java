@@ -43,6 +43,11 @@ public final class SFBlocks {
 
     public static final DeferredItem<BlockItem> FABRICATOR_ITEM = BLOCK_ITEMS.registerSimpleBlockItem(FABRICATOR);
 
+    public static final DeferredBlock<SuitWorkbenchBlock> SUIT_WORKBENCH = BLOCKS.registerBlock("suit_workbench",
+        SuitWorkbenchBlock::new, () -> BlockBehaviour.Properties.of().strength(3.5F, 6.0F).requiresCorrectToolForDrops());
+
+    public static final DeferredItem<BlockItem> SUIT_WORKBENCH_ITEM = BLOCK_ITEMS.registerSimpleBlockItem(SUIT_WORKBENCH);
+
     /** Palladium ore, as common as copper between y -32 and 32 (see worldgen). Drops itself; smelts to an ingot. */
     public static final DeferredBlock<Block> PALLADIUM_ORE = BLOCKS.registerBlock("palladium_ore", Block::new,
         () -> BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(3.0F, 3.0F).requiresCorrectToolForDrops());
@@ -74,6 +79,13 @@ public final class SFBlocks {
 
     public static final DeferredHolder<MenuType<?>, MenuType<FabricatorMenu>> FABRICATOR_MENU =
         MENUS.register("fabricator", () -> new MenuType<>(FabricatorMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SuitWorkbenchBlockEntity>> SUIT_WORKBENCH_ENTITY =
+        BLOCK_ENTITIES.register("suit_workbench",
+            () -> new BlockEntityType<>(SuitWorkbenchBlockEntity::new, SUIT_WORKBENCH.get()));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<SuitWorkbenchMenu>> SUIT_WORKBENCH_MENU =
+        MENUS.register("suit_workbench", () -> new MenuType<>(SuitWorkbenchMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
     private SFBlocks() {
     }
