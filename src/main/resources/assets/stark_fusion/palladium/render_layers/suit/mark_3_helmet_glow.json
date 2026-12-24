@@ -14,7 +14,9 @@
   },
   "overrides": {
     "head.visor": {
-      "x_rot": "-100 * stark_fusion.helmet_open()"
+      "x_rot": "-90 * math.hermite_blend(math.clamp((stark_fusion.helmet_open() - 0.05) / 0.55, 0, 1))",
+      "y": "this - 3.05 * math.hermite_blend(math.clamp((stark_fusion.helmet_open() - 0) / 0.5, 0, 1))",
+      "z": "this - 1.2 * math.hermite_blend(math.clamp((stark_fusion.helmet_open() - 0) / 0.2, 0, 1)) + 7.2 * math.hermite_blend(math.clamp((stark_fusion.helmet_open() - 0.35) / 0.65, 0, 1))"
     }
   }
 }

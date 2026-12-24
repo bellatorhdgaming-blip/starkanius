@@ -1,8 +1,13 @@
 package net.starkfusion.gametest;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
@@ -97,6 +102,7 @@ public final class SuitSetGameTests {
         GameTestSupport.add(event, data, "upgrade_keeps_reactor_and_battery", SuitSetGameTests::upgradeKeepsReactorAndBattery);
         GameTestSupport.add(event, data, "mark_three_helmet_opens_over_time", SuitSetGameTests::markThreeHelmetOpensOverTime);
         GameTestSupport.add(event, data, "helmet_open_query_without_a_timed_helmet", SuitSetGameTests::helmetOpenQueryWithoutATimedHelmet);
+        GameTestSupport.add(event, data, "mark_three_mask_ends_on_top_of_the_helmet", SuitSetGameTests::markThreeMaskEndsOnTopOfTheHelmet);
     }
 
     private static void check(GameTestHelper helper, boolean condition, String message) {
@@ -375,10 +381,14 @@ public final class SuitSetGameTests {
         helper.succeed();
     }
 
-    /** The override the Mark III render layers use, compiled the way Palladium compiles it. */
-    private static ModifyFloatFunction helmetOpenQuery(Entity entity) {
+    /** MoLang compiled the way Palladium compiles the {@code overrides} of a render layer. */
+    private static ModifyFloatFunction override(Entity entity, String molang) {
         EntityContext context = () -> entity;
-        return MoLangQueryRegistry.compile(MoLangQueryRegistry.create(context), "stark_fusion.helmet_open()", ModifyFloatFunction.class);
+        return MoLangQueryRegistry.compile(MoLangQueryRegistry.create(context), molang, ModifyFloatFunction.class);
+    }
+
+    private static ModifyFloatFunction helmetOpenQuery(Entity entity) {
+        return override(entity, "stark_fusion.helmet_open()");
     }
 
     private static void checkOpen(GameTestHelper helper, ModifyFloatFunction query, float expected, String when) {
@@ -434,5 +444,44 @@ public final class SuitSetGameTests {
         }
         checkOpen(helper, helmetOpenQuery(helper.spawn(EntityType.SNOWBALL, 0, 1, 0)), 0.0F, "on an entity without equipment");
         helper.succeed();
+    }
+
+    /**
+     * The mask's real {@code overrides}, given the part's own values: unchanged when closed, turned 90 degrees, lifted
+     * 3.05 (model space has y down) and moved 6 back when open. The halfway values are those gen_suits.py works out.
+     */
+    private static void markThreeMaskEndsOnTopOfTheHelmet(GameTestHelper helper) {
+        ArmorStand stand = helper.spawn(EntityType.ARMOR_STAND, 0, 1, 0);
+        ItemStack helmet = new ItemStack(piece(helper, "mark_3", "helmet"));
+        stand.setItemSlot(EquipmentSlot.HEAD, helmet);
+        JsonObject visor = resource(helper, "/assets/stark_fusion/palladium/render_layers/suit/mark_3_helmet_primary.json")
+            .getAsJsonObject("overrides").getAsJsonObject("head.visor");
+        checkMask(helper, stand, visor, "closed", 0.0F, -6.0F, -4.0F);
+        helmet.set(PalladiumDataComponents.Items.OPENED.get(), true);
+        checkMask(helper, stand, visor, "open", -90.0F, -9.05F, 2.0F);
+        helmet.set(PalladiumDataComponents.Items.OPEN_TIMER.get(), new Openable.Transition(helper.getLevel().getGameTime(), 4));
+        checkMask(helper, stand, visor, "half open", -82.1563F, -9.0500F, -4.2267F);
+        helper.succeed();
+    }
+
+    private static void checkMask(GameTestHelper helper, Entity entity, JsonObject visor, String when, float xRot, float y, float z) {
+        checkOverride(helper, entity, visor, when, "x_rot", 0.0F, xRot);
+        checkOverride(helper, entity, visor, when, "y", -6.0F, y);
+        checkOverride(helper, entity, visor, when, "z", -4.0F, z);
+    }
+
+    private static void checkOverride(GameTestHelper helper, Entity entity, JsonObject visor, String when, String key,
+                                      float base, float expected) {
+        float actual = override(entity, visor.get(key).getAsString()).modify(base);
+        check(helper, Math.abs(actual - expected) < 1.0E-3F, when + " mask " + key + " should be " + expected + ", got " + actual);
+    }
+
+    private static JsonObject resource(GameTestHelper helper, String path) {
+        try (InputStream stream = StarkFusion.class.getResourceAsStream(path)) {
+            check(helper, stream != null, "missing resource " + path);
+            return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (IOException e) {
+            throw helper.assertionException(Component.literal("could not read " + path + ": " + e));
+        }
     }
 }

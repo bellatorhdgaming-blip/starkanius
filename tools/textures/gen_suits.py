@@ -18,6 +18,7 @@ The redesigned pieces (so far the Mark III helmet) slant plates by rotating a bo
 three neutral steps of RAMP instead of a shaded key colour. A part that moves is a bone of its own (SUB_BONES), turned
 by a MoLang expression in the render layers (OVERRIDES).
 """
+import functools
 import json
 import math
 import os
@@ -37,11 +38,29 @@ PIVOTS = {
 }
 # Moving part -> (parent bone, pivot).
 SUB_BONES = {"visor": ("head", (0, 30, -4))}
-# The mask of an openable helmet swings this many degrees up over the brow, over this many ticks.
-VISOR_DEGREES = 100
+# Ticks the mask of an openable helmet takes to open.
 OPEN_TICKS = {"mark_3": 8}
-# (mark, piece) -> `overrides` of its render layers. Model space has y down, so a negative x_rot lifts the chin.
-OVERRIDES = {("mark_3", "helmet"): {"head.visor": {"x_rot": f"-{VISOR_DEGREES} * stark_fusion.helmet_open()"}}}
+
+
+def eased(start, end):
+    """MoLang: 0 to 1 with soft ends while the helmet opens from `start` to `end`."""
+    return f"math.hermite_blend(math.clamp((stark_fusion.helmet_open() - {start}) / {r4(end - start)}, 0, 1))"
+
+
+def r4(v):
+    return round(v, 4)
+
+
+# How the mask moves, as MoLang for the render layers. `this` is the value the model gives the part. Model space has y
+# down and the face towards -z, so -y is up, -z is forwards and a negative x_rot lifts the chin. The mask first comes
+# out and up while it tilts, then slides back until it lies on top of the helmet with the gold side up.
+VISOR_MOTION = {
+    "x_rot": f"-90 * {eased(0.05, 0.6)}",
+    "y": f"this - 3.05 * {eased(0, 0.5)}",
+    "z": f"this - 1.2 * {eased(0, 0.2)} + 7.2 * {eased(0.35, 1)}",
+}
+# (mark, piece) -> `overrides` of its render layers.
+OVERRIDES = {("mark_3", "helmet"): {"head.visor": VISOR_MOTION}}
 SLOT_OF = {"helmet": "head", "chestplate": "chest", "leggings": "legs", "boots": "feet"}
 SHRINK = {"helmet": ["hat"], "chestplate": ["jacket", "left_sleeve", "right_sleeve"],
           "leggings": ["left_pants", "right_pants"], "boots": ["left_pants", "right_pants"]}
@@ -124,8 +143,19 @@ def place(cube, point, opened):
     if any(cube.rotation):
         point = rotate(point, cube.pivot, cube.rotation)
     if cube.bone == "visor":
-        point = rotate(point, SUB_BONES["visor"][1], (-VISOR_DEGREES * opened, 0, 0))
+        px, py, pz = SUB_BONES["visor"][1]
+        x, y, z = rotate(point, (px, py, pz), (visor_value("x_rot", 0, opened), 0, 0))
+        point = x, y - visor_value("y", 0, opened), z + visor_value("z", 0, opened)
     return point
+
+
+@functools.lru_cache(maxsize=None)
+def visor_value(key, base, opened):
+    """Works out a VISOR_MOTION expression in Python, so previews and tests follow exactly what the game is given."""
+    code = VISOR_MOTION[key].replace("stark_fusion.helmet_open()", "opened").replace("math.", "").replace("this", "base")
+    names = {"opened": opened, "base": base, "clamp": lambda v, a, b: max(a, min(b, v)),
+             "hermite_blend": lambda t: 3 * t * t - 2 * t * t * t}
+    return eval(code, {"__builtins__": {}}, names)
 
 
 def limb_pair(cubes, bone_r, bone_l, origin, size, inflate, part):
@@ -174,8 +204,8 @@ def mark3_helmet():
         Cube("visor", (-3, 29.1, -5.4), (6, 2, 1), 0.1, "m3_brow"),
         Cube("visor", (-3, 27.3, -4.65), (6, 2, 1), 0.0, "m3_eyes"),
         Cube("visor", (-2, 24.1, -5.2), (4, 5, 1), 0.0, "m3_center"),
-        Cube("visor", (-3.7, 24.2, -4.85), (2, 4, 1), 0.0, "m3_cheek", pivot=(-2.7, 28.2, -4.85), rotation=(0, 15, -12)),
-        Cube("visor", (1.7, 24.2, -4.85), (2, 4, 1), 0.0, "m3_cheek", pivot=(2.7, 28.2, -4.85), rotation=(0, -15, 12)),
+        Cube("visor", (-3.05, 24.2, -4.85), (2, 4, 1), 0.0, "m3_cheek", pivot=(-2.05, 28.2, -4.85), rotation=(0, 15, -12)),
+        Cube("visor", (1.05, 24.2, -4.85), (2, 4, 1), 0.0, "m3_cheek", pivot=(2.05, 28.2, -4.85), rotation=(0, -15, 12)),
         Cube("visor", (-2, 23.2, -5.4), (4, 2, 1), 0.1, "m3_chin"),
     ]
 
@@ -339,7 +369,7 @@ TEXEL_KEYS = {
 # not listed is filled with the part's "rest" letter.
 HELMET_TEXELS = {
     "m3_shell": {
-        "front": ["RRr++rRR", "RRRRRRRR", "Rr....rR", "Rr....rR", "R......R", "Rr....rR", "Rr....rR", "RrRRRRrR"],
+        "front": ["RRr++rRR", "RRRRRRRR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "RrRRRRrR"],
         "top": ["RRrRRrRR"] * 7 + ["RRr++rRR"],
         "right": ["RRR+++RR", "RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "rrRRRRRR", "RRRRRRRR", "RRRrRRRR", "RRRrRRRR"],
         "left": ["RR+++RRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRrr", "RRRRRRRR", "RRRRrRRR", "RRRRrRRR"],
@@ -521,10 +551,6 @@ def write_json(path, data):
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2)
         fh.write("\n")
-
-
-def r4(v):
-    return round(v, 4)
 
 
 def bone_json(name, cubes):
@@ -754,21 +780,22 @@ def sheet(rows, gap=14):
 
 
 def helmet_sheet(mark, slots, paint_override, second_paint):
-    """Closed from four sides, the mask at 0, 50 and 100 %, another paint, and the sizes seen in play."""
+    """Closed from four sides, the mask at every quarter of the way, another paint, and the sizes seen in play."""
     textures = preview_textures(mark, slots, paint_override)
     other = preview_textures(mark, slots, second_paint)
     helmet, everything = slots["helmet"], [c for cubes in slots.values() for c in cubes]
-    close = {"scale": 20, "width": 21, "bottom": 19, "top": 34, "pitch_deg": 8}
+    close = {"scale": 20, "width": 21, "bottom": 19, "top": 36, "pitch_deg": 8}
     near = [c for c in everything if c.bone in ("head", "visor", "body")]
-    steps = (0, 0.5, 1)
+    steps = (0, 0.25, 0.5, 0.75, 1)
     small = [render(cubes, textures, yaw, opened, scale=px / size, width=width, bottom=bottom, top=bottom + size)
              for cubes, size, width, bottom in ((everything, 36, 20, -1), (helmet, 15, 17, 20))
              for px in (32, 64, 128) for yaw, opened in ((0, 0), (35, 0), (35, 1))]
     return sheet([
         [render(near, textures, yaw, 0, **close) for yaw in (0, 35, 90, 180)],
-        [render(near, textures, 35, opened, **close) for opened in steps] + [render(near, textures, 0, 1, **close)],
+        [render(near, textures, 35, opened, **close) for opened in steps],
         [render(near, textures, 90, opened, **close) for opened in steps],
-        [render(near, other, yaw, opened, **close) for yaw, opened in ((0, 0), (35, 0), (90, 0), (35, 1))],
+        [render(near, textures, 0, opened, **close) for opened in steps],
+        [render(near, other, yaw, opened, **close) for yaw, opened in ((0, 0), (35, 0), (90, 0), (0, 1), (35, 1))],
         small[:9], small[9:],
     ])
 

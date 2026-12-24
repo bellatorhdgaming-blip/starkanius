@@ -25,6 +25,29 @@ def read_json(path):
         return json.load(fh)
 
 
+def corners(cube, opened):
+    x0, y0, z0, x1, y1, z1 = cube.box(cube.inflate)
+    return [gen.place(cube, (x, y, z), opened) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+
+
+def overlaps(cube, opened, box):
+    """Separating axis test between a placed box and an upright one."""
+    a = corners(cube, opened)
+    b = [(x, y, z) for x in (box[0], box[3]) for y in (box[1], box[4]) for z in (box[2], box[5])]
+    edges = [gen.subtract(a[k], a[0]) for k in (4, 2, 1)]
+    upright = [(1, 0, 0), (0, 1, 0), (0, 0, 1)]
+    crossed = [(e[1] * u[2] - e[2] * u[1], e[2] * u[0] - e[0] * u[2], e[0] * u[1] - e[1] * u[0])
+               for e in edges for u in upright]
+    for axis in edges + upright + crossed:
+        length = math.sqrt(sum(v * v for v in axis))
+        if length < 1e-6:
+            continue
+        pa, pb = ([sum(p * v for p, v in zip(q, axis)) / length for q in points] for points in (a, b))
+        if min(max(pa), max(pb)) - max(min(pa), min(pb)) <= 1e-6:
+            return False
+    return True
+
+
 class GenSuitsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -91,18 +114,73 @@ class GenSuitsTest(unittest.TestCase):
     def test_visor_follows_helmet_open(self):
         for layer in gen.LAYERS:
             data = read_json(os.path.join(self.assets, "palladium", "render_layers", "suit", f"mark_3_helmet_{layer}.json"))
-            self.assertEqual({"head.visor": {"x_rot": "-100 * stark_fusion.helmet_open()"}}, data["overrides"])
+            self.assertEqual({"x_rot", "y", "z"}, set(data["overrides"]["head.visor"]))
+            for expression in data["overrides"]["head.visor"].values():
+                self.assertIn("stark_fusion.helmet_open()", expression)
             self.assertEqual(f"stark_fusion:textures/entity/suit/mark_3_{layer}.png", data["texture"])
         suit = read_json(os.path.join(self.root, "addon", "stark_fusion", "suit_set", "mark_3.json"))
         self.assertEqual(8, suit["slots"]["helmet"]["components"]["palladium:openable"]["time"])
 
-    def test_opening_is_forwards_and_up(self):
-        """The chin swings out in front of the face and up over the brow, never in through the head."""
-        chin = next(c for c in self.helmet() if c.part == "m3_chin")
-        for step in (0.25, 0.5, 0.75, 1.0):
-            _, y, z = gen.place(chin, (0, 25, -5), step)
-            self.assertLess(z, -5)
-        self.assertGreater(y, 30)
+    def mask(self):
+        return [c for c in self.helmet() if c.bone == "visor"]
+
+    def mask_corners(self, opened):
+        return [p for c in self.mask() for p in corners(c, opened)]
+
+    def test_closed_pose_is_the_model_pose(self):
+        for base in (-6.0, -4.0, 0.0):
+            for key in ("x_rot", "y", "z"):
+                self.assertAlmostEqual(base if key != "x_rot" else 0.0, gen.visor_value(key, base, 0.0))
+
+    def test_open_mask_rests_on_top(self):
+        shell = self.helmet()[0].box(0.5)
+        points = self.mask_corners(1)
+        low, high = min(y for _, y, _ in points), max(y for _, y, _ in points)
+        self.assertGreater(low, shell[4] + 0.04)
+        self.assertLess(low, shell[4] + 0.3, "it should lie on the shell, not hover")
+        self.assertLess(high, shell[4] + 2.5)
+        self.assertGreaterEqual(min(z for _, _, z in points), shell[2] - 1)
+        self.assertLessEqual(max(z for _, _, z in points), shell[5])
+
+    def test_open_mask_lies_gold_side_up_with_the_chin_in_front(self):
+        chin = next(c for c in self.mask() if c.part == "m3_chin")
+        brow = next(c for c in self.mask() if c.part == "m3_brow")
+        (x, y, z), out = gen.place(chin, (0, 25, -5), 1), gen.place(chin, (0, 25, -6), 1)
+        self.assertAlmostEqual(1, out[1] - y)
+        self.assertAlmostEqual(z, out[2])
+        self.assertLess(z, gen.place(brow, (0, 30, -5), 1)[2])
+
+    def test_mask_never_cuts_the_shell_or_the_head_on_its_way(self):
+        """Closed, the plates sit a little into the face opening. From there they may only come out, and once clear of
+        the shell they must stay clear. The head is inside the shell, so clear of the shell is clear of the head."""
+        shell = self.helmet()[0].box(0.5)
+        sunk = max(z for _, _, z in self.mask_corners(0)) - shell[2]
+        clear = False
+        for step in range(0, 81):
+            opened = step / 80
+            deepest = 0
+            for cube in self.mask():
+                if overlaps(cube, opened, shell):
+                    deepest = max(deepest, max(z for _, _, z in corners(cube, opened)) - shell[2])
+            self.assertLessEqual(deepest, sunk + 1e-6, f"cuts into the shell at {opened}")
+            self.assertFalse(clear and deepest, f"hits the shell again at {opened}")
+            clear = clear or not deepest
+            if opened >= 0.125:
+                self.assertFalse(deepest, f"still in the shell one tick in, at {opened}")
+
+    def test_closed_mask_is_slim_and_tapers(self):
+        points = self.mask_corners(0)
+        self.assertLessEqual(max(abs(x) for x, _, _ in points), 3.25)
+        widths = []
+        for part in ("m3_brow", "m3_cheek", "m3_chin"):
+            widths.append(max(abs(x) for c in self.mask() if c.part == part for x, _, _ in corners(c, 0)))
+        self.assertEqual(sorted(widths, reverse=True), widths, "brow, cheeks, chin: never wider further down")
+        cheek = [p for c in self.mask() if c.part == "m3_cheek" for p in corners(c, 0)]
+        top, bottom = max(y for _, y, _ in cheek), min(y for _, y, _ in cheek)
+        low = max(abs(x) for x, y, _ in cheek if y < bottom + 0.6)
+        self.assertLess(low, max(abs(x) for x, y, _ in cheek if y > top - 0.6) - 0.5)
+        self.assertLess(abs(low - widths[2]), 0.25, "the cheeks should end where the chin plate begins")
+        self.assertLessEqual(len(self.helmet()), 9)
 
     def test_whole_pixel_sizes(self):
         for c in self.helmet():
