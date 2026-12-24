@@ -50,9 +50,9 @@
   - `HelmetOpenProgress.of(int timer, int duration, boolean opened) -> float`, 0–1. Med varighet ≤ 0 gir den 0 eller 1.
   - MoLang-spørringen `stark_fusion.helmet_open()`, 0–1, registrert med `RegisterMoLangQueriesEvent`. Leser hodeplaggets `palladium:openable`.
 - `palladium:openable` på Mark III-hjelmen får en varighet på 8 ticks. Lydene og animasjonen beholdes.
-- De fire render-lagene for `mark_3_helmet` får `overrides` som dreier `head.visor` til 100° bakover over pannen når hjelmen er helt åpen. Teksturbyttet `_open` fjernes for Mark III.
+- De fire render-lagene for `mark_3_helmet` får `overrides` som vipper `head.visor` omtrent 90° opp og skyver den bakover, så masken ligger flatt oppå hjelmen med gullsiden opp når hjelmen er helt åpen. (Endret 24.12 etter at Fredrik så bildene: 100° uten forskyvning stakk ut som en skyggelue.) Teksturbyttet `_open` fjernes for Mark III.
 
-**Form:** hjelmskall 8×8×8 (`inflate` 0,5) med åpning foran. På `visor`: panneplate 6×2×1, midtplate 4×5×1, to kinnplater 2×4×1 rotert 12° inn mot haken og hakeplate 4×2×1. Øreplater 1×3×3 sitter på skallet. Øynene er to lysende piksler hver i en mørk fordypning.
+**Form:** hjelmskall 8×8×8 (`inflate` 0,5) med åpning foran. På `visor`: panneplate 6×2×1, midtplate 4×5×1, to kinnplater på omtrent 2×4×1 innenfor åpningens bredde (x −3 til 3), smalere mot haken og hakeplate 4×2×1. Øreplater 1×3×3 sitter på skallet. Øynene er to lysende piksler hver i en mørk fordypning.
 
 - [ ] **Step 1:** Skriv Python-tester:
   - `test_rotated_cube_is_written`: en rotert boks får `pivot` og `rotation` i modellen.
