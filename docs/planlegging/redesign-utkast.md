@@ -112,13 +112,8 @@ Hele svaret: `redesign-svar-fra-gpt.md`.
 | Ikke bygge en avansert egen 3D-viser | Tatt inn. Bare rotasjon legges til |
 | Blokkene som egen delplan | Tatt inn |
 
-## Fredrik må velge
-
-1. Gjelder redesignet utseendet på draktene, slik det er tolket her, eller også noe annet?
-2. Skal draktene følge filmenes formspråk, oversatt til Minecraft? Claude og GPT anbefaler det.
-3. Skal redesignet komme før Mark VI og Mark V? Claude og GPT anbefaler det.
-4. Er det greit at skriptet fortsatt er kilden, og at Blockbench brukes til å se og prøve?
-
 ## Avgjort
 
-Ingenting ennå.
+- 24.12.2026: Redesignet kommer før Mark VI og Mark V. Oppgave 7 fullføres først.
+- 24.12.2026: Draktene følger filmenes formspråk, tilpasset Minecraft.
+- 24.12.2026: Skriptet er fortsatt kilden. Blockbench brukes til å se og prøve.
