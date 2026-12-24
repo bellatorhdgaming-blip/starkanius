@@ -49,4 +49,8 @@ Task 5: complete (commits 1eb8468..f999fa6, review clean). Minors deferred: code
 T6 base=c37c458
 T6 implementer=a6e39d126cc0d5f84 (opus)
 Task 6: complete (commits c37c458..fa125d5, review clean). ⚠️ open for final review/in-game: does Palladium put DataContextKeys.ITEM into the render-layer context for armour (else paint silently falls back to default)? coplanar 4-layer z-fighting. Minors deferred: SuitStyles.MARKS and gen_suits CHANNELS must both be updated in T8/T9 (told implementers); PaintGameTests JSON builder duplicated; gen_suits --tint arg validation. Note: chosen style follows the suit on fabricator upgrade (accepted — appearance is per item).
-T7 base=fa125d5
+T7 base=1830f98
+T7 implementer=af2d906e1dfc2cec9 (opus)
+- 24.12: Fredrik valgte redesign før Mark VI/V. T7-bygger gjenopptatt (base be93ae9).
+Task 7: complete (commit 417979b, review clean, 71 JUnit / 103 GameTests). Minors deferred til siste fikse-runde: trakter kan fylle og tømme benken (vurder WorldlyContainer uten slots); fjernet modul kan forsvinne i creative med fullt inventar; shift-klikk på ting som ikke passer gjør ingenting; mangler test for ødelagt blokk med innhold; umalt kanal vises mørk i skjermen. T8/T9 må legge til `gui.stark_fusion.suit_workbench.style.<mark>` i begge språkfiler. Skjermen er ikke sett i klienten.
+- Rekkefølge endret av Fredrik 24.12.2026: redesign (plan 2b, `2026-12-24-stark-fusion-2b-draktredesign.md`) kommer før Task 8 og 9.
