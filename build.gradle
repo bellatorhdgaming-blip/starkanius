@@ -66,8 +66,21 @@ neoForge {
     }
 }
 
+// MoLang queries are written against Mocha, which Palladium only ships nested inside its jar
+// (Palladium -> PlayerAnimationLib -> mochafloats). Taken from there, it always matches the Palladium version.
+def nestedJar = { FileCollection outer, String name ->
+    objects.fileCollection().from(provider {
+        outer.collectMany { jar -> zipTree(jar).matching { include "META-INF/jarjar/${name}-*.jar" }.files }
+    })
+}
+configurations {
+    palladiumJar { transitive = false }
+}
+
 dependencies {
     implementation "maven.modrinth:threetag-palladium:${palladium_version}"
+    palladiumJar "maven.modrinth:threetag-palladium:${palladium_version}"
+    compileOnly nestedJar(nestedJar(configurations.palladiumJar, 'PlayerAnimationLibNeo'), 'mochafloats')
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

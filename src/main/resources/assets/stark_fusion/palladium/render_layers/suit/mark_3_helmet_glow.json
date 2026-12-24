@@ -4,22 +4,17 @@
   "shrink_player_parts": [
     "hat"
   ],
-  "texture": {
-    "type": "palladium:configured",
-    "base": "stark_fusion:textures/entity/suit/mark_3#OPENED_glow.png",
-    "variables": {
-      "OPENED": {
-        "type": "palladium:item_open",
-        "on_false": "",
-        "on_true": "_open"
-      }
-    }
-  },
+  "texture": "stark_fusion:textures/entity/suit/mark_3_glow.png",
   "render_type": "palladium:glow",
   "light_emission": 15,
   "tint": {
     "type": "stark_fusion:suit_paint",
     "channel": "glow",
     "default": "#FBFFFF"
+  },
+  "overrides": {
+    "head.visor": {
+      "x_rot": "-100 * stark_fusion.helmet_open()"
+    }
   }
 }

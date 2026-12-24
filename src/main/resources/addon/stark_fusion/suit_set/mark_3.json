@@ -29,7 +29,8 @@
         "palladium:openable": {
           "animation": "palladium:toggle_helmet",
           "opening_sound": "minecraft:block.piston.contract",
-          "closing_sound": "minecraft:block.piston.extend"
+          "closing_sound": "minecraft:block.piston.extend",
+          "time": 8
         }
       }
     },

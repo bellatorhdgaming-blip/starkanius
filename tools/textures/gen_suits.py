@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Builds the 3D suit models of Stark Fusion: Palladium model layers, their textures, render layers, and previews.
 
-Run from the repo root:  python3 tools/textures/gen_suits.py [--preview DIR [--tint CHANNEL=#RRGGBB ...]]
+Run from the repo root:  python tools/textures/gen_suits.py [--preview DIR [--tint CHANNEL=#RRGGBB ...]]
+Tests:                   python tools/textures/test_gen_suits.py
 
 Every suit piece has four render layers on the same model, one texture each (stark_fusion:suit/<mark>_<piece>_<layer>,
 the naming SuitStyles.java uses): primary and secondary hold the paintable plates as near-grey texels that the
@@ -12,13 +13,18 @@ before (within rounding). `--tint primary=#3C44AA` renders the previews with tha
 Every suit is a list of boxes on the player's bones (Bedrock geometry, which Palladium loads as model layers).
 Each box is painted by a style function that gets the 3D position of every texel, so a stripe or a faceplate lines
 up across boxes. The texture stays at 1 texel per model unit, the same density as vanilla armor.
+
+The redesigned pieces (so far the Mark III helmet) slant plates by rotating a box, and paint their plates with the
+three neutral steps of RAMP instead of a shaded key colour. A part that moves is a bone of its own (SUB_BONES), turned
+by a MoLang expression in the render layers (OVERRIDES).
 """
 import json
+import math
 import os
 import random
 import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..", "src", "main", "resources")
 ASSETS = os.path.join(ROOT, "assets", "stark_fusion")
@@ -29,12 +35,22 @@ PIVOTS = {
     "right_arm": (-5, 22, 0), "left_arm": (5, 22, 0),
     "right_leg": (-1.9, 12, 0), "left_leg": (1.9, 12, 0),
 }
+# Moving part -> (parent bone, pivot).
+SUB_BONES = {"visor": ("head", (0, 30, -4))}
+# The mask of an openable helmet swings this many degrees up over the brow, over this many ticks.
+VISOR_DEGREES = 100
+OPEN_TICKS = {"mark_3": 8}
+# (mark, piece) -> `overrides` of its render layers. Model space has y down, so a negative x_rot lifts the chin.
+OVERRIDES = {("mark_3", "helmet"): {"head.visor": {"x_rot": f"-{VISOR_DEGREES} * stark_fusion.helmet_open()"}}}
 SLOT_OF = {"helmet": "head", "chestplate": "chest", "leggings": "legs", "boots": "feet"}
 SHRINK = {"helmet": ["hat"], "chestplate": ["jacket", "left_sleeve", "right_sleeve"],
           "leggings": ["left_pants", "right_pants"], "boots": ["left_pants", "right_pants"]}
 GLOW_KEYS = set("ECT")
 LAYERS = ("primary", "secondary", "detail", "glow")
 HEADROOM = 0.9  # a plate texel is at most 0.9 of its tint, so bright edges (shade up to ~1.12) still fit
+# The lightness steps of a redesigned plate, as texel values on a paint layer. They are neutral grey, so any paint keeps
+# its hue in all three; hue shifts belong on detail. With the default tint, "mid" is exactly the main key colour.
+RAMP = {"light": 1.0, "mid": 0.9, "shadow": 0.62}
 
 
 def hexc(h):
@@ -49,8 +65,12 @@ def shade(c, f):
 # ------------------------------------------------------------------ geometry
 
 class Cube:
-    def __init__(self, bone, origin, size, inflate, part):
+    """A box. `rotation` is in degrees around `pivot`, with the axes and signs of a Bedrock cube."""
+
+    def __init__(self, bone, origin, size, inflate, part, pivot=None, rotation=(0, 0, 0)):
         self.bone, self.origin, self.size, self.inflate, self.part = bone, origin, size, inflate, part
+        self.pivot = pivot if pivot is not None else tuple(o + s / 2 for o, s in zip(origin, size))
+        self.rotation = rotation
         self.uv = None
 
     def box(self, grow=0.0):
@@ -89,13 +109,32 @@ def mirror_x(origin, size):
     return (-(x + w), y, z)
 
 
+def rotate(point, pivot, degrees):
+    """Turns a point as the game does: x, then y, then z, in model space where y points down."""
+    x, y, z = (point[0] - pivot[0], pivot[1] - point[1], point[2] - pivot[2])
+    a, b, c = (math.radians(v) for v in degrees)
+    y, z = y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a)
+    x, z = x * math.cos(b) + z * math.sin(b), -x * math.sin(b) + z * math.cos(b)
+    x, y = x * math.cos(c) - y * math.sin(c), x * math.sin(c) + y * math.cos(c)
+    return pivot[0] + x, pivot[1] - y, pivot[2] + z
+
+
+def place(cube, point, opened):
+    """Where a point of the box ends up, with the mask `opened` from 0 to 1."""
+    if any(cube.rotation):
+        point = rotate(point, cube.pivot, cube.rotation)
+    if cube.bone == "visor":
+        point = rotate(point, SUB_BONES["visor"][1], (-VISOR_DEGREES * opened, 0, 0))
+    return point
+
+
 def limb_pair(cubes, bone_r, bone_l, origin, size, inflate, part):
     cubes.append(Cube(bone_r, origin, size, inflate, part))
     cubes.append(Cube(bone_l, mirror_x(origin, size), size, inflate, part))
 
 
-def suit_geometry(bulky):
-    """Boxes per slot. `bulky` is the cave-built Mark I: thicker plates everywhere."""
+def box_geometry(bulky):
+    """Boxes per slot of the first, upright design. `bulky` is the cave-built Mark I: thicker plates everywhere."""
     g = 0.25 if bulky else 0.0
     slots = {"helmet": [], "chestplate": [], "leggings": [], "boots": []}
     hel = slots["helmet"]
@@ -126,10 +165,50 @@ def suit_geometry(bulky):
     return slots
 
 
-def pack(slots):
-    """Shelf-packs every box of a suit into one TEX_SIZE square texture."""
-    cubes = sorted((c for cs in slots.values() for c in cs), key=lambda c: -c.uv_size()[1])
-    x = y = shelf = 0
+def mark3_helmet():
+    """An open shell with the mask on its own bone: brow in front, eyes set back under it, cheeks slanting to the jaw."""
+    return [
+        Cube("head", (-4, 24, -4), (8, 8, 8), 0.5, "m3_shell"),
+        Cube("head", (-5.2, 26, -1.5), (1, 3, 3), 0.0, "m3_ear"),
+        Cube("head", (4.2, 26, -1.5), (1, 3, 3), 0.0, "m3_ear"),
+        Cube("visor", (-3, 29.1, -5.4), (6, 2, 1), 0.1, "m3_brow"),
+        Cube("visor", (-3, 27.3, -4.65), (6, 2, 1), 0.0, "m3_eyes"),
+        Cube("visor", (-2, 24.1, -5.2), (4, 5, 1), 0.0, "m3_center"),
+        Cube("visor", (-3.7, 24.2, -4.85), (2, 4, 1), 0.0, "m3_cheek", pivot=(-2.7, 28.2, -4.85), rotation=(0, 15, -12)),
+        Cube("visor", (1.7, 24.2, -4.85), (2, 4, 1), 0.0, "m3_cheek", pivot=(2.7, 28.2, -4.85), rotation=(0, -15, 12)),
+        Cube("visor", (-2, 23.2, -5.4), (4, 2, 1), 0.1, "m3_chin"),
+    ]
+
+
+def mark3_geometry():
+    """The redesigned helmet; the other pieces keep the first design until they are rebuilt."""
+    slots = box_geometry(False)
+    slots["helmet"] = mark3_helmet()
+    return slots
+
+
+# mark -> function that returns its boxes per slot
+GEOMETRY = {"mark_1": lambda: box_geometry(True), "mark_2": lambda: box_geometry(False), "mark_3": mark3_geometry}
+
+
+def pack_suit(mark, slots):
+    if mark != "mark_3":
+        pack([c for cubes in slots.values() for c in cubes])
+        return
+    # Mark III's old pieces must keep their place in the texture, so they are packed around the helmet they came with.
+    old = box_geometry(False)
+    end = pack([c for cubes in old.values() for c in cubes])
+    for piece in slots:
+        if piece != "helmet":
+            for cube, was in zip(slots[piece], old[piece]):
+                cube.uv = was.uv
+    pack(slots["helmet"], end)
+
+
+def pack(cubes, y=0):
+    """Shelf-packs boxes into a TEX_SIZE square texture from row `y`, and returns the first free row."""
+    cubes = sorted(cubes, key=lambda c: -c.uv_size()[1])
+    x = shelf = 0
     for c in cubes:
         w, h = c.uv_size()
         if x + w > TEX_SIZE:
@@ -139,6 +218,7 @@ def pack(slots):
         c.uv = (x, y)
         x += w
         shelf = max(shelf, h)
+    return y + shelf
 
 
 # ------------------------------------------------------------------ styles
@@ -249,6 +329,42 @@ def style_modern(part, face, x, y, z, i, j, cols, rows, opened):
     return "D"
 
 
+# What the letters in HELMET_TEXELS paint: (layer, step of RAMP), or (detail, colour).
+TEXEL_KEYS = {
+    "+": ("primary", "light"), "R": ("primary", "mid"), "r": ("primary", "shadow"),
+    "*": ("secondary", "light"), "G": ("secondary", "mid"), "g": ("secondary", "shadow"),
+    "K": ("detail", "#242832"), "J": ("detail", "#393e49"),
+}
+# The Mark III helmet drawn face by face, as each face is seen from outside. E is an eye and . a hole. A face that is
+# not listed is filled with the part's "rest" letter.
+HELMET_TEXELS = {
+    "m3_shell": {
+        "front": ["RRr++rRR", "RRRRRRRR", "Rr....rR", "Rr....rR", "R......R", "Rr....rR", "Rr....rR", "RrRRRRrR"],
+        "top": ["RRrRRrRR"] * 7 + ["RRr++rRR"],
+        "right": ["RRR+++RR", "RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "rrRRRRRR", "RRRRRRRR", "RRRrRRRR", "RRRrRRRR"],
+        "left": ["RR+++RRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRrr", "RRRRRRRR", "RRRRrRRR", "RRRRrRRR"],
+        "back": ["RRrRRrRR", "RRrRRrRR", "RRrRRrRR", "RRRRRRRR", "rrrrrrrr", "RRRRRRRR", "RRRRRRRR", "KKKKKKKK"],
+        "rest": "K",
+    },
+    "m3_ear": {"right": ["rrr", "r*r", "rrr"], "left": ["rrr", "r*r", "rrr"], "rest": "r"},
+    "m3_brow": {"front": ["G****G", "GGGGGG"], "top": ["GGGGGG"], "bottom": ["gggggg"], "back": "K", "rest": "G"},
+    "m3_eyes": {"front": ["EEKKEE", "KKKKKK"], "rest": "K"},
+    "m3_center": {"front": [".GG.", "G**G", "GGGG", "gggg", "GGGG"], "top": [".GG."], "back": "K",
+                  "right": [".", "G", "G", "g", "G"], "left": [".", "G", "G", "g", "G"], "rest": "g"},
+    "m3_cheek": {"front": ["**", "GG", "GG", "gg"], "back": "K", "bottom": "g", "rest": "G"},
+    "m3_chin": {"front": ["GGGG", "gGGg"], "back": "K", "bottom": "g", "rest": "G"},
+}
+
+
+def style_mark3(part, face, x, y, z, i, j, cols, rows, opened):
+    texels = HELMET_TEXELS.get(part)
+    if texels is None:
+        return style_modern(part, face, x, y, z, i, j, cols, rows, opened)
+    drawn = texels.get(face, texels["rest"])
+    letter = drawn if isinstance(drawn, str) else drawn[j][i]
+    return None if letter == "." else TEXEL_KEYS.get(letter, letter)
+
+
 def style_mark1(part, face, x, y, z, i, j, cols, rows, opened):
     """Mark I: scrap iron plates, rivets, rust, dark slits. M/m iron, H rivet, U rust, K black."""
     rust = "U" if noise(x, y, z, 3) < 0.03 else None
@@ -316,9 +432,10 @@ CHANNELS = {
     "mark_2": {"primary": ("Rr", "R"), "secondary": ("Gg", "G"), "glow": ("ECT", "E")},
     "mark_3": {"primary": ("Rr", "R"), "secondary": ("Gg", "G"), "glow": ("ECT", "E")},
 }
-STYLES = {"mark_1": style_mark1, "mark_2": style_modern, "mark_3": style_modern}
-BULKY = {"mark_1": True, "mark_2": False, "mark_3": False}
+STYLES = {"mark_1": style_mark1, "mark_2": style_modern, "mark_3": style_mark3}
 OPENABLE = {"mark_1": False, "mark_2": True, "mark_3": True}
+# Marks whose open helmet is a second texture with a hole for the face, instead of a mask that moves.
+OPEN_TEXTURE = {"mark_2"}
 
 
 def texel_center(face_def, i, j):
@@ -348,6 +465,8 @@ def tint_hex(rgb):
 
 
 def layer_of(mark, key):
+    if isinstance(key, tuple):
+        return key[0]
     for channel, (keys, _) in CHANNELS[mark].items():
         if key in keys:
             return channel
@@ -380,8 +499,12 @@ def paint(mark, slots, opened):
                         key = style(c.part, face, x, y, z, i, j, cols, rows, opened)
                         if key is None:
                             continue
-                        col = color_for(mark, key, x, y, z, i, j, cols, rows)
                         layer = layer_of(mark, key)
+                        if isinstance(key, tuple) and layer != "detail":
+                            step = int(round(255 * RAMP[key[1]]))
+                            images[layer].putpixel((ox + i, oy + j), (step, step, step, 255))
+                            continue
+                        col = hexc(key[1]) if isinstance(key, tuple) else color_for(mark, key, x, y, z, i, j, cols, rows)
                         if layer == "detail":
                             images["detail"].putpixel((ox + i, oy + j), col)
                             continue
@@ -404,13 +527,21 @@ def r4(v):
     return round(v, 4)
 
 
+def bone_json(name, cubes):
+    if name in SUB_BONES:
+        parent, pivot = SUB_BONES[name]
+        return {"name": name, "parent": parent, "pivot": list(pivot), "cubes": cubes}
+    return {"name": name, "pivot": list(PIVOTS[name]), "cubes": cubes}
+
+
 def model_layer_json(cubes):
     bones = {}
     for c in cubes:
-        bones.setdefault(c.bone, []).append({
-            "origin": [r4(v) for v in c.origin], "size": list(c.size),
-            "inflate": r4(c.inflate), "uv": list(c.uv),
-        })
+        cube = {"origin": [r4(v) for v in c.origin], "size": list(c.size), "inflate": r4(c.inflate), "uv": list(c.uv)}
+        if any(c.rotation):
+            cube["pivot"] = [r4(v) for v in c.pivot]
+            cube["rotation"] = [r4(v) for v in c.rotation]
+        bones.setdefault(c.bone, []).append(cube)
     return {
         "format_version": "1.12.0",
         "minecraft:geometry": [{
@@ -419,13 +550,13 @@ def model_layer_json(cubes):
                 "texture_width": TEX_SIZE, "texture_height": TEX_SIZE,
                 "visible_bounds_width": 3, "visible_bounds_height": 3.5, "visible_bounds_offset": [0, 1.25, 0],
             },
-            "bones": [{"name": b, "pivot": list(PIVOTS[b]), "cubes": cs} for b, cs in bones.items()],
+            "bones": [bone_json(b, cs) for b, cs in bones.items()],
         }],
     }
 
 
-def texture_ref(mark, layer, openable):
-    if not openable:
+def texture_ref(mark, layer, open_texture):
+    if not open_texture:
         return f"stark_fusion:textures/entity/suit/{mark}_{layer}.png"
     return {
         "type": "palladium:configured",
@@ -439,9 +570,12 @@ def layer_ids(mark, piece):
 
 
 def clean_old(mark):
-    """Drops this Mark's files from before the four-layer split (one base texture, one layer per piece)."""
+    """Drops this Mark's files from before the four-layer split, and open textures it no longer uses."""
     tex_dir = os.path.join(ASSETS, "textures", "entity", "suit")
-    for name in (f"{mark}.png", f"{mark}_open.png"):
+    old = [f"{mark}.png", f"{mark}_open.png"]
+    if mark not in OPEN_TEXTURE:
+        old += [f"{mark}_open_{layer}.png" for layer in LAYERS]
+    for name in old:
         path = os.path.join(tex_dir, name)
         if os.path.exists(path):
             os.remove(path)
@@ -455,12 +589,12 @@ def clean_old(mark):
 
 def write_suit(mark):
     clean_old(mark)
-    slots = suit_geometry(BULKY[mark])
-    pack(slots)
+    slots = GEOMETRY[mark]()
+    pack_suit(mark, slots)
     tex_dir = os.path.join(ASSETS, "textures", "entity", "suit")
     os.makedirs(tex_dir, exist_ok=True)
     for opened, prefix in ((False, mark), (True, f"{mark}_open")):
-        if opened and not OPENABLE[mark]:
+        if opened and mark not in OPEN_TEXTURE:
             continue
         for layer, img in paint(mark, slots, opened).items():
             img.save(os.path.join(tex_dir, f"{prefix}_{layer}.png"))
@@ -469,16 +603,18 @@ def write_suit(mark):
     for piece, cubes in slots.items():
         name = f"{mark}_{piece}"
         write_json(os.path.join(ASSETS, "palladium", "model_layers", "suit", f"{name}.json"), model_layer_json(cubes))
-        openable = OPENABLE[mark] and piece == "helmet"
+        open_texture = mark in OPEN_TEXTURE and piece == "helmet"
         common = {"model_layer": f"stark_fusion:suit/{name}#main", "shrink_player_parts": SHRINK[piece]}
         for layer in LAYERS:
-            data = {"type": "palladium:render_layer", **common, "texture": texture_ref(mark, layer, openable)}
+            data = {"type": "palladium:render_layer", **common, "texture": texture_ref(mark, layer, open_texture)}
             if layer == "glow":
                 data["render_type"] = "palladium:glow"
                 data["light_emission"] = 15
             if layer != "detail":
                 data["tint"] = {"type": "stark_fusion:suit_paint", "channel": layer,
                                 "default": tint_hex(default_tint(mark, layer))}
+            if (mark, piece) in OVERRIDES:
+                data["overrides"] = OVERRIDES[mark, piece]
             write_json(os.path.join(ASSETS, "palladium", "render_layers", "suit", f"{name}_{layer}.json"), data)
         layers[piece] = layer_ids(mark, piece)
     return slots, layers
@@ -498,91 +634,170 @@ def patch_suit_set(mark, layers):
                 "opening_sound": "minecraft:block.piston.contract",
                 "closing_sound": "minecraft:block.piston.extend",
             }
+            if mark in OPEN_TICKS:
+                comps["palladium:openable"]["time"] = OPEN_TICKS[mark]
     write_json(path, data)
 
 
 # ------------------------------------------------------------------ preview renderer
 
-def shown_color(mark, key, x, y, z, i, j, cols, rows, paint_override):
-    """The colour the game shows for a texel: the layer texel times its tint (paint or default)."""
-    col = color_for(mark, key, x, y, z, i, j, cols, rows)
-    layer = layer_of(mark, key)
-    if layer == "detail":
-        return col
-    tint = default_tint(mark, layer)
-    texel = to_texel(col, tint)
-    return apply_tint(texel, paint_override.get(layer, tint))
+NORMALS = {"front": (0, 0, -1), "back": (0, 0, 1), "right": (-1, 0, 0), "left": (1, 0, 0), "top": (0, 1, 0),
+           "bottom": (0, -1, 0)}
+LIGHT = {"front": 1.0, "back": 0.8, "right": 0.88, "left": 0.88, "top": 1.0, "bottom": 0.6}
+PREVIEW_BACKGROUND = (228, 222, 204, 255)
+# A plain player head (hair, skin, eyes) to wear the helmets, so an open one shows what is inside it.
+PLAYER_FACE = ["HHHHHHHH", "HHHHHHHH", "HSSSSSSH", "SSSSSSSS", "SWBSSBWS", "SSSNNSSS", "SSMMMMSS", "SSSSSSSS"]
+PLAYER_COLORS = {"H": "#4a3222", "S": "#c69474", "W": "#f4f4f4", "B": "#4a3a8a", "N": "#a87458", "M": "#8a5140"}
 
 
-def render(mark, slots, yaw_deg, opened, paint_override, scale=12, pitch_deg=12):
-    import math
+def subtract(a, b):
+    return tuple(p - q for p, q in zip(a, b))
+
+
+def player_texel(face, i, j):
+    if face == "front":
+        return hexc(PLAYER_COLORS[PLAYER_FACE[j][i]])
+    return hexc(PLAYER_COLORS["H" if face == "top" or (face != "bottom" and j < 5) else "S"])
+
+
+def preview_textures(mark, slots, paint_override):
+    """closed/open -> (plates, glow): the generated layers put together the way the game draws them."""
+    result = {}
+    for opened in (False, True):
+        layers = paint(mark, slots, opened and mark in OPEN_TEXTURE)
+        for channel in CHANNELS[mark]:
+            tint = paint_override.get(channel, default_tint(mark, channel))
+            img = layers[channel]
+            img.putdata([apply_tint(px, tint) if px[3] else px for px in img.getdata()])
+        plates = layers["primary"]
+        plates.alpha_composite(layers["secondary"])
+        plates.alpha_composite(layers["detail"])
+        result[opened] = plates.load(), layers["glow"].load()
+    return result
+
+
+def preview_faces(cubes, textures, opened):
+    """(corner, U, V, cols, rows, normal, texel function) per visible face, in the suit's own space."""
+    plates, glow = textures[opened > 0]
+    for c in cubes:
+        rects = c.uv_rects() if c.uv else None
+        for face, (p0, u, v, cols, rows) in c.faces(grow=c.inflate).items():
+            corner = place(c, p0, opened)
+            u = subtract(place(c, tuple(a + b for a, b in zip(p0, u)), opened), corner)
+            v = subtract(place(c, tuple(a + b for a, b in zip(p0, v)), opened), corner)
+            origin = place(c, (0, 0, 0), opened)
+            normal = subtract(place(c, NORMALS[face], opened), origin)
+            if rects is None:
+                def texel(i, j, face=face):
+                    return player_texel(face, i, j), False
+            else:
+                def texel(i, j, rect=rects[face]):
+                    at = rect[0] + i, rect[1] + j
+                    return (glow[at], True) if glow[at][3] else (plates[at], False)
+            yield corner, u, v, cols, rows, normal, texel
+
+
+def render(cubes, textures, yaw_deg, opened, scale=12, pitch_deg=12, width=26, bottom=-3, top=35):
+    """Draws the boxes with a depth buffer, so plates that cut into each other come out as in the game."""
     a, p = math.radians(yaw_deg), math.radians(pitch_deg)
-    style = STYLES[mark]
-    quads = []
 
     def project(pt):
         x, y, z = pt
         xr = x * math.cos(a) - z * math.sin(a)
         zr = x * math.sin(a) + z * math.cos(a)
-        sy = y * math.cos(p) + zr * math.sin(p)
-        depth = zr * math.cos(p) - y * math.sin(p)
-        return xr, sy, depth
+        return xr, y * math.cos(p) + zr * math.sin(p), zr * math.cos(p) - y * math.sin(p)
 
-    normals = {"front": (0, 0, -1), "back": (0, 0, 1), "right": (-1, 0, 0), "left": (1, 0, 0),
-               "top": (0, 1, 0), "bottom": (0, -1, 0)}
-    light = {"front": 1.0, "back": 0.8, "right": 0.88, "left": 0.88, "top": 1.0, "bottom": 0.6}
-    for cubes in slots.values():
-        for c in cubes:
-            styled = c.faces()
-            for face, fd in c.faces(grow=c.inflate).items():
-                n = normals[face]
-                if project(n)[2] - project((0, 0, 0))[2] >= 0:
-                    continue
-                p0, u, v, cols, rows = fd
-                for j in range(rows):
-                    for i in range(cols):
-                        x, y, z = texel_center(styled[face], i, j)
-                        key = style(c.part, face, x, y, z, i, j, cols, rows, opened)
-                        if key is None:
-                            continue
-                        col = shade(shown_color(mark, key, x, y, z, i, j, cols, rows, paint_override),
-                                    1.0 if key in GLOW_KEYS else light[face])
-                        corners = [tuple(p0[k] + (i + di) * u[k] + (j + dj) * v[k] for k in range(3))
-                                   for di, dj in ((0, 0), (1, 0), (1, 1), (0, 1))]
-                        pr = [project(q) for q in corners]
-                        depth = sum(q[2] for q in pr) / 4
-                        quads.append((depth, [(q[0], q[1]) for q in pr], col))
-    quads.sort(key=lambda q: -q[0])
-    w, h = 26 * scale, 38 * scale
+    w, h = int(round(width * scale)), int(round((top - bottom) * scale))
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-    for _, pts, col in quads:
-        draw.polygon([(w / 2 + px * scale, h - 3 * scale - py * scale) for px, py in pts], fill=col, outline=col)
+    pixels, depths = img.load(), {}
+    head = Cube("head", (-4, 24, -4), (8, 8, 8), 0.0, "player")
+    for corner, u, v, cols, rows, normal, texel in preview_faces([head] + cubes, textures, opened):
+        # The suits are drawn without backface culling, as Palladium's default render type does.
+        (ox, oy, od), (ux, uy, ud), (vx, vy, vd) = project(corner), project(u), project(v)
+        det = ux * vy - uy * vx
+        if abs(det) < 1e-9:
+            continue
+        light = sum(n * n * LIGHT[name] for n, name in
+                    ((normal[0], "right"), (normal[1], "top" if normal[1] > 0 else "bottom"),
+                     (normal[2], "back" if normal[2] > 0 else "front")))
+        xs = [ox + ux * i + vx * j for i in (0, cols) for j in (0, rows)]
+        ys = [oy + uy * i + vy * j for i in (0, cols) for j in (0, rows)]
+        for py in range(max(0, int((top - max(ys)) * scale)), min(h, int((top - min(ys)) * scale) + 2)):
+            sy = top - (py + 0.5) / scale - oy
+            for px in range(max(0, int((min(xs) + width / 2) * scale)), min(w, int((max(xs) + width / 2) * scale) + 2)):
+                sx = (px + 0.5) / scale - width / 2 - ox
+                i, j = (sx * vy - sy * vx) / det, (ux * sy - uy * sx) / det
+                if not (0 <= i < cols and 0 <= j < rows):
+                    continue
+                depth = od + ud * i + vd * j
+                if depth >= depths.get((px, py), 1e9):
+                    continue
+                col, glows = texel(int(i), int(j))
+                if col[3]:
+                    depths[px, py] = depth
+                    pixels[px, py] = col if glows else shade(col, light)
     return img
+
+
+def sheet(rows, gap=14):
+    """Rows of images on one background."""
+    width = max(sum(t.width + gap for t in row) for row in rows) + gap
+    out = Image.new("RGBA", (width, sum(max(t.height for t in row) + gap for row in rows) + gap), PREVIEW_BACKGROUND)
+    y = gap
+    for row in rows:
+        x = gap
+        for t in row:
+            out.paste(t, (x, y), t)
+            x += t.width + gap
+        y += max(t.height for t in row) + gap
+    return out
+
+
+def helmet_sheet(mark, slots, paint_override, second_paint):
+    """Closed from four sides, the mask at 0, 50 and 100 %, another paint, and the sizes seen in play."""
+    textures = preview_textures(mark, slots, paint_override)
+    other = preview_textures(mark, slots, second_paint)
+    helmet, everything = slots["helmet"], [c for cubes in slots.values() for c in cubes]
+    close = {"scale": 20, "width": 21, "bottom": 19, "top": 34, "pitch_deg": 8}
+    near = [c for c in everything if c.bone in ("head", "visor", "body")]
+    steps = (0, 0.5, 1)
+    small = [render(cubes, textures, yaw, opened, scale=px / size, width=width, bottom=bottom, top=bottom + size)
+             for cubes, size, width, bottom in ((everything, 36, 20, -1), (helmet, 15, 17, 20))
+             for px in (32, 64, 128) for yaw, opened in ((0, 0), (35, 0), (35, 1))]
+    return sheet([
+        [render(near, textures, yaw, 0, **close) for yaw in (0, 35, 90, 180)],
+        [render(near, textures, 35, opened, **close) for opened in steps] + [render(near, textures, 0, 1, **close)],
+        [render(near, textures, 90, opened, **close) for opened in steps],
+        [render(near, other, yaw, opened, **close) for yaw, opened in ((0, 0), (35, 0), (90, 0), (35, 1))],
+        small[:9], small[9:],
+    ])
 
 
 def preview(out_dir, built, paint_override):
     os.makedirs(out_dir, exist_ok=True)
-    views = [(0, False), (35, False), (180, False), (0, True)]
+    views = [(0, 0), (35, 0), (180, 0), (0, 1)]
     suffix = "".join(f"_{ch}-{tint_hex(c)[1:]}" for ch, c in sorted(paint_override.items()))
     for mark, slots in built.items():
-        tiles = [render(mark, slots, yaw, opened, paint_override)
-                 for yaw, opened in views if OPENABLE[mark] or not opened]
-        sheet = Image.new("RGBA", (sum(t.width for t in tiles) + 20 * len(tiles), tiles[0].height + 20),
-                          (228, 222, 204, 255))
-        x = 10
-        for t in tiles:
-            sheet.paste(t, (x, 10), t)
-            x += t.width + 20
-        sheet.save(os.path.join(out_dir, f"{mark}_preview{suffix}.png"))
+        textures = preview_textures(mark, slots, paint_override)
+        cubes = [c for cs in slots.values() for c in cs]
+        tiles = [render(cubes, textures, yaw, opened) for yaw, opened in views if OPENABLE[mark] or not opened]
+        sheet([tiles]).save(os.path.join(out_dir, f"{mark}_preview{suffix}.png"))
+    blue = {"primary": (0x3C, 0x44, 0xAA)}
+    helmet_sheet("mark_3", built["mark_3"], paint_override, blue).save(os.path.join(out_dir, f"hjelm-ark{suffix}.png"))
 
 
-def main():
+def build_all():
+    """Writes every suit and returns mark -> slots, the boxes with their place in the texture."""
     built = {}
     for mark in ("mark_1", "mark_2", "mark_3"):
         slots, layers = write_suit(mark)
         patch_suit_set(mark, layers)
         built[mark] = slots
+    return built
+
+
+def main():
+    built = build_all()
     if "--preview" in sys.argv:
         paint_override = {}
         for n, arg in enumerate(sys.argv):

@@ -17,7 +17,10 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -31,6 +34,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.starkfusion.StarkFusion;
+import net.starkfusion.client.SuitMoLangQueries;
 import net.starkfusion.component.ArcReactorData;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
@@ -44,15 +48,20 @@ import net.starkfusion.power.SuitPowerTicker;
 import net.starkfusion.recipe.FabricatingRecipe;
 import net.starkfusion.recipe.FabricatorInput;
 import net.starkfusion.recipe.MountReactorRecipe;
+import net.threetag.palladium.component.PalladiumDataComponents;
+import net.threetag.palladium.item.Openable;
 import net.threetag.palladium.logic.action.Action;
 import net.threetag.palladium.logic.condition.Condition;
 import net.threetag.palladium.logic.context.DataContext;
+import net.threetag.palladium.logic.molang.EntityContext;
+import net.threetag.palladium.logic.molang.MoLangQueryRegistry;
 import net.threetag.palladium.power.EntityPowerHandler;
 import net.threetag.palladium.power.ability.Ability;
 import net.threetag.palladium.power.PowerInstance;
 import net.threetag.palladium.power.energybar.EnergyBarInstance;
 import net.threetag.palladium.registry.PalladiumRegistryKeys;
 import net.threetag.palladium.power.PowerUtil;
+import net.threetag.palladium.util.molang.ModifyFloatFunction;
 
 /**
  * GameTests for the Mark I–III suit sets: Palladium grants the suit power only for the full set, Mark II ices up at
@@ -86,6 +95,8 @@ public final class SuitSetGameTests {
         GameTestSupport.add(event, data, "palladium_content_loads", SuitSetGameTests::palladiumContentLoads);
         GameTestSupport.add(event, data, "suit_ability_parts_decode_and_work", SuitSetGameTests::suitAbilityPartsDecodeAndWork);
         GameTestSupport.add(event, data, "upgrade_keeps_reactor_and_battery", SuitSetGameTests::upgradeKeepsReactorAndBattery);
+        GameTestSupport.add(event, data, "mark_three_helmet_opens_over_time", SuitSetGameTests::markThreeHelmetOpensOverTime);
+        GameTestSupport.add(event, data, "helmet_open_query_without_a_timed_helmet", SuitSetGameTests::helmetOpenQueryWithoutATimedHelmet);
     }
 
     private static void check(GameTestHelper helper, boolean condition, String message) {
@@ -361,6 +372,67 @@ public final class SuitSetGameTests {
             SFItems.PALLADIUM_INGOT.get());
         check(helper, !plain.has(SFDataComponents.ARC_REACTOR.get()) && SuitBattery.EMPTY.equals(plain.get(SFDataComponents.SUIT_BATTERY.get())),
             "an empty Mark I gives a plain Mark II, got " + plain);
+        helper.succeed();
+    }
+
+    /** The override the Mark III render layers use, compiled the way Palladium compiles it. */
+    private static ModifyFloatFunction helmetOpenQuery(Entity entity) {
+        EntityContext context = () -> entity;
+        return MoLangQueryRegistry.compile(MoLangQueryRegistry.create(context), "stark_fusion.helmet_open()", ModifyFloatFunction.class);
+    }
+
+    private static void checkOpen(GameTestHelper helper, ModifyFloatFunction query, float expected, String when) {
+        float actual = query.modify(0.0F);
+        check(helper, Math.abs(actual - expected) < 1.0E-4F, "helmet_open " + when + " should be " + expected + ", got " + actual);
+    }
+
+    /** Opens for four of eight ticks, turns around, and must close from there instead of jumping or stopping half open. */
+    private static void markThreeHelmetOpensOverTime(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack helmet = new ItemStack(piece(helper, "mark_3", "helmet"));
+        equip(player, EquipmentSlot.HEAD, helmet);
+        Openable openable = helmet.get(PalladiumDataComponents.Items.OPENABLE.get());
+        check(helper, openable != null && SuitMoLangQueries.duration(openable) == 8, "Mark III helmet should take 8 ticks to open");
+
+        ModifyFloatFunction query = helmetOpenQuery(player);
+        check(helper, !openable.isOpened(helmet), "a new helmet is closed");
+        checkOpen(helper, query, 0.0F, "on a new helmet");
+
+        openable.setOpened(player, helmet, true);
+        check(helper, openable.isOpened(helmet), "setOpened(true) should open it");
+        checkOpen(helper, query, 0.0F, "the tick it starts to open");
+        helper.runAfterDelay(4, () -> {
+            checkOpen(helper, query, 0.5F, "after 4 of 8 ticks");
+            openable.setOpened(player, helmet, false);
+            check(helper, !openable.isOpened(helmet), "setOpened(false) should close it");
+            checkOpen(helper, query, 0.5F, "when it turns around halfway");
+        });
+        helper.runAfterDelay(6, () -> checkOpen(helper, query, 0.25F, "2 ticks into closing from halfway"));
+        helper.runAfterDelay(9, () -> {
+            checkOpen(helper, query, 0.0F, "after closing");
+            openable.setOpened(player, helmet, true);
+        });
+        helper.runAfterDelay(18, () -> {
+            checkOpen(helper, query, 1.0F, "after 9 ticks of opening");
+            helper.succeed();
+        });
+    }
+
+    /** Armor stands, helmets that open at once, other headgear and non-living entities all give exactly 0 or 1. */
+    private static void helmetOpenQueryWithoutATimedHelmet(GameTestHelper helper) {
+        ArmorStand stand = helper.spawn(EntityType.ARMOR_STAND, 0, 1, 0);
+        ModifyFloatFunction query = helmetOpenQuery(stand);
+        checkOpen(helper, query, 0.0F, "on a bare armor stand");
+        stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        checkOpen(helper, query, 0.0F, "with an iron helmet");
+        for (String mark : List.of("mark_2", "mark_3")) {
+            ItemStack helmet = new ItemStack(piece(helper, mark, "helmet"));
+            stand.setItemSlot(EquipmentSlot.HEAD, helmet);
+            checkOpen(helper, query, 0.0F, "with a closed " + mark + " helmet on a stand");
+            helmet.set(PalladiumDataComponents.Items.OPENED.get(), true);
+            checkOpen(helper, query, 1.0F, "with an open " + mark + " helmet on a stand");
+        }
+        checkOpen(helper, helmetOpenQuery(helper.spawn(EntityType.SNOWBALL, 0, 1, 0)), 0.0F, "on an entity without equipment");
         helper.succeed();
     }
 }
