@@ -46,3 +46,25 @@ En håndbok som gjenstand i spillet, på norsk og engelsk. Den forklarer og gir 
 - Bare CC0 eller tilsvarende fri lisens. Ingen lyder hentet fra filmene.
 - Kilde, lisens og filnavn føres i `docs/lydkilder.md`.
 - Alle lyder får undertekst på begge språk.
+
+## Vurdering av GPTs forslag til plan 4 og 5
+
+Hele svaret, med tutorial-kapitler og lydliste: `plan-4-5-svar-fra-gpt.md`.
+
+| Punkt | Vurdering |
+|---|---|
+| Plan 4 i seks oppgaver, med patroner, nanotech-hus og valgfri reparasjonsreserve | Tatt inn. Tallene er startverdier |
+| Mark L og LXXXV med samme budsjett og ulik kampstil | Tatt inn. Følger kravet om at drakter ikke skal gjøre hverandre verdiløse |
+| Plan 5 delt i kropp (5a), arbeid og hjelper (5b) og byggemodus (5c) | Tatt inn |
+| Håndbok med 20 kapitler, uten oppdrag | Tatt inn. Kapitlene skrives når delene er bygget, så de stemmer med modden |
+| 30 lydhendelser | Laget 25.12, 31 filer. Må kobles til i spillet |
+| Fasing: gå tilbake til siste trygge posisjon | Tatt inn |
+| Test med to klienter | Kan ikke gjøres av Claude alene. Fredrik og en venn må prøve det |
+| API-støtte i Palladium | Ikke sjekket av GPT. Claude sjekker før hver delplan |
+
+## Neste steg
+
+1. Når Mark I–III er ferdige: Claude-gjennomgang, og GPT-gjennomgang av hele diffen for plan 2b.
+2. Koble til lydene som passer det som finnes: hjelm, fabricator, generator, flyging, våpen og JARVIS. Undertekster på begge språk.
+3. Oppgave 8 og 9 i plan 2, så den helhetlige gjennomgangen.
+4. Skriv plan 3a, få GPTs vurdering, og bygg.
