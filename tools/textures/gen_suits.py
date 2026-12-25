@@ -27,6 +27,7 @@ expressions in the render layers: the mask (visor_motion) when the helmet opens,
 the suit goes on. The preview works out the same expressions, so it shows what the game does.
 """
 import functools
+import itertools
 import json
 import math
 import os
@@ -1267,8 +1268,9 @@ def preview_faces(cubes, textures, opened, pose=None, worn=1):
 
 
 def render(cubes, textures, yaw_deg, opened, scale=12, pitch_deg=12, width=26, bottom=-3, top=35, pose=None,
-           slim=False, worn=1):
-    """Draws the boxes with a depth buffer, so plates that cut into each other come out as in the game."""
+           slim=False, worn=1, bare=True, extra=()):
+    """Draws the boxes with a depth buffer, so plates that cut into each other come out as in the game. `extra` faces,
+    like those of preview_faces, are drawn with them, and without `bare` there is no player inside."""
     a, p = math.radians(yaw_deg), math.radians(pitch_deg)
 
     def project(pt):
@@ -1280,7 +1282,9 @@ def render(cubes, textures, yaw_deg, opened, scale=12, pitch_deg=12, width=26, b
     w, h = int(round(width * scale)), int(round((top - bottom) * scale))
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     pixels, depths = img.load(), {}
-    for corner, u, v, cols, rows, normal, texel in preview_faces(player(slim) + cubes, textures, opened, pose, worn):
+    boxes = (player(slim) if bare else []) + cubes
+    faces = itertools.chain(preview_faces(boxes, textures, opened, pose, worn), extra)
+    for corner, u, v, cols, rows, normal, texel in faces:
         # The suits are drawn without backface culling, as Palladium's default render type does.
         (ox, oy, od), (ux, uy, ud), (vx, vy, vd) = project(corner), project(u), project(v)
         det = ux * vy - uy * vx

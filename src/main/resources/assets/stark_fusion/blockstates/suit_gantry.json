@@ -1,0 +1,37 @@
+{
+  "variants": {
+    "part=0": {
+      "model": "stark_fusion:block/suit_gantry_corner"
+    },
+    "part=1": {
+      "model": "stark_fusion:block/suit_gantry_edge"
+    },
+    "part=2": {
+      "model": "stark_fusion:block/suit_gantry_corner",
+      "y": 90
+    },
+    "part=3": {
+      "model": "stark_fusion:block/suit_gantry_edge",
+      "y": 270
+    },
+    "part=4": {
+      "model": "stark_fusion:block/suit_gantry_center"
+    },
+    "part=5": {
+      "model": "stark_fusion:block/suit_gantry_edge",
+      "y": 90
+    },
+    "part=6": {
+      "model": "stark_fusion:block/suit_gantry_corner",
+      "y": 270
+    },
+    "part=7": {
+      "model": "stark_fusion:block/suit_gantry_edge",
+      "y": 180
+    },
+    "part=8": {
+      "model": "stark_fusion:block/suit_gantry_corner",
+      "y": 180
+    }
+  }
+}

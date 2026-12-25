@@ -1,11 +1,13 @@
 package net.starkfusion.power;
 
 import java.util.List;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -15,6 +17,7 @@ import net.starkfusion.StarkFusion;
 import net.starkfusion.attachment.SFAttachments;
 import net.starkfusion.attachment.SuitUpState;
 import net.starkfusion.attachment.WornSuit;
+import net.starkfusion.block.SuitGantryBlockEntity;
 import net.starkfusion.item.SuitcaseItem;
 import net.starkfusion.logic.SuitUpMethod;
 import net.starkfusion.logic.SuitUpTimeline;
@@ -25,7 +28,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Suits going on and coming off. The server always moves all four pieces in one step, before the animation when they go
- * on and after it when they come off, so nothing can be lost on the way. What takes time is only a state
+ * on and after it when they come off, so nothing can be lost on the way. (On the assembly platform the arms rise first;
+ * see {@link SuitGantryBlockEntity}.) What takes time is only a state
  * ({@link SFAttachments#SUIT_UP}) that locks weapons and flight and that the plates are drawn from.
  *
  * <p>Each suit-up is bound to the four stacks it began with ({@link SFAttachments#WORN_SUIT}). A suit is ready when it is
@@ -47,17 +51,42 @@ public final class SuitUp {
         if (suit == null || !canChange(player)) {
             return false;
         }
-        begin(player, method, method.ticksOn(isMarkOne(suit), isMarkOne(suit) && !hasHelper(player)), true);
+        return start(player, method, method.ticksOn(isMarkOne(suit), isMarkOne(suit) && !hasHelper(player)));
+    }
+
+    /** Like {@link #start(Player, SuitUpMethod)}, in the time something else has set for it. */
+    public static boolean start(Player player, SuitUpMethod method, int ticks) {
+        if (wornSet(player) == null || !canChange(player)) {
+            return false;
+        }
+        begin(player, method, ticks, true);
         return true;
     }
 
     /** Starts to take off a suit that is ready. The pieces stay on until the end, when {@code method} moves them. */
     public static boolean startOff(Player player, SuitUpMethod method) {
+        return startOff(player, method, method.ticks(false));
+    }
+
+    public static boolean startOff(Player player, SuitUpMethod method, int ticks) {
         if (!canChange(player) || !isSuitedUp(player)) {
             return false;
         }
-        begin(player, method, method.ticks(false), false);
+        begin(player, method, ticks, false);
         return true;
+    }
+
+    /** Whether a suit is coming off by {@code method}, and the pieces have not moved yet. */
+    public static boolean isComingOff(Player player, SuitUpMethod method) {
+        SuitUpState state = player.getExistingDataOrNull(SFAttachments.SUIT_UP);
+        return state != null && state.method() == method && !state.puttingOn() && player.getData(SFAttachments.WORN_SUIT).isWornBy(player);
+    }
+
+    /** Calls off a suit that is coming off by {@code method}: it stays on, and is ready. */
+    public static void cancelOff(Player player, SuitUpMethod method) {
+        if (isComingOff(player, method)) {
+            player.removeData(SFAttachments.SUIT_UP);
+        }
     }
 
     /** Whether a suit is going on or coming off right now. */
@@ -135,7 +164,11 @@ public final class SuitUp {
 
     /** Moves the pieces at the end. False when that is refused; then the suit just stays on. */
     private static boolean takeOff(Player player, SuitUpMethod method) {
-        return method == SuitUpMethod.SUITCASE && SuitcaseItem.pack(player);
+        return switch (method) {
+            case SUITCASE -> SuitcaseItem.pack(player);
+            case GANTRY -> SuitGantryBlockEntity.takeSuitOff(player);
+            case MANUAL -> false;
+        };
     }
 
     private static void begin(Player player, SuitUpMethod method, int ticks, boolean puttingOn) {
@@ -158,6 +191,23 @@ public final class SuitUp {
         for (SuitSet set : sets) {
             if (PalladiumRegistries.SUIT_SET.getKey(set).getNamespace().equals(StarkFusion.MOD_ID) && set.isWearing(entity)) {
                 return set;
+            }
+        }
+        return null;
+    }
+
+    /** The Mark the entity wears all four pieces of, as in the item ids ({@code mark_3}), or {@code null}. */
+    public static @Nullable String wornMark(LivingEntity entity) {
+        SuitSet suit = wornSet(entity);
+        return suit == null ? null : PalladiumRegistries.SUIT_SET.getKey(suit).getPath();
+    }
+
+    /** The Mark this is a piece of, or {@code null}. */
+    public static @Nullable String markOf(ItemStack stack) {
+        for (SuitSet set : SuitSets.getFromItem(stack.getItem())) {
+            Identifier id = PalladiumRegistries.SUIT_SET.getKey(set);
+            if (id.getNamespace().equals(StarkFusion.MOD_ID)) {
+                return id.getPath();
             }
         }
         return null;

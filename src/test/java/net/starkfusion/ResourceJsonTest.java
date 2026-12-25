@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 class ResourceJsonTest {
     @Test
     void allResourceJsonParses() throws IOException {
-        Path root = Path.of("src/main/resources");
+        Path root = Path.of(System.getProperty("stark_fusion.project", "."), "src/main/resources");
         List<Path> files;
         try (Stream<Path> walk = Files.walk(root)) {
             files = walk.filter(p -> p.toString().endsWith(".json") || p.toString().endsWith(".mcmeta")).toList();

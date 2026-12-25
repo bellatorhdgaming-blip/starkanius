@@ -3,6 +3,7 @@
 
 Run from the repo root: python3 tools/textures/gen_textures.py [--preview FILE.png]
 Everything is drawn from code so the art can be tweaked and regenerated. Ore, ingot and nugget are hand-kept.
+The assembly platform is in gen_gantry.py and the suits are in gen_suits.py.
 """
 import json
 import os

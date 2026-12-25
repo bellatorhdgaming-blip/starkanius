@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 class SuitUpTimelineTest {
-    private static final Path LAYERS = Path.of("src/main/resources/assets/stark_fusion/palladium/render_layers/suit");
+    private static final Path LAYERS = Path.of(System.getProperty("stark_fusion.project", "."), "src/main/resources/assets/stark_fusion/palladium/render_layers/suit");
     private static final Pattern CALL = Pattern.compile("suit_up\\(([0-9.]+), ([0-9.]+)\\)");
 
     @Test

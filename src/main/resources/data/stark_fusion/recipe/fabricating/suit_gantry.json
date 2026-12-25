@@ -1,0 +1,30 @@
+{
+  "type": "stark_fusion:fabricating",
+  "ingredients": [
+    {
+      "ingredient": "minecraft:iron_ingot",
+      "count": 16
+    },
+    {
+      "ingredient": "minecraft:copper_ingot",
+      "count": 8
+    },
+    {
+      "ingredient": "minecraft:redstone",
+      "count": 8
+    },
+    {
+      "ingredient": "stark_fusion:palladium_ingot",
+      "count": 4
+    },
+    {
+      "ingredient": "minecraft:piston",
+      "count": 4
+    }
+  ],
+  "result": {
+    "id": "stark_fusion:suit_gantry"
+  },
+  "energy": 40000,
+  "time": 300
+}

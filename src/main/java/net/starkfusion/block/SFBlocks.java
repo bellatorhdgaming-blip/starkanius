@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -47,6 +48,12 @@ public final class SFBlocks {
         SuitWorkbenchBlock::new, () -> BlockBehaviour.Properties.of().strength(3.5F, 6.0F).requiresCorrectToolForDrops());
 
     public static final DeferredItem<BlockItem> SUIT_WORKBENCH_ITEM = BLOCK_ITEMS.registerSimpleBlockItem(SUIT_WORKBENCH);
+
+    public static final DeferredBlock<SuitGantryBlock> SUIT_GANTRY = BLOCKS.registerBlock("suit_gantry", SuitGantryBlock::new,
+        () -> BlockBehaviour.Properties.of().strength(3.5F, 6.0F).requiresCorrectToolForDrops().sound(SoundType.METAL)
+            .pushReaction(PushReaction.BLOCK));
+
+    public static final DeferredItem<BlockItem> SUIT_GANTRY_ITEM = BLOCK_ITEMS.registerSimpleBlockItem(SUIT_GANTRY);
 
     /** Palladium ore, as common as copper between y -32 and 32 (see worldgen). Drops itself; smelts to an ingot. */
     public static final DeferredBlock<Block> PALLADIUM_ORE = BLOCKS.registerBlock("palladium_ore", Block::new,
@@ -87,6 +94,10 @@ public final class SFBlocks {
     public static final DeferredHolder<MenuType<?>, MenuType<SuitWorkbenchMenu>> SUIT_WORKBENCH_MENU =
         MENUS.register("suit_workbench", () -> new MenuType<>(SuitWorkbenchMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SuitGantryBlockEntity>> SUIT_GANTRY_ENTITY =
+        BLOCK_ENTITIES.register("suit_gantry",
+            () -> new BlockEntityType<>(SuitGantryBlockEntity::new, SUIT_GANTRY.get()));
+
     private SFBlocks() {
     }
 
@@ -111,5 +122,10 @@ public final class SFBlocks {
             (fabricator, side) -> fabricator.energy());
         event.registerBlockEntity(Capabilities.Item.BLOCK, FABRICATOR_ENTITY.get(),
             (fabricator, side) -> fabricator.itemHandler());
+        // Cables meet the outer parts, which have no block entity. There is no item capability: pipes may not take the suit.
+        event.registerBlock(Capabilities.Energy.BLOCK, (level, pos, state, entity, side) -> {
+            SuitGantryBlockEntity gantry = SuitGantryBlock.controller(level, pos);
+            return gantry == null ? null : gantry.energy();
+        }, SUIT_GANTRY.get());
     }
 }

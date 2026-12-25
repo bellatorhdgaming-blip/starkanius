@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
  * log line or silence in the game.
  */
 class SoundResourcesTest {
-    private static final Path RESOURCES = Path.of("src/main/resources");
+    private static final Path RESOURCES = Path.of(System.getProperty("stark_fusion.project", "."), "src/main/resources");
     private static final Path ASSETS = RESOURCES.resolve("assets/stark_fusion");
     private static final String SUBTITLE = "subtitles.stark_fusion.";
 

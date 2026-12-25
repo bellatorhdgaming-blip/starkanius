@@ -192,7 +192,7 @@ public class SuitcaseItem extends Item {
     }
 
     /** Curse of Binding holds: the player is told which piece it is, and the suit stays as it was. */
-    private static boolean refusedByCurse(Player player) {
+    public static boolean refusedByCurse(Player player) {
         for (EquipmentSlot slot : PIECES.keySet()) {
             ItemStack worn = player.getItemBySlot(slot);
             if (EnchantmentHelper.has(worn, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) {

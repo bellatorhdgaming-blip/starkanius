@@ -64,6 +64,12 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    // JUnit runs with the game's classes loaded as a client, so files only the client reads are tested with its own codecs.
+    unitTest {
+        enable()
+        testedMod = mods.named(project.mod_id)
+    }
 }
 
 // MoLang queries are written against Mocha, which Palladium only ships nested inside its jar
@@ -114,4 +120,6 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // The game's classes make the tests run in a folder of their own, and some of them read the files of the project.
+    systemProperty 'stark_fusion.project', projectDir.absolutePath
 }
