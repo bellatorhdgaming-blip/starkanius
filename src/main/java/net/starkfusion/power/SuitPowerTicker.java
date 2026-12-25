@@ -95,7 +95,8 @@ public final class SuitPowerTicker {
         EntityFlightHandler flight = EntityFlightHandler.get(player);
         boolean flying = flight != null && flight.isFlying();
         boolean onBackup = charged.stored() == 0L;
-        SuitBattery drained = drain(charged, flying, player.getKnownMovement().y > 0.0, player.getArmorValue());
+        SuitBattery drained = drain(charged, flying, player.getKnownMovement().y > 0.0,
+            flying && PrecisionHoverAbility.isOn(player), player.getArmorValue());
         setLastDrain(player, total(charged) - total(drained));
         SuitPowerBuffer.record(player, drained, mountedAfter);
 
@@ -148,9 +149,15 @@ public final class SuitPowerTicker {
      * cheap glide paid from the reserve. Base drain may always use the reserve, since it keeps the HUD alive.
      */
     public static SuitBattery drain(SuitBattery battery, boolean flying, boolean ascending, int armorPoints) {
+        return drain(battery, flying, ascending, false, armorPoints);
+    }
+
+    /** Like {@link #drain(SuitBattery, boolean, boolean, int)}; on the precision hover its own price replaces that of flight. */
+    public static SuitBattery drain(SuitBattery battery, boolean flying, boolean ascending, boolean hovering, int armorPoints) {
         boolean onBackup = battery.stored() == 0L;
         long flightDrain = !flying ? 0L
             : onBackup ? PowerDrainModel.glideDrainPerTick()
+            : hovering ? PowerDrainModel.hoverDrainPerTick()
             : PowerDrainModel.flightDrainPerTick(ascending);
         return battery
             .drain(flightDrain, onBackup)

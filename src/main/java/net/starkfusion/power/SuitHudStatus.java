@@ -52,7 +52,9 @@ public record SuitHudStatus(int percent, State flight, State weapons) {
         LOCKED,
         /** Only the simplest is left: the glide on the emergency reserve, or the flamethrower. */
         BACKUP,
-        READY
+        READY,
+        /** Only flight: the precision hover is on. */
+        HOVER
     }
 
     public static SuitHudStatus of(LivingEntity entity) {
@@ -74,7 +76,10 @@ public record SuitHudStatus(int percent, State flight, State weapons) {
         if (!suitedUp || !SuitPowerTicker.canFly(entity)) {
             return State.LOCKED;
         }
-        return SuitPowerTicker.onBackupPower(entity) ? State.BACKUP : State.READY;
+        if (SuitPowerTicker.onBackupPower(entity)) {
+            return State.BACKUP;
+        }
+        return PrecisionHoverAbility.isOn(entity) ? State.HOVER : State.READY;
     }
 
     private static State weapons(LivingEntity entity, boolean suitedUp) {
@@ -98,7 +103,7 @@ public record SuitHudStatus(int percent, State flight, State weapons) {
 
     /** Whether everything the suit has works, with power to spare. */
     public boolean allReady() {
-        return percent > YELLOW_PERCENT && (flight == State.READY || flight == State.ABSENT)
+        return percent > YELLOW_PERCENT && flight != State.LOCKED && flight != State.BACKUP
             && (weapons == State.READY || weapons == State.ABSENT);
     }
 

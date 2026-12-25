@@ -90,6 +90,13 @@ public final class SFAttachments {
     public static final Supplier<AttachmentType<WornSuit>> WORN_SUIT = ATTACHMENTS.register("worn_suit",
         () -> AttachmentType.builder(() -> WornSuit.NONE).build());
 
+    /**
+     * Game time of the last superhero landing. Synced to everyone who sees the entity, so they all see the pose, and
+     * never saved.
+     */
+    public static final Supplier<AttachmentType<Long>> LANDING_POSE = ATTACHMENTS.register("landing_pose",
+        () -> AttachmentType.builder(() -> 0L).sync(ByteBufCodecs.VAR_LONG).build());
+
     private SFAttachments() {
     }
 

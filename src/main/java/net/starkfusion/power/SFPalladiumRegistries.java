@@ -4,6 +4,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.starkfusion.StarkFusion;
+import net.threetag.palladium.entity.flight.FlightTypeSerializer;
 import net.threetag.palladium.logic.action.ActionSerializer;
 import net.threetag.palladium.logic.condition.ConditionSerializer;
 import net.threetag.palladium.logic.cost.CostSerializer;
@@ -11,7 +12,7 @@ import net.threetag.palladium.logic.value.ValueSerializer;
 import net.threetag.palladium.power.ability.AbilitySerializer;
 import net.threetag.palladium.registry.PalladiumRegistryKeys;
 
-/** Stark Fusion's entries in Palladium's cost, value, condition, action and ability registries. */
+/** Stark Fusion's entries in Palladium's cost, value, condition, action, ability and flight type registries. */
 public final class SFPalladiumRegistries {
     private static final DeferredRegister<CostSerializer<?>> COSTS =
         DeferredRegister.create(PalladiumRegistryKeys.COST_SERIALIZER, StarkFusion.MOD_ID);
@@ -23,6 +24,8 @@ public final class SFPalladiumRegistries {
         DeferredRegister.create(PalladiumRegistryKeys.ACTION_SERIALIZER, StarkFusion.MOD_ID);
     private static final DeferredRegister<AbilitySerializer<?>> ABILITIES =
         DeferredRegister.create(PalladiumRegistryKeys.ABILITY_SERIALIZER, StarkFusion.MOD_ID);
+    private static final DeferredRegister<FlightTypeSerializer<?>> FLIGHT_TYPES =
+        DeferredRegister.create(PalladiumRegistryKeys.FLIGHT_TYPE_SERIALIZERS, StarkFusion.MOD_ID);
 
     public static final DeferredHolder<CostSerializer<?>, SuitPowerCost.Serializer> SUIT_POWER_COST =
         COSTS.register("suit_power", SuitPowerCost.Serializer::new);
@@ -54,6 +57,11 @@ public final class SFPalladiumRegistries {
         ABILITIES.register("reroute_power", RerouteAbility.Serializer::new);
     public static final DeferredHolder<AbilitySerializer<?>, PackSuitcaseAbility.Serializer> PACK_SUITCASE =
         ABILITIES.register("pack_suitcase", PackSuitcaseAbility.Serializer::new);
+    public static final DeferredHolder<AbilitySerializer<?>, PrecisionHoverAbility.Serializer> PRECISION_HOVER =
+        ABILITIES.register("precision_hover", PrecisionHoverAbility.Serializer::new);
+
+    public static final DeferredHolder<FlightTypeSerializer<?>, SuitFlightType.Serializer> SUIT_FLIGHT =
+        FLIGHT_TYPES.register("suit_flight", SuitFlightType.Serializer::new);
 
     private SFPalladiumRegistries() {
     }
@@ -64,5 +72,6 @@ public final class SFPalladiumRegistries {
         CONDITIONS.register(modBus);
         ACTIONS.register(modBus);
         ABILITIES.register(modBus);
+        FLIGHT_TYPES.register(modBus);
     }
 }

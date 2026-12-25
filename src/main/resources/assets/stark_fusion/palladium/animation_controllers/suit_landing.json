@@ -1,0 +1,17 @@
+{
+  "initial_state": "standing",
+  "blend_transition": 3,
+  "states": {
+    "standing": {
+      "transitions": {
+        "landing": "stark_fusion.landing_pose() > 0"
+      }
+    },
+    "landing": {
+      "animation": "palladium:flight.super_hero_landing_2",
+      "transitions": {
+        "standing": "stark_fusion.landing_pose() <= 0"
+      }
+    }
+  }
+}

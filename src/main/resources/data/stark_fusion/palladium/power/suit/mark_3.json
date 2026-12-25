@@ -75,6 +75,50 @@
         ]
       }
     },
+    "precision_hover": {
+      "type": "stark_fusion:precision_hover",
+      "properties": {
+        "title": {
+          "translate": "palladium.ability.stark_fusion.suit.precision_hover"
+        },
+        "description": {
+          "translate": "palladium.ability.stark_fusion.suit.precision_hover.description"
+        },
+        "icon": "minecraft:shulker_shell",
+        "list_index": 1
+      },
+      "state": {
+        "unlocking": [
+          {
+            "type": "stark_fusion:suited_up"
+          },
+          {
+            "type": "stark_fusion:can_fly"
+          },
+          {
+            "type": "palladium:not",
+            "conditions": {
+              "type": "stark_fusion:on_backup_power"
+            }
+          }
+        ],
+        "enabling": {
+          "type": "palladium:key_bind",
+          "behaviour": "toggle",
+          "conditions": [
+            {
+              "type": "palladium:using_flight_type",
+              "flight_type": "stark_fusion:suit_flight"
+            },
+            {
+              "type": "stark_fusion:has_suit_power",
+              "amount": 20
+            }
+          ],
+          "when_unavailable": "cancel"
+        }
+      }
+    },
     "reroute_everything": {
       "type": "stark_fusion:reroute_power",
       "properties": {

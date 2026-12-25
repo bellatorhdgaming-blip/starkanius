@@ -28,6 +28,11 @@ class PowerDrainModelTest {
     }
 
     @Test
+    void hoverCostsTwentyPerTick() {
+        assertEquals(20L, PowerDrainModel.hoverDrainPerTick());
+    }
+
+    @Test
     void t1ForcesCooldownAfter200Ticks() {
         FlightLimiter limiter = FlightLimiter.IDLE;
         for (int i = 0; i < 199; i++) {

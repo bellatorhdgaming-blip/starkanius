@@ -10,6 +10,9 @@ public final class PowerDrainModel {
     /** FE per tick while gliding down on the emergency reserve. */
     public static final long GLIDE_DRAIN = 10L;
 
+    /** FE per tick on the precision hover. */
+    public static final long HOVER_DRAIN = 20L;
+
     private PowerDrainModel() {
     }
 
@@ -25,5 +28,10 @@ public final class PowerDrainModel {
     /** Gliding on backup power: cheap, so the 2 % reserve is enough to get down and land. */
     public static long glideDrainPerTick() {
         return GLIDE_DRAIN;
+    }
+
+    /** Holding still in the air on the precision hover, instead of what flight costs. */
+    public static long hoverDrainPerTick() {
+        return HOVER_DRAIN;
     }
 }

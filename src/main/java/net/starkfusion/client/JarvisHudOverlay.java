@@ -145,6 +145,7 @@ public final class JarvisHudOverlay {
             case LOCKED -> RED;
             case BACKUP -> YELLOW;
             case READY -> WHITE;
+            case HOVER -> JARVIS_BLUE;
         };
         return new Row(step, Component.translatable("hud.stark_fusion.jarvis." + system + "." + state.name().toLowerCase(Locale.ROOT)), color);
     }

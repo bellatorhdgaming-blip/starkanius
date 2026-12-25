@@ -446,11 +446,13 @@ public final class SoundGameTests {
             && StarkFusion.id("flight.loop").equals(suit.getAmbientFlightSound()), "the engine is heard hovering and flying fast");
         var ours = encode(helper, suit);
         check(helper, ours.get("propelled_start_sound").getAsString().equals("stark_fusion:flight.start"), "start sound in " + ours);
+        check(helper, ours.remove("type").getAsString().equals("stark_fusion:suit_flight"), "with the brake, hover and landing of the suits");
         for (String sound : List.of("sound", "propelled_sound", "propelled_start_sound")) {
             ours.remove(sound);
         }
         var original = encode(helper, flightType(helper, Identifier.parse("palladium:propelled")));
         original.remove("propelled_sound");
+        original.remove("type");
         check(helper, ours.equals(original), "only the sounds differ from palladium:propelled, " + ours + " / " + original);
         for (String mark : List.of("mark_2", "mark_3", "mark_6")) {
             Player player = wearer(helper, mark, 200_000L);

@@ -30,6 +30,9 @@ public final class SFSounds {
     /** The Mark V case unfolds or folds up. */
     public static final Supplier<SoundEvent> CASE_UNFOLD = sound("suit.case_unfold");
 
+    /** A superhero landing. */
+    public static final Supplier<SoundEvent> FLIGHT_LAND = sound("flight.land");
+
     public static final Supplier<SoundEvent> FABRICATOR_LOOP = sound("machine.fabricator_loop");
     public static final Supplier<SoundEvent> MACHINE_DONE = sound("machine.done");
     public static final Supplier<SoundEvent> REACTOR_START = sound("reactor.start");

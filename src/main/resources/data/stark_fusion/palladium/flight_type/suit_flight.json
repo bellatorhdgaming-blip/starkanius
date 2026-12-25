@@ -1,5 +1,5 @@
 {
-  "type": "palladium:flight",
+  "type": "stark_fusion:suit_flight",
   "sound": "stark_fusion:flight.loop",
   "propelled_sound": "stark_fusion:flight.loop",
   "propelled_start_sound": "stark_fusion:flight.start",

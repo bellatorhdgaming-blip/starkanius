@@ -22,7 +22,8 @@ import team.unnamed.mocha.runtime.value.ObjectProperty;
 import team.unnamed.mocha.runtime.value.ObjectValue;
 
 /**
- * MoLang queries in the {@code stark_fusion} namespace, used by the {@code overrides} of the suit render layers.
+ * MoLang queries in the {@code stark_fusion} namespace, used by the {@code overrides} of the suit render layers
+ * and the animation of the superhero landing.
  * Palladium fires the event on both sides during common setup and nothing here is client-only, so the queries are
  * registered on both; that also lets GameTests evaluate them.
  */
@@ -77,6 +78,12 @@ public final class SuitMoLangQueries implements ObjectValue {
         boolean client = living.level().isClientSide();
         return SuitUp.progress(living, (float) start, (float) end, client ? context.partialTick() : 0.0F,
             client && SFConfig.shortSuitUp());
+    }
+
+    /** {@code stark_fusion.landing_pose()}: 1 while the pose of a superhero landing is drawn, else 0. */
+    @Binding("landing_pose")
+    public double landingPose() {
+        return context.entity() instanceof LivingEntity living && SuitLanding.isPosing(living) ? 1.0 : 0.0;
     }
 
     /**
