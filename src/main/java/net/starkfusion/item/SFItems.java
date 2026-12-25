@@ -44,6 +44,10 @@ public final class SFItems {
     /** One item per suit module: {@code stark_fusion:module_<id>}. */
     public static final Map<SuitModule, DeferredItem<SuitModuleItem>> MODULES = registerModules();
 
+    /** The Mark V. Its four pieces come from the case and have no recipes. */
+    public static final DeferredItem<SuitcaseItem> MARK_5_CASE = ITEMS.registerItem("mark_5_case",
+        SuitcaseItem::new, () -> new Item.Properties().stacksTo(1));
+
     private static Map<SuitModule, DeferredItem<SuitModuleItem>> registerModules() {
         Map<SuitModule, DeferredItem<SuitModuleItem>> modules = new EnumMap<>(SuitModule.class);
         for (SuitModule module : SuitModule.values()) {

@@ -21,8 +21,8 @@ REPO_ROOT = gen.ROOT
 SUIT_PATHS = (("palladium", "model_layers", "suit"), ("palladium", "render_layers", "suit"),
               ("textures", "entity", "suit"))
 PIECES = ("helmet", "chestplate", "leggings", "boots")
-REDESIGNED = ("mark_1", "mark_2", "mark_3", "mark_6")
-MASKED = ("mark_2", "mark_3", "mark_6")
+REDESIGNED = ("mark_1", "mark_2", "mark_3", "mark_5", "mark_6")
+MASKED = ("mark_2", "mark_3", "mark_5", "mark_6")
 # Corners of two boxes read from the model Palladium's BedrockModel bakes, at rest and with the parts turned by the game:
 # the arm x -90 and z 25 degrees, the visor as an open mask. They hold rotate() and place() to the game's conventions.
 BAKED_ARM = ("right_arm", (-9, 20, -3), (5, 4, 6), 0.25, (-6, 23, 1), (10, 20, 30))
@@ -55,10 +55,12 @@ APPROVED_HELMET = {
 }
 # The colours each suit starts with, as tints: primary, secondary, glow.
 DEFAULT_TINTS = {"mark_1": ("#797874", "#797874", "#86E9FF"), "mark_2": ("#D9DFE9", "#A4ADBB", "#E9FFFF"),
-                 "mark_3": ("#C4271E", "#F1B838", "#FBFFFF"), "mark_6": ("#B0201A", "#F1B838", "#FBFFFF")}
+                 "mark_3": ("#C4271E", "#F1B838", "#FBFFFF"), "mark_5": ("#D9DFE9", "#BB271F", "#FBFFFF"),
+                 "mark_6": ("#B0201A", "#F1B838", "#FBFFFF")}
 # The pieces with lights that are not the colour of that Mark's eyes. Their glow starts in the colour of their own lights.
 OWN_GLOW = {("mark_1", "chestplate"): "#79D2FF", ("mark_2", "chestplate"): "#BFF3FF", ("mark_2", "boots"): "#9FE9FF",
             ("mark_2", "helmet"): "#D2F8FF", ("mark_3", "chestplate"): "#B3F1FF", ("mark_3", "boots"): "#FFD27A",
+            ("mark_5", "helmet"): "#E2FCFF", ("mark_5", "chestplate"): "#C4F1FF",
             ("mark_6", "helmet"): "#E2FCFF", ("mark_6", "chestplate"): "#C8F4FF", ("mark_6", "boots"): "#FFD27A"}
 # The player's own parts, which the armor has to cover: bone -> (from, to).
 PLAYER_ARM = {False: ((-8, 12, -2), (-4, 24, 2)), True: ((-7, 12, -2), (-4, 24, 2))}
@@ -653,7 +655,7 @@ class GenSuitsTest(unittest.TestCase):
                 self.assertLess(max(abs(x) for x, _, _ in front), 1, "the edge in the middle is furthest forward")
 
     def test_reactor_is_a_round_pale_light_in_a_dark_rim(self):
-        for mark in ("mark_1", "mark_2", "mark_3"):
+        for mark in ("mark_1", "mark_2", "mark_3", "mark_5"):
             chest = [c for c in self.suit(mark) if c.part.endswith("_reactor")]
             self.assertEqual(1, len(chest), mark)
             box = chest[0].box()
@@ -717,22 +719,70 @@ class GenSuitsTest(unittest.TestCase):
         red, green, blue, _ = gen.hexc(gen.PALETTES["mark_6"]["C"])
         self.assertTrue(180 < red < green <= blue, "pale blue-white")
 
-    def test_mark_6_is_told_from_mark_3_without_its_colours(self):
+    def assert_told_apart_in_grey(self, one, other):
         """Painted the same grey, at the size a player is seen at: a good part of the pixels must be clearly different."""
         for yaw in (0, 35, 180):
             looks = []
-            for mark in ("mark_3", "mark_6"):
+            for mark in (one, other):
                 textures = gen.preview_textures(mark, self.built[mark], gen.GREY)
                 img = gen.render(self.suit(mark), textures, yaw, 0, scale=4, width=26, bottom=-4, top=37)
                 looks.append(list(img.getdata()))
             seen = [(p, q) for p, q in zip(*looks) if p[3] or q[3]]
             differ = sum(p[3] != q[3] or abs(sum(p[:3]) - sum(q[:3])) > 60 for p, q in seen)
-            self.assertGreater(differ / len(seen), 0.2, f"from {yaw}")
+            self.assertGreater(differ / len(seen), 0.2, f"{one}/{other} from {yaw}")
+
+    def test_mark_6_is_told_from_mark_3_without_its_colours(self):
+        self.assert_told_apart_in_grey("mark_3", "mark_6")
+
+    def test_mark_5_is_told_from_the_others_without_its_colours(self):
+        for other in ("mark_2", "mark_3", "mark_6"):
+            self.assert_told_apart_in_grey("mark_5", other)
+
+    def arm_width(self, mark):
+        return max(abs(x) for c in self.suit(mark) if c.bone.endswith("_arm") for x, _, _ in corners(c, 0))
+
+    def test_mark_5_is_slim_and_has_no_shoulder_plates(self):
+        for other in ("mark_1", "mark_2", "mark_3", "mark_6"):
+            self.assertLess(self.arm_width("mark_5"), self.arm_width(other), other)
+        for slim in (False, True):
+            for c in self.suit("mark_5", slim):
+                if c.bone.endswith("_arm") and c.size[1] < 12:
+                    self.assertLessEqual(max(y for _, y, _ in corners(c, 0)), 22, f"{c.part} is a shoulder plate")
+
+    def test_mark_5_is_built_of_slats(self):
+        """Every limb and both sides of the trunk carry at least two low plates above each other, with a gap between."""
+        for bone, front in (("body", True), ("body", False), ("right_arm", None), ("left_arm", None),
+                            ("right_leg", True), ("left_leg", True)):
+            slats = []
+            for c in self.suit("mark_5"):
+                box = c.box(c.inflate)
+                middle = (box[2] + box[5]) / 2
+                if c.bone == bone and c.size[1] == 2 and (front is None or (middle < 0) == front):
+                    slats.append((box[1], box[4]))
+            levels = []
+            for slat in sorted(slats):  # the left one of a pair lies 0.05 higher
+                if not levels or slat[0] - levels[-1][0] > 0.1:
+                    levels.append(slat)
+            self.assertGreaterEqual(len(levels), 2, (bone, front))
+            for (_, top), (bottom, _) in zip(levels, levels[1:]):
+                self.assertGreater(bottom, top, f"{bone}: slats need a gap to look folded out")
+
+    def test_mark_5_is_silver_and_red(self):
+        self.assertEqual(("#c3c9d2", "#a8231c"), (gen.PALETTES["mark_5"]["R"], gen.PALETTES["mark_5"]["G"]))
+        silver = red = 0
+        for c in self.suit("mark_5"):
+            silver += sum(1 for _ in self.texels("mark_5", "primary", [c]))
+            red += sum(1 for _ in self.texels("mark_5", "secondary", [c]))
+        self.assertGreater(silver, red, "silver first")
+        self.assertGreater(red, silver / 4, "but the red is no trim")
+        self.assertGreater(self.front_layers("mark_5", "m5_breast")["primary"], 0)
+        self.assertEqual(0, self.front_layers("mark_5", "m5_brow")["secondary"], "a silver mask")
+
+    def test_mark_5_has_no_thrusters(self):
+        self.assertEqual([], list(self.texels("mark_5", "glow", self.built["mark_5"]["boots"])))
 
     def test_mark_6_is_a_sleeker_darker_mark_3(self):
-        def width(mark):
-            return max(abs(x) for c in self.suit(mark) if c.bone.endswith("_arm") for x, _, _ in corners(c, 0))
-        self.assertLess(width("mark_6"), width("mark_3"))
+        self.assertLess(self.arm_width("mark_6"), self.arm_width("mark_3"))
         self.assertEqual("#9e1d17", gen.PALETTES["mark_6"]["R"])
         self.assertEqual(gen.PALETTES["mark_3"]["G"], gen.PALETTES["mark_6"]["G"])
         for part in ("m6_breast", "m6_rib", "m6_pauldron", "m6_gauntlet", "m6_thigh", "m6_shin", "m6_boot"):
@@ -773,11 +823,8 @@ class GenSuitsTest(unittest.TestCase):
         self.assertEqual([("right_arm", (2, 7, 3))], [(c.bone, c.size) for c in flamer])
         plates = {side: sorted(c.size for c in self.suit("mark_1") if c.bone == side) for side in ("right_arm", "left_arm")}
         self.assertNotEqual(plates["right_arm"], plates["left_arm"])
-
-        def width(mark):
-            return max(abs(x) for c in self.suit(mark) if c.bone.endswith("_arm") for x, _, _ in corners(c, 0))
-        self.assertGreater(width("mark_1"), width("mark_3"))
-        self.assertGreater(width("mark_3"), width("mark_2"))
+        self.assertGreater(self.arm_width("mark_1"), self.arm_width("mark_3"))
+        self.assertGreater(self.arm_width("mark_3"), self.arm_width("mark_2"))
 
     def test_the_first_design_is_gone(self):
         for name in ("box_geometry", "style_modern", "style_mark1", "STYLES", "OPEN_TEXTURE"):

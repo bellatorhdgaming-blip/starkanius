@@ -50,6 +50,8 @@ public final class SFPalladiumRegistries {
 
     public static final DeferredHolder<AbilitySerializer<?>, RerouteAbility.Serializer> REROUTE_POWER =
         ABILITIES.register("reroute_power", RerouteAbility.Serializer::new);
+    public static final DeferredHolder<AbilitySerializer<?>, PackSuitcaseAbility.Serializer> PACK_SUITCASE =
+        ABILITIES.register("pack_suitcase", PackSuitcaseAbility.Serializer::new);
 
     private SFPalladiumRegistries() {
     }

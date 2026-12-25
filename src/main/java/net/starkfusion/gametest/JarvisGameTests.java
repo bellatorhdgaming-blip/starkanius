@@ -36,6 +36,7 @@ import net.starkfusion.network.JarvisAlertPayload;
 import net.starkfusion.power.IcingTracker;
 import net.starkfusion.power.JarvisAlerts;
 import net.starkfusion.power.ReactorResolver;
+import net.starkfusion.power.SuitStyles;
 import net.threetag.palladium.logic.condition.Condition;
 import net.threetag.palladium.logic.context.DataContext;
 
@@ -61,6 +62,7 @@ public final class JarvisGameTests {
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(environment, EMPTY_STRUCTURE, 20, 0, true);
         GameTestSupport.add(event, data, "jarvis_power_alerts_follow_battery", JarvisGameTests::powerAlertsFollowBattery);
         GameTestSupport.add(event, data, "jarvis_needs_mark2_or_later", JarvisGameTests::needsMark2OrLater);
+        GameTestSupport.add(event, data, "jarvis_is_in_every_mark_but_the_first", JarvisGameTests::isInEveryMarkButTheFirst);
         GameTestSupport.add(event, data, "jarvis_icing_once", JarvisGameTests::icingOnce);
         GameTestSupport.add(event, data, "jarvis_toxicity_stage_rises", JarvisGameTests::toxicityStageRises);
         GameTestSupport.add(event, data, "jarvis_payload_round_trip", JarvisGameTests::payloadRoundTrip);
@@ -139,6 +141,22 @@ public final class JarvisGameTests {
         helper.succeed();
     }
 
+    /** A new Mark must be added to the has_jarvis tag; only the cave-built Mark I is without. */
+    private static void isInEveryMarkButTheFirst(GameTestHelper helper) {
+        check(helper, SuitStyles.MARKS.containsAll(List.of("mark_1", "mark_2", "mark_3", "mark_5", "mark_6")), "all Marks are checked");
+        for (String mark : SuitStyles.MARKS) {
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            suitUp(helper, player, mark, 77);
+            boolean expected = !mark.equals("mark_1");
+            check(helper, JarvisAlerts.hasJarvis(player) == expected, mark + (expected ? " should have" : " must not have") + " JARVIS");
+            JarvisAlerts.update(player);
+            charge(player, 39);
+            check(helper, alerts(JarvisAlerts.update(player)).equals(expected ? List.of(JarvisAlert.POWER_40) : List.of()),
+                mark + (expected ? " should be warned" : " must stay silent") + " at 39 %");
+        }
+        helper.succeed();
+    }
+
     private static void icingOnce(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         suitUp(helper, player, "mark_2", 77);
@@ -194,7 +212,7 @@ public final class JarvisGameTests {
 
     /** Reads the repulsor and uni-beam key conditions from the shipped suit JSON and checks them against the battery. */
     private static void weaponsLockedUnder5Percent(GameTestHelper helper) {
-        for (String mark : List.of("mark_2", "mark_3", "mark_6")) {
+        for (String mark : List.of("mark_2", "mark_3", "mark_5", "mark_6")) {
             Player player = helper.makeMockPlayer(GameType.SURVIVAL);
             suitUp(helper, player, mark, 77);
             DataContext context = DataContext.forEntity(player);

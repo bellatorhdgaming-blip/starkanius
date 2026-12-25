@@ -1,0 +1,42 @@
+{
+  "icon": {
+    "type": "palladium:item_in_slot",
+    "slot": "head"
+  },
+  "name": {
+    "translate": "palladium.power.stark_fusion.suit.mark_5"
+  },
+  "energy_bars": {
+    "suit_power": {
+      "color": "F2C94C",
+      "max": {
+        "type": "stark_fusion:suit_power_capacity"
+      },
+      "synced_value": {
+        "type": "stark_fusion:suit_power"
+      }
+    }
+  },
+  "abilities": {
+    "pack_suitcase": {
+      "type": "stark_fusion:pack_suitcase",
+      "properties": {
+        "title": {
+          "translate": "palladium.ability.stark_fusion.suit.pack_suitcase"
+        },
+        "description": {
+          "translate": "palladium.ability.stark_fusion.suit.pack_suitcase.description"
+        },
+        "icon": "stark_fusion:mark_5_case",
+        "list_index": 0
+      },
+      "state": {
+        "enabling": {
+          "type": "palladium:key_bind",
+          "behaviour": "activation",
+          "cooldown": 20
+        }
+      }
+    }
+  }
+}

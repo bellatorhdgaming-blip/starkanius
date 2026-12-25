@@ -38,6 +38,7 @@ import net.starkfusion.logic.SuitModule;
 import net.starkfusion.power.HasModuleCondition;
 import net.starkfusion.recipe.FabricatingRecipe;
 import net.starkfusion.power.ReactorResolver;
+import net.starkfusion.power.SuitStyles;
 import net.threetag.palladium.logic.condition.Condition;
 import net.threetag.palladium.logic.context.DataContext;
 import net.threetag.palladium.power.EntityPowerHandler;
@@ -67,6 +68,7 @@ public final class ModuleGameTests {
         GameTestSupport.add(event, data, "custom_module_list_drives_condition", ModuleGameTests::customModuleListDrivesCondition);
         GameTestSupport.add(event, data, "mark_chestplates_match_presets", ModuleGameTests::markChestplatesMatchPresets);
         GameTestSupport.add(event, data, "module_power_follows_modules", ModuleGameTests::modulePowerFollowsModules);
+        GameTestSupport.add(event, data, "every_worn_mark_has_its_module_abilities", ModuleGameTests::everyWornMarkHasItsModuleAbilities);
         GameTestSupport.add(event, data, "module_items_exist", ModuleGameTests::moduleItemsExist);
     }
 
@@ -142,7 +144,7 @@ public final class ModuleGameTests {
     }
 
     private static void markChestplatesMatchPresets(GameTestHelper helper) {
-        for (String mark : List.of("mark_1", "mark_2", "mark_3", "mark_6")) {
+        for (String mark : SuitStyles.MARKS) {
             ModuleBudget.Preset preset = ModuleBudget.PRESETS.get(mark);
             ItemStack chest = new ItemStack(piece(helper, mark, "chestplate"));
             SuitModules modules = chest.get(SFDataComponents.SUIT_MODULES.get());
@@ -206,6 +208,24 @@ public final class ModuleGameTests {
         AttributeModifier plating = mark1.getAttribute(Attributes.ARMOR)
             .getModifier(StarkFusion.id("armor_plating/stark_fusion/suit/modules/armor_plating"));
         check(helper, plating != null && plating.amount() == 3.0, "armor plating should add 3 armor, got " + plating);
+        helper.succeed();
+    }
+
+    /** The data map gives every Mark the shared module power, and on a T2 reactor exactly its own modules are unlocked. */
+    private static void everyWornMarkHasItsModuleAbilities(GameTestHelper helper) {
+        for (String mark : SuitStyles.MARKS) {
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            implant(player, SFItems.ARC_REACTOR_MK2.get(), ReactorTier.T2_PALLADIUM);
+            for (int i = 0; i < ARMOR.length; i++) {
+                equip(player, ARMOR[i], new ItemStack(piece(helper, mark, PIECES[i])));
+            }
+            PowerInstance power = modulesPower(helper, player, mark);
+            List<SuitModule> own = ModuleBudget.PRESETS.get(mark).modules();
+            for (SuitModule module : SuitModule.values()) {
+                check(helper, unlocked(power, module.getSerializedName()) == own.contains(module),
+                    mark + " should have " + own + " unlocked and nothing else, wrong for " + module);
+            }
+        }
         helper.succeed();
     }
 

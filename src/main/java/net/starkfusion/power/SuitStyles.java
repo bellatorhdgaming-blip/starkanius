@@ -13,7 +13,7 @@ import net.starkfusion.StarkFusion;
  */
 public final class SuitStyles {
     /** Marks with a style, in workbench order. */
-    public static final List<String> MARKS = List.of("mark_1", "mark_2", "mark_3", "mark_6");
+    public static final List<String> MARKS = List.of("mark_1", "mark_2", "mark_3", "mark_5", "mark_6");
 
     /** Suit pieces, as in the item ids {@code stark_fusion:<mark>_<piece>}. */
     public static final List<String> PIECES = List.of("helmet", "chestplate", "leggings", "boots");

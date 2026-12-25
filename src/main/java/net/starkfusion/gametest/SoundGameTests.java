@@ -374,12 +374,22 @@ public final class SoundGameTests {
             check(helper, fired.equals(suitSound("weapon.unibeam")), mark + " plays once for bystanders too, heard " + fired);
             check(helper, player.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.SUIT_BATTERY.get()).stored() == 0L,
                 mark + " fired the whole battery");
+            key(player, power, "reroute_everything", false);
             ticks(power, 605);
             List<Heard> empty = packets(helper, () -> {
                 key(player, power, "reroute_everything", true);
                 ticks(power, 3);
             });
             check(helper, empty.isEmpty(), mark + " is silent without power, heard " + empty);
+            // The same press with a charged battery is heard, so the silence was the empty battery and not the key.
+            key(player, power, "reroute_everything", false);
+            setStored(player, 200_000L);
+            List<Heard> charged = packets(helper, () -> {
+                ticks(power, 1);
+                key(player, power, "reroute_everything", true);
+                ticks(power, 3);
+            });
+            check(helper, charged.equals(suitSound("weapon.unibeam")), mark + " fires again once charged, heard " + charged);
         }
         helper.succeed();
     }
@@ -451,7 +461,7 @@ public final class SoundGameTests {
     }
 
     private static void helmetPlaysItsOwnSounds(GameTestHelper helper) {
-        for (String mark : List.of("mark_2", "mark_3", "mark_6")) {
+        for (String mark : List.of("mark_2", "mark_3", "mark_5", "mark_6")) {
             Player player = wearer(helper, mark, 200_000L);
             ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
             Openable openable = helmet.get(PalladiumDataComponents.Items.OPENABLE.get());

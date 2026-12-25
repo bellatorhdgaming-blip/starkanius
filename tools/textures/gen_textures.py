@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Generates Stark Fusion's pixel-art textures (items, armor layers, charging bench).
 
-Run from the repo root: python3 tools/textures/gen_textures.py
+Run from the repo root: python3 tools/textures/gen_textures.py [--preview FILE.png]
 Everything is drawn from code so the art can be tweaked and regenerated. Ore, ingot and nugget are hand-kept.
 """
 import json
 import os
 import random
+import sys
 
 from PIL import Image
 
@@ -51,6 +52,10 @@ MARKS = {
     "mark_3": {  # hot-rod red and gold
         "o": "#3a0b0a", "h": "#e04a40", "b": "#b3231c", "s": "#781511", "a": "#e2b33c",
         "e": "#dcfbff", "w": "#cfd5dc", "g": "#a6efff", "r": "#a8801f", "t": "#5a0f0c",
+    },
+    "mark_5": {  # the suitcase suit: silver with red bands
+        "o": "#33191a", "h": "#eef1f5", "b": "#c3c9d2", "s": "#8b929d", "a": "#a8231c",
+        "e": "#e2fcff", "w": "#24303c", "g": "#c4f1ff", "r": "#a8231c", "t": "#5d636d",
     },
     "mark_6": {  # darker red and gold, with a triangular reactor
         "o": "#2e0807", "h": "#c8362c", "b": "#9e1d17", "s": "#65110d", "a": "#d9a632",
@@ -122,6 +127,45 @@ CHEST_TRIANGLE = CHEST[:4] + [  # Mark VI: the reactor is a triangle that points
     "..obbbbbbbbbso..",
 ] + CHEST[8:]
 
+# Mark V: no shoulder plates, and slats in silver and red.
+CHEST_SLATS = [
+    "................",
+    "................",
+    "..oooo....oooo..",
+    ".ohbbaooooabbso.",
+    ".ohbbbbwwbbbbso.",
+    ".oaaabwggwbaaao.",
+    ".oooobwggwboooo.",
+    "...oaabwwbaao...",
+    "...oooooooooo...",
+    "...ohhhhhhhso...",
+    "...oooooooooo...",
+    "...oahhhhhbao...",
+    "...oabbbbbbao...",
+    "...oooooooooo...",
+    "................",
+    "................",
+]
+
+HELMET_SHELL = [  # Mark V: the mask is the suit's silver (b), in a red shell (a)
+    "................",
+    "................",
+    ".....oooooo.....",
+    "....oaabbaao....",
+    "...oaaabbaaao...",
+    "..oaahhhhhhaao..",
+    "..oaahbbbbbaao..",
+    "..oaaeebbeeaao..",
+    "..oaabbbbbbaao..",
+    "..oaabbbbbsaao..",
+    "...oabooooao....",
+    "...oaabbbsao....",
+    "....ooabbaoo....",
+    ".....oooooo.....",
+    "................",
+    "................",
+]
+
 LEGS = [
     "................",
     "................",
@@ -157,6 +201,29 @@ BOOTS = [
     "ohbbbo....obbbso",
     "oooooo....oooooo",
     "................",
+    "................",
+]
+
+MARK_SHAPES = {("mark_5", "helmet"): HELMET_SHELL, ("mark_5", "chestplate"): CHEST_SLATS,
+               ("mark_6", "chestplate"): CHEST_TRIANGLE}
+ICON_SHAPES = {"helmet": HELMET, "chestplate": CHEST, "leggings": LEGS, "boots": BOOTS}
+
+SUITCASE = [  # Mark V folded up: silver ribs in a red frame, two clasps, a handle on top
+    "................",
+    "................",
+    "....oooooooo....",
+    "....ohhhhhso....",
+    "....os....so....",
+    ".oooooooooooooo.",
+    ".oRrroooooorrro.",
+    ".oRrobhhhhborro.",
+    ".oRroooooooorro.",
+    ".oyrohbbbbsoryo.",
+    ".oyroooooooooyo.",
+    ".oRrohbbbbsorro.",
+    ".oRroooooooorro.",
+    ".oRrrrrrrrrrrdo.",
+    ".oooooooooooooo.",
     "................",
 ]
 
@@ -263,6 +330,8 @@ ICON_PAL = {
     "core": {"o": "#24272d", "h": "#eef2f6", "b": "#c3c9d1", "s": "#8a919a", "e": "#9fe8ff"},
     "implant": {"o": "#22252a", "h": "#f2f3f5", "b": "#d4d7dc", "s": "#9da2aa", "a": "#b3231c",
                 "w": "#7fdcff", "g": "#e0fbff"},
+    "suitcase": {"o": "#231416", "h": "#eef1f5", "b": "#c3c9d2", "s": "#8b929d", "R": "#cf3a30", "r": "#a8231c",
+                 "d": "#6e1511", "y": "#e8edf3"},
     "chlorophyll": {"o": "#20302a", "w": "#d9eef0", "h": "#eef8f8", "r": "#e8e8e8", "g": "#3f9b2e",
                     "G": "#7fd04f", "s": "#2c6e22"},
     "lithium": {"o": "#23272e", "h": "#f4f6f9", "w": "#d6dde6", "s": "#8a919a", "b": "#b7bec8",
@@ -305,7 +374,8 @@ def module_pal(core, highlight):
 
 def make_items():
     for mark, pal in MARKS.items():
-        for piece, rows in (("helmet", HELMET), ("chestplate", CHEST_TRIANGLE if mark == "mark_6" else CHEST), ("leggings", LEGS), ("boots", BOOTS)):
+        for piece, usual in ICON_SHAPES.items():
+            rows = MARK_SHAPES.get((mark, piece), usual)
             save(grid_icon(rows, pal, seed=seed_of(mark + piece)), "item", f"{mark}_{piece}.png")
     save(grid_icon(REACTOR, ICON_PAL["arc_mk1"], 11), "item", "arc_reactor_mk1.png")
     save(grid_icon(REACTOR, ICON_PAL["arc_mk2"], 12), "item", "arc_reactor_mk2.png")
@@ -313,6 +383,7 @@ def make_items():
     save(grid_icon(IMPLANT, ICON_PAL["implant"], 14), "item", "implant_kit.png")
     save(grid_icon(CHLOROPHYLL, ICON_PAL["chlorophyll"], 15), "item", "chlorophyll_drink.png")
     save(grid_icon(LITHIUM, ICON_PAL["lithium"], 16), "item", "lithium_dioxide.png")
+    save(grid_icon(SUITCASE, ICON_PAL["suitcase"], 17), "item", "mark_5_case.png")
     for module, (core, highlight) in MODULE_CORE.items():
         save(grid_icon(MODULE, module_pal(core, highlight), seed_of(module)), "item", f"module_{module}.png")
 
@@ -586,7 +657,7 @@ def write_json(rel, data):
 
 def make_models():
     for name in ("arc_reactor_mk1", "arc_reactor_mk2", "palladium_core", "implant_kit",
-                 "chlorophyll_drink", "lithium_dioxide") + tuple(f"module_{m}" for m in MODULE_CORE):
+                 "chlorophyll_drink", "lithium_dioxide", "mark_5_case") + tuple(f"module_{m}" for m in MODULE_CORE):
         write_json(f"models/item/{name}.json",
                    {"parent": "minecraft:item/generated", "textures": {"layer0": f"stark_fusion:item/{name}"}})
         write_json(f"items/{name}.json",
@@ -625,6 +696,19 @@ def make_models():
     })
 
 
+def preview(path, scale=8, columns=12, gap=8):
+    """Every item and block texture the way it is in the game's folders, enlarged on one sheet."""
+    files = [os.path.join(TEX, kind, name) for kind in ("item", "block") for name in sorted(os.listdir(os.path.join(TEX, kind)))
+             if name.endswith(".png")]
+    cell = 16 * scale + gap
+    out = Image.new("RGBA", (columns * cell + gap, -(-len(files) // columns) * cell + gap), (70, 70, 70, 255))
+    for n, file in enumerate(files):
+        with Image.open(file) as img:
+            icon = img.convert("RGBA").crop((0, 0, 16, 16)).resize((16 * scale, 16 * scale), Image.NEAREST)
+        out.alpha_composite(icon, (gap + n % columns * cell, gap + n // columns * cell))
+    out.save(path)
+
+
 if __name__ == "__main__":
     make_items()
     make_fabricator()
@@ -633,3 +717,5 @@ if __name__ == "__main__":
     make_workbench()
     make_models()
     print("textures written to", os.path.abspath(TEX))
+    if "--preview" in sys.argv:
+        preview(sys.argv[sys.argv.index("--preview") + 1])

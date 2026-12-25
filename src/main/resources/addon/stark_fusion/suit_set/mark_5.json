@@ -1,0 +1,80 @@
+{
+  "armor_material": {
+    "durability": 25,
+    "defense": {
+      "helmet": 2,
+      "chestplate": 5,
+      "leggings": 4,
+      "boots": 2,
+      "body": 5
+    },
+    "enchantment_value": 10,
+    "equip_sound": "minecraft:item.armor.equip_iron",
+    "toughness": 0.0,
+    "knockback_resistance": 0.0,
+    "repair_items": "#stark_fusion:repairs_mark_suit"
+  },
+  "tab": "minecraft:combat",
+  "slots": {
+    "helmet": {
+      "components": {
+        "palladium:render_layers": {
+          "head": [
+            "stark_fusion:suit/mark_5_helmet_primary",
+            "stark_fusion:suit/mark_5_helmet_secondary",
+            "stark_fusion:suit/mark_5_helmet_detail",
+            "stark_fusion:suit/mark_5_helmet_glow"
+          ]
+        },
+        "palladium:openable": {
+          "animation": "palladium:toggle_helmet",
+          "opening_sound": "stark_fusion:suit.helmet_open",
+          "closing_sound": "stark_fusion:suit.helmet_close",
+          "time": 8
+        }
+      }
+    },
+    "chestplate": {
+      "components": {
+        "stark_fusion:suit_battery": {},
+        "stark_fusion:suit_modules": [
+          "repulsor",
+          "laser"
+        ],
+        "stark_fusion:module_capacity": 4,
+        "palladium:render_layers": {
+          "chest": [
+            "stark_fusion:suit/mark_5_chestplate_primary",
+            "stark_fusion:suit/mark_5_chestplate_secondary",
+            "stark_fusion:suit/mark_5_chestplate_detail",
+            "stark_fusion:suit/mark_5_chestplate_glow"
+          ]
+        }
+      }
+    },
+    "leggings": {
+      "components": {
+        "palladium:render_layers": {
+          "legs": [
+            "stark_fusion:suit/mark_5_leggings_primary",
+            "stark_fusion:suit/mark_5_leggings_secondary",
+            "stark_fusion:suit/mark_5_leggings_detail",
+            "stark_fusion:suit/mark_5_leggings_glow"
+          ]
+        }
+      }
+    },
+    "boots": {
+      "components": {
+        "palladium:render_layers": {
+          "feet": [
+            "stark_fusion:suit/mark_5_boots_primary",
+            "stark_fusion:suit/mark_5_boots_secondary",
+            "stark_fusion:suit/mark_5_boots_detail",
+            "stark_fusion:suit/mark_5_boots_glow"
+          ]
+        }
+      }
+    }
+  }
+}

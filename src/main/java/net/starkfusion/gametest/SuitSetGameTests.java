@@ -49,6 +49,7 @@ import net.starkfusion.power.IcingTracker;
 import net.starkfusion.power.ReactorResolver;
 import net.starkfusion.power.RerouteAbility;
 import net.starkfusion.power.SuitPowerTicker;
+import net.starkfusion.power.SuitStyles;
 import net.starkfusion.power.SuitMoLangQueries;
 import net.starkfusion.recipe.FabricatingRecipe;
 import net.starkfusion.recipe.FabricatorInput;
@@ -154,7 +155,7 @@ public final class SuitSetGameTests {
     }
 
     private static void everyMarkGrantsItsPower(GameTestHelper helper) {
-        for (String mark : List.of("mark_1", "mark_2", "mark_3", "mark_6")) {
+        for (String mark : SuitStyles.MARKS) {
             Player player = helper.makeMockPlayer(GameType.SURVIVAL);
             wearSet(helper, player, mark);
             check(helper, hasPower(player, mark), "full " + mark + " set should grant stark_fusion:suit/" + mark);
@@ -173,7 +174,7 @@ public final class SuitSetGameTests {
     }
 
     private static void markChestplatesCarryABattery(GameTestHelper helper) {
-        for (String mark : List.of("mark_1", "mark_2", "mark_3", "mark_6")) {
+        for (String mark : SuitStyles.MARKS) {
             ItemStack chest = new ItemStack(piece(helper, mark, "chestplate"));
             check(helper, SuitBattery.EMPTY.equals(chest.get(SFDataComponents.SUIT_BATTERY.get())),
                 mark + " chestplate should start with an empty suit battery, got " + chest.get(SFDataComponents.SUIT_BATTERY.get()));
@@ -291,7 +292,7 @@ public final class SuitSetGameTests {
 
     private static void palladiumContentLoads(GameTestHelper helper) {
         for (String recipe : List.of("fabricating/mark_1_chestplate", "fabricating/mark_2_chestplate", "fabricating/mark_3_chestplate",
-            "fabricating/mark_6_chestplate",             "arc_reactor_mk1", "fabricating/arc_reactor_mk2", "fabricator", "palladium_core", "charging_bench", "palladium_ingot_from_smelting_palladium_ore", "palladium_nugget")) {
+            "fabricating/mark_5_case", "fabricating/mark_6_chestplate", "arc_reactor_mk1", "fabricating/arc_reactor_mk2", "fabricator", "palladium_core", "charging_bench", "palladium_ingot_from_smelting_palladium_ore", "palladium_nugget")) {
             check(helper, helper.getLevel().getServer().getRecipeManager()
                     .byKey(ResourceKey.create(Registries.RECIPE, StarkFusion.id(recipe))).isPresent(),
                 "recipe stark_fusion:" + recipe + " did not load");
@@ -435,7 +436,7 @@ public final class SuitSetGameTests {
         checkOpen(helper, query, 0.0F, "on a bare armor stand");
         stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         checkOpen(helper, query, 0.0F, "with an iron helmet");
-        for (String mark : List.of("mark_2", "mark_3", "mark_6")) {
+        for (String mark : List.of("mark_2", "mark_3", "mark_5", "mark_6")) {
             ItemStack helmet = new ItemStack(piece(helper, mark, "helmet"));
             stand.setItemSlot(EquipmentSlot.HEAD, helmet);
             checkOpen(helper, query, 0.0F, "with a closed " + mark + " helmet on a stand");

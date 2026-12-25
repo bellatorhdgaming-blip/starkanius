@@ -1,0 +1,14 @@
+{
+  "type": "palladium:render_layer",
+  "model_layer": "stark_fusion:suit/mark_5_leggings#main",
+  "shrink_player_parts": [
+    "left_pants",
+    "right_pants"
+  ],
+  "texture": "stark_fusion:textures/entity/suit/mark_5_primary.png",
+  "tint": {
+    "type": "stark_fusion:suit_paint",
+    "channel": "primary",
+    "default": "#D9DFE9"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "palladium:render_layer",
+  "model_layer": {
+    "wide": "stark_fusion:suit/mark_5_chestplate#main",
+    "slim": "stark_fusion:suit/mark_5_chestplate_slim#main"
+  },
+  "shrink_player_parts": [
+    "jacket",
+    "left_sleeve",
+    "right_sleeve"
+  ],
+  "texture": "stark_fusion:textures/entity/suit/mark_5_primary.png",
+  "tint": {
+    "type": "stark_fusion:suit_paint",
+    "channel": "primary",
+    "default": "#D9DFE9"
+  }
+}

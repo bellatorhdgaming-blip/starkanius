@@ -27,6 +27,9 @@ public final class SFSounds {
     /** A module goes into a chestplate in the suit workbench. */
     public static final Supplier<SoundEvent> SUIT_ATTACH = sound("suit.attach");
 
+    /** The Mark V case unfolds or folds up. */
+    public static final Supplier<SoundEvent> CASE_UNFOLD = sound("suit.case_unfold");
+
     public static final Supplier<SoundEvent> FABRICATOR_LOOP = sound("machine.fabricator_loop");
     public static final Supplier<SoundEvent> MACHINE_DONE = sound("machine.done");
     public static final Supplier<SoundEvent> REACTOR_START = sound("reactor.start");
