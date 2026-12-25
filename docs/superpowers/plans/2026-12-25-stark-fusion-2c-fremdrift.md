@@ -24,3 +24,15 @@ Task 3: byggeren a392297b9a9f51760 stoppet av kvoten midt i (ucommittet arbeid p
 Task 3: f280093 (144 JUnit, 208 GameTests, 70 py). Bildene er sett og godkjent. Drakten synker i gulvet i stedet for å foldes: godtatt.
 Ruling: påkledning for hånd av Mark II/III økes fra 60 til 100 ticks, plattformen beholder 90 (VI: 60 mot 50) — regelen er at riktig utstyr alltid er raskest, og armene trenger tid for å se bra ut — koster 2 s ekstra uten plattform. Tas i fikserunden.
 Gjennomgang (sonnet + GPT) kjører på e1c3362..f280093, Task 4 bygges, base = neste fremdriftscommit.
+GPT-gjennomgang Task 3 (gpt-review-3.md), vurdert mot koden:
+- RETT 2: takeOff() må sjekke stays() også i selve overføringen (gått av, flyr, rir på siste tick = avbrutt).
+- RETT 4: isWhole() sjekkes ved start og ved overføringen, ikke bare hvert 20. tick.
+- RETT 5 (test): legg inn del i creative via ekte serverinteraksjon (gameMode.useItemOn); ingen dobling.
+- RETT 6: fordel helhetssjekken på tick etter posisjon.
+- AVVIST 3 (reservere ryggsekkplass): plassen sjekkes på nytt før flytting, det avbrytes uten tap; ekte reservasjon krever sperring av inventaret.
+- AVVIST 1 (krasj mellom lagring av spiller og chunk): gjelder all Minecraft-lagring, også kister. Nevnes i plan 2-notatene.
+Venter på sonnet (ae328e4f01a01c37a) og Task 4 (adf9cf21a255bdc75). Så én fikserunde, inkl. 100 ticks for hånd.
+Sonnet-gjennomgang Task 3: godkjent, 0 kritiske/viktige. Til fikserunden (task-3-review.md): RETT 1 (økten avsluttes når chunken slutter å ticke / spilleren er borte; stop() avbryter bare egen avkledning), RETT 2 (snik-uttak med noe i venstre hånd, no_power-teksten nevner tomme hender), RETT 3 (svake tester). Punkt 4 (små allokeringer): bare hvis enkelt.
+Fikserunden starter når Task 4 (adf9cf21a255bdc75) er ferdig.
+Task 4: f7224b9 (159 JUnit, 230 GameTests). Godtatt: Mark V har ikke flyging og lander derfor ikke; sveving 20 FE erstatter flykostnaden; stupets lengde = falldistanse uten 2 000 FE.
+Gjennomgang (sonnet + GPT) av 2bd05fd..f7224b9 og fikserunde Task 3 (byggeren a392297b9a9f51760) kjører.
