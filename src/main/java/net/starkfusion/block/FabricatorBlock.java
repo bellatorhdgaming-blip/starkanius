@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.starkfusion.client.MachineSounds;
 import org.jspecify.annotations.Nullable;
 
 public class FabricatorBlock extends BaseEntityBlock {
@@ -52,7 +53,7 @@ public class FabricatorBlock extends BaseEntityBlock {
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         if (level.isClientSide()) {
-            return null;
+            return createTickerHelper(type, SFBlocks.FABRICATOR_ENTITY.get(), (l, pos, s, fabricator) -> MachineSounds.tick(fabricator));
         }
         return createTickerHelper(type, SFBlocks.FABRICATOR_ENTITY.get(),
             (l, pos, s, fabricator) -> FabricatorBlockEntity.serverTick((net.minecraft.server.level.ServerLevel) l, pos, s, fabricator));

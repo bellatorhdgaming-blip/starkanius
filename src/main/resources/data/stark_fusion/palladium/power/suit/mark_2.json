@@ -20,7 +20,7 @@
   "abilities": {
     "flight": {
       "type": "palladium:flight",
-      "flight_type": "palladium:propelled",
+      "flight_type": "stark_fusion:suit_flight",
       "properties": {
         "title": {
           "translate": "palladium.ability.stark_fusion.suit.flight"

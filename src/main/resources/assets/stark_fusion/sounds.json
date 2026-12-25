@@ -1,20 +1,191 @@
 {
+  "flight.land": {
+    "subtitle": "subtitles.stark_fusion.flight.land",
+    "sounds": [
+      "stark_fusion:flight/land"
+    ]
+  },
+  "flight.loop": {
+    "subtitle": "subtitles.stark_fusion.flight.loop",
+    "sounds": [
+      {
+        "name": "stark_fusion:flight/loop",
+        "volume": 0.6
+      }
+    ]
+  },
+  "flight.start": {
+    "subtitle": "subtitles.stark_fusion.flight.start",
+    "sounds": [
+      "stark_fusion:flight/start"
+    ]
+  },
+  "hulkbuster.step": {
+    "subtitle": "subtitles.stark_fusion.hulkbuster.step",
+    "sounds": [
+      "stark_fusion:hulkbuster/step"
+    ]
+  },
+  "jarvis.critical": {
+    "subtitle": "subtitles.stark_fusion.jarvis.critical",
+    "sounds": [
+      "stark_fusion:jarvis/critical"
+    ]
+  },
   "jarvis.notice": {
     "subtitle": "subtitles.stark_fusion.jarvis.notice",
     "sounds": [
-      {
-        "name": "minecraft:block.note_block.chime",
-        "type": "event"
-      }
+      "stark_fusion:jarvis/notice"
     ]
   },
   "jarvis.warning": {
     "subtitle": "subtitles.stark_fusion.jarvis.warning",
     "sounds": [
-      {
-        "name": "minecraft:block.note_block.bit",
-        "type": "event"
-      }
+      "stark_fusion:jarvis/warning"
+    ]
+  },
+  "machine.accelerator_loop": {
+    "subtitle": "subtitles.stark_fusion.machine.accelerator_loop",
+    "sounds": [
+      "stark_fusion:machine/accelerator_loop"
+    ]
+  },
+  "machine.done": {
+    "subtitle": "subtitles.stark_fusion.machine.done",
+    "sounds": [
+      "stark_fusion:machine/done"
+    ]
+  },
+  "machine.fabricator_loop": {
+    "subtitle": "subtitles.stark_fusion.machine.fabricator_loop",
+    "sounds": [
+      "stark_fusion:machine/fabricator_loop"
+    ]
+  },
+  "nano.form": {
+    "subtitle": "subtitles.stark_fusion.nano.form",
+    "sounds": [
+      "stark_fusion:nano/form"
+    ]
+  },
+  "nano.weapon": {
+    "subtitle": "subtitles.stark_fusion.nano.weapon",
+    "sounds": [
+      "stark_fusion:nano/weapon"
+    ]
+  },
+  "reactor.loop": {
+    "subtitle": "subtitles.stark_fusion.reactor.loop",
+    "sounds": [
+      "stark_fusion:reactor/loop"
+    ]
+  },
+  "reactor.overload": {
+    "subtitle": "subtitles.stark_fusion.reactor.overload",
+    "sounds": [
+      "stark_fusion:reactor/overload"
+    ]
+  },
+  "reactor.start": {
+    "subtitle": "subtitles.stark_fusion.reactor.start",
+    "sounds": [
+      "stark_fusion:reactor/start"
+    ]
+  },
+  "reactor.stop": {
+    "subtitle": "subtitles.stark_fusion.reactor.stop",
+    "sounds": [
+      "stark_fusion:reactor/stop"
+    ]
+  },
+  "reactor.unstable_loop": {
+    "subtitle": "subtitles.stark_fusion.reactor.unstable_loop",
+    "sounds": [
+      "stark_fusion:reactor/unstable_loop"
+    ]
+  },
+  "suit.attach": {
+    "subtitle": "subtitles.stark_fusion.suit.attach",
+    "sounds": [
+      "stark_fusion:suit/attach"
+    ]
+  },
+  "suit.case_unfold": {
+    "subtitle": "subtitles.stark_fusion.suit.case_unfold",
+    "sounds": [
+      "stark_fusion:suit/case_unfold"
+    ]
+  },
+  "suit.helmet_close": {
+    "subtitle": "subtitles.stark_fusion.suit.helmet_close",
+    "sounds": [
+      "stark_fusion:suit/helmet_close"
+    ]
+  },
+  "suit.helmet_open": {
+    "subtitle": "subtitles.stark_fusion.suit.helmet_open",
+    "sounds": [
+      "stark_fusion:suit/helmet_open"
+    ]
+  },
+  "suit.part_arrive": {
+    "subtitle": "subtitles.stark_fusion.suit.part_arrive",
+    "sounds": [
+      "stark_fusion:suit/part_arrive"
+    ]
+  },
+  "veronica.land": {
+    "subtitle": "subtitles.stark_fusion.veronica.land",
+    "sounds": [
+      "stark_fusion:veronica/land"
+    ]
+  },
+  "vision.density": {
+    "subtitle": "subtitles.stark_fusion.vision.density",
+    "sounds": [
+      "stark_fusion:vision/density"
+    ]
+  },
+  "vision.transfer": {
+    "subtitle": "subtitles.stark_fusion.vision.transfer",
+    "sounds": [
+      "stark_fusion:vision/transfer"
+    ]
+  },
+  "weapon.flamethrower_loop": {
+    "subtitle": "subtitles.stark_fusion.weapon.flamethrower_loop",
+    "sounds": [
+      "stark_fusion:weapon/flamethrower_loop"
+    ]
+  },
+  "weapon.laser_loop": {
+    "subtitle": "subtitles.stark_fusion.weapon.laser_loop",
+    "sounds": [
+      "stark_fusion:weapon/laser_loop"
+    ]
+  },
+  "weapon.missile": {
+    "subtitle": "subtitles.stark_fusion.weapon.missile",
+    "sounds": [
+      "stark_fusion:weapon/missile"
+    ]
+  },
+  "weapon.repulsor": {
+    "subtitle": "subtitles.stark_fusion.weapon.repulsor",
+    "sounds": [
+      "stark_fusion:weapon/repulsor"
+    ]
+  },
+  "weapon.unibeam": {
+    "subtitle": "subtitles.stark_fusion.weapon.unibeam",
+    "sounds": [
+      "stark_fusion:weapon/unibeam"
+    ]
+  },
+  "weapon.unibeam_charge": {
+    "subtitle": "subtitles.stark_fusion.weapon.unibeam_charge",
+    "sounds": [
+      "stark_fusion:weapon/unibeam_charge"
     ]
   }
 }

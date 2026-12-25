@@ -28,8 +28,8 @@
         },
         "palladium:openable": {
           "animation": "palladium:toggle_helmet",
-          "opening_sound": "minecraft:block.piston.contract",
-          "closing_sound": "minecraft:block.piston.extend",
+          "opening_sound": "stark_fusion:suit.helmet_open",
+          "closing_sound": "stark_fusion:suit.helmet_close",
           "time": 8
         }
       }

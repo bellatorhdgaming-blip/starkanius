@@ -3,16 +3,24 @@ package net.starkfusion.block;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -23,6 +31,8 @@ import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.starkfusion.SFSounds;
+import net.starkfusion.logic.RunningLatch;
 import net.starkfusion.recipe.FabricatingRecipe;
 import net.starkfusion.recipe.FabricatorInput;
 import net.starkfusion.recipe.SFRecipeSerializers;
@@ -33,7 +43,7 @@ import net.starkfusion.recipe.SFRecipeSerializers;
  * keeps its progress; if the matching recipe changes or disappears the progress starts over. When the progress reaches
  * the recipe time, each input slot shrinks by exactly what the recipe takes from it and the result goes to the output.
  */
-public class FabricatorBlockEntity extends BaseContainerBlockEntity {
+public class FabricatorBlockEntity extends BaseContainerBlockEntity implements RunningMachine {
     public static final int BUFFER_CAPACITY = 100_000;
     public static final int MAX_RECEIVE = 2_000;
     public static final int INPUT_SLOTS = FabricatorInput.SLOTS;
@@ -82,6 +92,7 @@ public class FabricatorBlockEntity extends BaseContainerBlockEntity {
             setChanged();
         }
     };
+    private final RunningLatch latch = new RunningLatch();
     private int progress;
     private int total;
     private Identifier currentRecipe;
@@ -140,7 +151,34 @@ public class FabricatorBlockEntity extends BaseContainerBlockEntity {
     }
 
     public static void serverTick(ServerLevel level, BlockPos pos, BlockState state, FabricatorBlockEntity fabricator) {
-        fabricator.work(level);
+        boolean worked = fabricator.work(level);
+        if (fabricator.latch.update(worked) != RunningLatch.Change.NONE) {
+            fabricator.setChanged();
+            level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    @Override
+    public boolean isRunning() {
+        return latch.running();
+    }
+
+    @Override
+    public SoundEvent loopSound() {
+        return SFSounds.FABRICATOR_LOOP.get();
+    }
+
+    /** Clients only need to know whether it runs, for the sound; the menu syncs the rest. */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        tag.putBoolean("Running", latch.running());
+        return tag;
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     private FabricatorInput input() {
@@ -160,13 +198,14 @@ public class FabricatorBlockEntity extends BaseContainerBlockEntity {
         }
     }
 
-    private void work(ServerLevel level) {
+    /** One tick of work; false when there is nothing to make, no room for it or too little FE. */
+    private boolean work(ServerLevel level) {
         FabricatorInput input = input();
         RecipeHolder<FabricatingRecipe> holder = level.recipeAccess()
             .getRecipeFor(SFRecipeSerializers.FABRICATING_TYPE.get(), input, level).orElse(null);
         if (holder == null) {
             restart();
-            return;
+            return false;
         }
         FabricatingRecipe recipe = holder.value();
         Identifier id = holder.id().identifier();
@@ -179,21 +218,22 @@ public class FabricatorBlockEntity extends BaseContainerBlockEntity {
         ItemStack output = inventory.list().get(OUTPUT_SLOT);
         if (!output.isEmpty() && !(ItemStack.isSameItemSameComponents(output, result)
             && output.getCount() + result.getCount() <= output.getMaxStackSize())) {
-            return;
+            return false;
         }
         int cost = (recipe.energy() + recipe.time() - 1) / recipe.time();
         if (energy.getAmountAsInt() < cost) {
-            return;
+            return false;
         }
         energy.set(energy.getAmountAsInt() - cost);
         progress++;
         if (progress >= recipe.time()) {
-            finish(recipe, input, result);
+            finish(level, recipe, input, result);
         }
         setChanged();
+        return true;
     }
 
-    private void finish(FabricatingRecipe recipe, FabricatorInput input, ItemStack result) {
+    private void finish(ServerLevel level, FabricatingRecipe recipe, FabricatorInput input, ItemStack result) {
         int[][] take = recipe.take(input);
         if (take == null) {
             restart();
@@ -216,6 +256,7 @@ public class FabricatorBlockEntity extends BaseContainerBlockEntity {
         }
         progress = 0;
         currentRecipe = null;
+        level.playSound(null, worldPosition, SFSounds.MACHINE_DONE.get(), SoundSource.BLOCKS, 0.6F, 1.0F);
     }
 
     @Override
@@ -226,6 +267,7 @@ public class FabricatorBlockEntity extends BaseContainerBlockEntity {
         inventory.replace(loaded);
         energy.deserialize(input);
         progress = input.getIntOr("Progress", 0);
+        latch.restore(input.getBooleanOr("Running", false));
         currentRecipe = input.getStringOr("Recipe", "").isEmpty() ? null : Identifier.tryParse(input.getStringOr("Recipe", ""));
     }
 
@@ -235,6 +277,7 @@ public class FabricatorBlockEntity extends BaseContainerBlockEntity {
         ContainerHelper.saveAllItems(output, inventory.list());
         energy.serialize(output);
         output.putInt("Progress", progress);
+        output.putBoolean("Running", latch.running());
         if (currentRecipe != null) {
             output.putString("Recipe", currentRecipe.toString());
         }

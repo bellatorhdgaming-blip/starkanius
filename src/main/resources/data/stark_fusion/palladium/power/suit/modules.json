@@ -46,6 +46,10 @@
         {
           "type": "stark_fusion:drain_suit_power",
           "amount": 2000
+        },
+        {
+          "type": "palladium:play_sound",
+          "sound": "stark_fusion:weapon.repulsor"
         }
       ],
       "properties": {
@@ -103,6 +107,10 @@
         {
           "type": "stark_fusion:drain_suit_power",
           "amount": 10000
+        },
+        {
+          "type": "palladium:play_sound",
+          "sound": "stark_fusion:weapon.unibeam"
         }
       ],
       "properties": {
@@ -173,6 +181,26 @@
         }
       }
     },
+    "laser_sound": {
+      "type": "palladium:play_sound",
+      "sound": "stark_fusion:weapon.laser_loop",
+      "volume": 0.7,
+      "looping": true,
+      "properties": {
+        "hidden_in_gui": true,
+        "hidden_in_bar": true
+      },
+      "state": {
+        "unlocking": {
+          "type": "stark_fusion:has_module",
+          "module": "laser"
+        },
+        "enabling": {
+          "type": "palladium:ability_enabled",
+          "ability": "laser"
+        }
+      }
+    },
     "flamethrower": {
       "type": "palladium:beam",
       "beam_renderer": "stark_fusion:flamethrower",
@@ -228,6 +256,26 @@
         }
       }
     },
+    "flamethrower_sound": {
+      "type": "palladium:play_sound",
+      "sound": "stark_fusion:weapon.flamethrower_loop",
+      "volume": 0.7,
+      "looping": true,
+      "properties": {
+        "hidden_in_gui": true,
+        "hidden_in_bar": true
+      },
+      "state": {
+        "unlocking": {
+          "type": "stark_fusion:has_module",
+          "module": "flamethrower"
+        },
+        "enabling": {
+          "type": "palladium:ability_enabled",
+          "ability": "flamethrower"
+        }
+      }
+    },
     "rocket_booster": {
       "type": "palladium:action",
       "first_tick_action": [
@@ -238,6 +286,10 @@
         {
           "type": "stark_fusion:launch",
           "velocity": 1.2
+        },
+        {
+          "type": "palladium:play_sound",
+          "sound": "stark_fusion:weapon.missile"
         }
       ],
       "properties": {

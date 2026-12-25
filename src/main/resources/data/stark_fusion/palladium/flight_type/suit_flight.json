@@ -1,0 +1,8 @@
+{
+  "type": "palladium:flight",
+  "sound": "stark_fusion:flight.loop",
+  "propelled_sound": "stark_fusion:flight.loop",
+  "propelled_start_sound": "stark_fusion:flight.start",
+  "speed": 1.0,
+  "sprint_speed": 3.0
+}

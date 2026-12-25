@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Util;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -17,7 +16,6 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.starkfusion.SFSounds;
 import net.starkfusion.StarkFusion;
-import net.starkfusion.logic.JarvisAlert;
 import net.starkfusion.network.JarvisAlertPayload;
 import net.starkfusion.power.JarvisAlerts;
 import net.starkfusion.power.SuitPowerTicker;
@@ -66,19 +64,12 @@ public final class JarvisMessages {
         if (current == null && !QUEUE.isEmpty()) {
             current = QUEUE.poll();
             shownAt = now;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(sound(current.alert()), 1.0F));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SFSounds.forAlert(current.alert()), 1.0F));
         }
     }
 
     public static Component text(JarvisAlertPayload alert) {
         return Component.translatable("jarvis.stark_fusion." + alert.alert().name().toLowerCase(Locale.ROOT), alert.percent());
-    }
-
-    private static SoundEvent sound(JarvisAlert alert) {
-        return switch (alert) {
-            case POWER_CRITICAL_5, BACKUP_POWER, ICING, TOXICITY_STAGE -> SFSounds.JARVIS_WARNING.get();
-            default -> SFSounds.JARVIS_NOTICE.get();
-        };
     }
 
     private static void clear() {

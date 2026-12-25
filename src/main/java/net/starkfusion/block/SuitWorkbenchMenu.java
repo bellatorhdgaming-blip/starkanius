@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -13,6 +15,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.starkfusion.SFSounds;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitModules;
 import net.starkfusion.component.SuitPaint;
@@ -170,7 +174,7 @@ public class SuitWorkbenchMenu extends AbstractContainerMenu {
             return true;
         }
         if (id == INSTALL) {
-            install();
+            install(player);
         } else if (id < PAINT) {
             remove(player, id - REMOVE);
         } else if (id < STYLE) {
@@ -181,7 +185,7 @@ public class SuitWorkbenchMenu extends AbstractContainerMenu {
         return true;
     }
 
-    private void install() {
+    private void install(Player player) {
         ItemStack chest = chest();
         ItemStack moduleStack = bench.getItem(SuitWorkbenchBlockEntity.MODULE);
         if (chest.isEmpty() || !(moduleStack.getItem() instanceof SuitModuleItem item)) {
@@ -197,6 +201,8 @@ public class SuitWorkbenchMenu extends AbstractContainerMenu {
         updated.set(SFDataComponents.SUIT_MODULES.get(), new SuitModules(next));
         bench.setItem(SuitWorkbenchBlockEntity.CHEST, updated);
         bench.removeItem(SuitWorkbenchBlockEntity.MODULE, 1);
+        BlockPos pos = bench instanceof BlockEntity entity ? entity.getBlockPos() : player.blockPosition();
+        player.level().playSound(null, pos, SFSounds.SUIT_ATTACH.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 
     private void remove(Player player, int index) {
