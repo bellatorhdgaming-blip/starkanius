@@ -1,4 +1,4 @@
-package net.starkfusion.client;
+package net.starkfusion.power;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

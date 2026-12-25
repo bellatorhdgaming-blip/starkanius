@@ -14,7 +14,9 @@ Every suit is a list of boxes on the player's bones (Bedrock geometry, which Pal
 Each box is painted by a style function that gets the 3D position of every texel, so a stripe or a faceplate lines
 up across boxes. The texture stays at 1 texel per model unit, the same density as vanilla armor.
 
-The redesigned pieces (so far the Mark III helmet) slant plates by rotating a box, and paint their plates with the
+The redesigned suits are Stark Fusion's own designs, each with a codename, a silhouette and colours of its own:
+  mark_3 "Vokter"  a knight's harness in petrol and bone, louvred visor, and a tall amber lantern slit in the chest.
+They slant plates by rotating a box, and paint their plates with the
 three neutral steps of RAMP instead of a shaded key colour. A part that moves is a bone of its own (SUB_BONES), turned
 by a MoLang expression in the render layers (OVERRIDES).
 """
@@ -37,7 +39,18 @@ PIVOTS = {
     "right_leg": (-1.9, 12, 0), "left_leg": (1.9, 12, 0),
 }
 # Moving part -> (parent bone, pivot).
-SUB_BONES = {"visor": ("head", (0, 30, -4))}
+SUB_BONES = {"visor": ("head", (0, 30, -4)),
+             # Hinges for back flaps. Nothing turns them yet.
+             "right_flap": ("body", (-2, 22, 2)), "left_flap": ("body", (2, 22, 2))}
+# Heights where one piece takes over from another. Every suit covers the player right up to them with an upright box,
+# so pieces of different suits can be mixed without a gap.
+JOINTS = {"neck": 24, "waist": 12, "wrist": 12, "ankle": 5}
+# Poses for previews and tests: bone -> the part's x, y and z rotation in degrees, as the game sets them.
+POSES = {
+    "arms_forward": {"right_arm": (-90, 0, 0), "left_arm": (-90, 0, 0)},
+    "arms_out": {"right_arm": (0, 0, 90), "left_arm": (0, 0, -90)},
+    "walk": {"right_arm": (-40, 0, 0), "left_arm": (40, 0, 0), "right_leg": (40, 0, 0), "left_leg": (-40, 0, 0)},
+}
 # Ticks the mask of an openable helmet takes to open.
 OPEN_TICKS = {"mark_3": 8}
 
@@ -86,10 +99,11 @@ def shade(c, f):
 class Cube:
     """A box. `rotation` is in degrees around `pivot`, with the axes and signs of a Bedrock cube."""
 
-    def __init__(self, bone, origin, size, inflate, part, pivot=None, rotation=(0, 0, 0)):
+    def __init__(self, bone, origin, size, inflate, part, pivot=None, rotation=(0, 0, 0), flip=False):
         self.bone, self.origin, self.size, self.inflate, self.part = bone, origin, size, inflate, part
         self.pivot = pivot if pivot is not None else tuple(o + s / 2 for o, s in zip(origin, size))
         self.rotation = rotation
+        self.flip = flip  # the left one of a pair, painted as a mirror image
         self.uv = None
 
     def box(self, grow=0.0):
@@ -138,14 +152,17 @@ def rotate(point, pivot, degrees):
     return pivot[0] + x, pivot[1] - y, pivot[2] + z
 
 
-def place(cube, point, opened):
-    """Where a point of the box ends up, with the mask `opened` from 0 to 1."""
+def place(cube, point, opened, pose=None):
+    """Where a point of the box ends up, with the mask `opened` from 0 to 1 and the player's parts turned by `pose`."""
     if any(cube.rotation):
         point = rotate(point, cube.pivot, cube.rotation)
     if cube.bone == "visor":
         px, py, pz = SUB_BONES["visor"][1]
         x, y, z = rotate(point, (px, py, pz), (visor_value("x_rot", 0, opened), 0, 0))
         point = x, y - visor_value("y", 0, opened), z + visor_value("z", 0, opened)
+    bone = SUB_BONES.get(cube.bone, (cube.bone,))[0]
+    if pose and bone in pose:
+        point = rotate(point, PIVOTS[bone], pose[bone])
     return point
 
 
@@ -210,29 +227,67 @@ def mark3_helmet():
     ]
 
 
+def pair(cubes, bone, origin, size, inflate, part, pivot=None, rotation=(0, 0, 0)):
+    """The box on the right side of the player, and its mirror image on the left."""
+    a, b, c = rotation
+    right = Cube(bone, origin, size, inflate, part, pivot, rotation)
+    (px, py, pz) = right.pivot
+    cubes.append(right)
+    cubes.append(Cube(bone.replace("right", "left"), mirror_x(origin, size), size, inflate, part, (-px, py, pz),
+                      (a, -b, -c), flip=True))
+
+
+def slim_arms(cubes):
+    """The same chestplate for slim arms: arm boxes lose the outermost pixel of their width, thin plates move in."""
+    result = []
+    for c in cubes:
+        if not c.bone.endswith("_arm"):
+            result.append(c)
+            continue
+        (x, y, z), (w, h, d), (px, py, pz) = c.origin, c.size, c.pivot
+        narrow, side = w > 2, 1 if c.bone == "right_arm" else -1
+        moved = x if narrow and side < 0 else x + side
+        result.append(Cube(c.bone, (moved, y, z), (w - narrow, h, d), c.inflate, c.part, (px + side, py, pz),
+                           c.rotation, c.flip))
+    return result
+
+
 def mark3_geometry():
-    """The redesigned helmet; the other pieces keep the first design until they are rebuilt."""
-    slots = box_geometry(False)
-    slots["helmet"] = mark3_helmet()
-    return slots
+    """Vokter: breastplates that meet in a ridge around the lantern, layered shoulders, bone-edged gauntlets."""
+    ch, lg, bt = [], [], []
+    ch.append(Cube("body", (-4, 12, -2), (8, 12, 4), 0.25, "m3_torso"))
+    pair(ch, "body", (-4, 18, -3.3), (4, 5, 2), 0.0, "m3_breast", pivot=(0, 20, -3.3), rotation=(0, 12, 0))
+    ch.append(Cube("body", (-1.5, 17.4, -4.1), (3, 5, 1), 0.0, "m3_core"))
+    ch.append(Cube("body", (-3, 22.4, -2.9), (6, 1, 6), 0.1, "m3_collar"))
+    ch.append(Cube("body", (-3, 15.7, -2.95), (6, 2, 1), 0.0, "m3_belly", rotation=(-6, 0, 0)))
+    ch.append(Cube("body", (-2, 13.5, -2.8), (4, 2, 1), 0.0, "m3_belly2", rotation=(-6, 0, 0)))
+    ch.append(Cube("body", (-1, 13.4, 2.0), (2, 9, 1), 0.0, "m3_spine"))
+    pair(ch, "right_flap", (-4.1, 16.4, 2.3), (3, 6, 1), 0.0, "m3_flap", pivot=(-1.1, 22, 2.3), rotation=(5, 8, 0))
+    pair(ch, "right_arm", (-8, 12, -2), (4, 12, 4), 0.25, "m3_sleeve")
+    pair(ch, "right_arm", (-8.9, 20.7, -3), (4, 4, 6), 0.0, "m3_pauldron", pivot=(-6.9, 23, 0), rotation=(0, 0, -12))
+    pair(ch, "right_arm", (-8.7, 18.8, -2.5), (4, 2, 5), 0.0, "m3_lame", pivot=(-5, 20, 0), rotation=(0, 0, -8))
+    pair(ch, "right_arm", (-8.8, 12.2, -2.5), (5, 5, 5), 0.0, "m3_gauntlet")
+    pair(ch, "right_arm", (-9.3, 13, -1.5), (1, 5, 3), 0.0, "m3_blade", rotation=(0, 0, 5))
+
+    lg.append(Cube("body", (-4, 12, -2), (8, 3, 4), 0.35, "m3_waist"))
+    lg.append(Cube("body", (-1, 12.4, -3), (2, 1, 1), 0.0, "m3_buckle"))
+    pair(lg, "right_leg", (-3.9, 0, -2), (4, 12, 4), 0.2, "m3_leg")
+    pair(lg, "right_leg", (-3.5, 7.4, -2.8), (3, 4, 1), 0.0, "m3_thigh", rotation=(4, 0, 0))
+    pair(lg, "right_leg", (-4.6, 7.2, -1.5), (1, 4, 3), 0.0, "m3_hip", rotation=(0, 0, 5))
+    pair(lg, "right_leg", (-3.5, 4.9, -3.2), (3, 3, 1), 0.0, "m3_knee", rotation=(-8, 0, 0))
+    pair(bt, "right_leg", (-3.9, 0, -2), (4, 5, 4), 0.45, "m3_boot")
+    pair(bt, "right_leg", (-3.4, 1.6, -3), (3, 3, 1), 0.0, "m3_shin", rotation=(-5, 0, 0))
+    pair(bt, "right_leg", (-3.9, -0.4, -3.9), (4, 2, 2), 0.0, "m3_toe")
+    return {"helmet": mark3_helmet(), "chestplate": ch, "leggings": lg, "boots": bt, "chestplate_slim": slim_arms(ch)}
 
 
-# mark -> function that returns its boxes per slot
+# mark -> function that returns its boxes per slot, and as chestplate_slim the chestplate for slim arms
 GEOMETRY = {"mark_1": lambda: box_geometry(True), "mark_2": lambda: box_geometry(False), "mark_3": mark3_geometry}
 
 
-def pack_suit(mark, slots):
-    if mark != "mark_3":
-        pack([c for cubes in slots.values() for c in cubes])
-        return
-    # Mark III's old pieces must keep their place in the texture, so they are packed around the helmet they came with.
-    old = box_geometry(False)
-    end = pack([c for cubes in old.values() for c in cubes])
-    for piece in slots:
-        if piece != "helmet":
-            for cube, was in zip(slots[piece], old[piece]):
-                cube.uv = was.uv
-    pack(slots["helmet"], end)
+def pack_suit(slots):
+    unique = {id(c): c for cubes in slots.values() for c in cubes}
+    pack(list(unique.values()))
 
 
 def pack(cubes, y=0):
@@ -266,7 +321,7 @@ def hash_xyz(x, y, z, salt):
 
 
 def style_modern(part, face, x, y, z, i, j, cols, rows, opened):
-    """Mark II and III (same armor, different paint): keys R/r main/seam, G/g accent, D undersuit."""
+    """Mark II, not redesigned yet: keys R/r main/seam, G/g accent, D undersuit."""
     if part == "helmet":
         if face == "front":
             if inr(x, -3, 3) and inr(y, 24.5, 30.5):
@@ -359,39 +414,93 @@ def style_modern(part, face, x, y, z, i, j, cols, rows, opened):
     return "D"
 
 
-# What the letters in HELMET_TEXELS paint: (layer, step of RAMP), or (detail, colour).
+# What the letters in TEXELS paint: (layer, step of RAMP), or (detail, colour).
 TEXEL_KEYS = {
     "+": ("primary", "light"), "R": ("primary", "mid"), "r": ("primary", "shadow"),
     "*": ("secondary", "light"), "G": ("secondary", "mid"), "g": ("secondary", "shadow"),
-    "K": ("detail", "#242832"), "J": ("detail", "#393e49"),
+    "K": ("detail", "#1c2027"), "J": ("detail", "#393e49"),
 }
-# The Mark III helmet drawn face by face, as each face is seen from outside. E is an eye and . a hole. A face that is
-# not listed is filled with the part's "rest" letter.
-HELMET_TEXELS = {
+# The redesigned suits drawn face by face, as each face is seen from outside. E is an eye, C the core, T a thruster and
+# . a hole. A face that is not listed is filled with the part's "rest" letter. The left one of a pair is mirrored, and a
+# box that is a pixel narrower on slim arms leaves out a column in the middle.
+TEXELS = {
     "m3_shell": {
-        "front": ["RRr++rRR", "RRRRRRRR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "RrRRRRrR"],
-        "top": ["RRrRRrRR"] * 7 + ["RRr++rRR"],
+        "front": ["RRrGGrRR", "RRRRRRRR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "RrRRRRrR"],
+        "top": ["RRrGGrRR"] * 7 + ["RRr**rRR"],
         "right": ["RRR+++RR", "RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "rrRRRRRR", "RRRRRRRR", "RRRrRRRR", "RRRrRRRR"],
         "left": ["RR+++RRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRrr", "RRRRRRRR", "RRRRrRRR", "RRRRrRRR"],
-        "back": ["RRrRRrRR", "RRrRRrRR", "RRrRRrRR", "RRRRRRRR", "rrrrrrrr", "RRRRRRRR", "RRRRRRRR", "KKKKKKKK"],
+        "back": ["RRrGGrRR", "RRrGGrRR", "RRrggrRR", "RRRRRRRR", "rrrrrrrr", "RRRRRRRR", "RRRRRRRR", "KKKKKKKK"],
         "rest": "K",
     },
     "m3_ear": {"right": ["rrr", "r*r", "rrr"], "left": ["rrr", "r*r", "rrr"], "rest": "r"},
     "m3_brow": {"front": ["G****G", "GGGGGG"], "top": ["GGGGGG"], "bottom": ["gggggg"], "back": "K", "rest": "G"},
     "m3_eyes": {"front": ["EEKKEE", "KKKKKK"], "rest": "K"},
-    "m3_center": {"front": [".GG.", "G**G", "GGGG", "gggg", "GGGG"], "top": [".GG."], "back": "K",
-                  "right": [".", "G", "G", "g", "G"], "left": [".", "G", "G", "g", "G"], "rest": "g"},
-    "m3_cheek": {"front": ["**", "GG", "GG", "gg"], "back": "K", "bottom": "g", "rest": "G"},
-    "m3_chin": {"front": ["GGGG", "gGGg"], "back": "K", "bottom": "g", "rest": "G"},
+    "m3_center": {"front": [".**.", "g**g", "g**g", "gGGg", "gGGg"], "top": [".GG."], "back": "K",
+                  "right": [".", "G", "g", "G", "g"], "left": [".", "G", "g", "G", "g"], "rest": "g"},
+    "m3_cheek": {"front": ["GG", "GG", "gg", "KK"], "back": "K", "bottom": "g", "rest": "G"},
+    "m3_chin": {"front": ["K**K", "gGGg"], "back": "K", "bottom": "g", "rest": "G"},
+    "m3_torso": {
+        "front": ["RRRRRRRR"] * 2 + ["KKKKKKKK"] * 4 + ["KKKKKKKK", "KJKKKKJK", "KKKKKKKK", "KJKKKKJK", "KKKKKKKK", "KKKKKKKK"],
+        "right": ["RRRR", "RRRR", "rRRr", "KKKK", "JJJJ", "KKKK", "JJJJ", "RRRR", "RRRR", "rRRr", "KKKK", "KKKK"],
+        "back": ["rRRRRRRr"] + ["KKKKKKKK"] * 6 + ["KJJKKJJK", "KKKKKKKK", "KJJKKJJK", "KKKKKKKK", "KKKKKKKK"],
+        "top": "R", "rest": "K"},
+    "m3_breast": {"front": ["R+++", "RRRR", "RRRR", "RRRr", "GGGg"], "right": ["R", "R", "R", "r", "g"], "top": "+",
+                  "bottom": "r", "back": "K", "rest": "r"},
+    "m3_core": {"front": ["gGg", "KTK", "KCK", "KTK", "gGg"], "top": "G", "back": "K", "bottom": "g", "rest": "g"},
+    "m3_collar": {"top": "K", "bottom": "K", "rest": "g"},
+    "m3_belly": {"front": ["RR++RR", "rRRRRr"], "bottom": "r", "back": "K", "rest": "R"},
+    "m3_belly2": {"front": ["RRRR", "rRRr"], "bottom": "r", "back": "K", "rest": "R"},
+    "m3_spine": {"back": ["GG", "gg", "GG", "gg", "GG", "gg", "GG", "gg", "GG"], "top": "G", "rest": "g"},
+    "m3_flap": {"back": ["R+R", "RRR", "RrR", "RrR", "RRR", "GGG"], "top": "R", "front": "K", "bottom": "g", "rest": "r"},
+    "m3_sleeve": {
+        "front": ["RRRR"] + ["KKKK"] * 4 + ["KRRK", "KJJK", "KKKK", "KJJK"] + ["KKKK"] * 3,
+        "back": ["RRRR"] + ["KKKK"] * 4 + ["KRRK", "KJJK", "KKKK", "KJJK"] + ["KKKK"] * 3,
+        "right": ["RRRR"] + ["KKKK"] * 4 + ["RRRR", "JJJJ", "KKKK", "JJJJ"] + ["KKKK"] * 3,
+        "top": "R", "bottom": ["KKKK", "KTTK", "KTTK", "KKKK"], "rest": "K"},
+    "m3_pauldron": {
+        "front": ["R++R", "RRRR", "RRRr", "GGGg"], "back": ["RRRR", "RRRR", "rRRR", "gGGG"],
+        "right": ["RR++RR", "RRRRRR", "RRRRRR", "GGGGGG"], "top": ["RRRR", "+RRR", "+RRR", "+RRR", "+RRR", "RRRR"],
+        "left": "r", "rest": "K"},
+    "m3_lame": {"front": ["RRRR", "rRRr"], "back": ["RRRR", "rRRr"], "right": ["RRRRR", "rrrrr"], "left": "r", "rest": "K"},
+    "m3_gauntlet": {
+        "front": ["GGGGg", "RRRRr", "R++Rr", "RRRRr", "rrrrr"], "back": ["gGGGG", "rRRRR", "rRRRR", "rRRRR", "rrrrr"],
+        "right": ["GGGGG", "RRRRR", "RRRRR", "RRRRR", "rrrrr"], "left": ["ggggg", "rRRRr", "rRRRr", "rRRRr", "rrrrr"],
+        "top": "g", "rest": "K"},
+    "m3_blade": {"right": ["G*G", "GGG", "GGG", "gGg", "gGg"], "top": "*", "rest": "g"},
+    "m3_waist": {
+        "front": ["JJJJJJJJ", "RRRKKRRR", "rRrKKrRr"], "back": ["JJJJJJJJ", "RRRrrRRR", "rRRrrRRr"],
+        "right": ["JJJJ", "RRRR", "rRRr"], "left": ["JJJJ", "RRRR", "rRRr"], "rest": "K"},
+    "m3_buckle": {"front": ["GG"], "top": "*", "rest": "g"},
+    "m3_leg": {
+        "front": ["RRRR"] * 5 + ["KKKK", "JJJJ", "KKKK"] + ["RRRR"] * 4,
+        "back": ["RRRR", "RRRR", "RRRR", "rRRr", "KKKK", "JJJJ", "KKKK", "JJJJ"] + ["RRRR"] * 4,
+        "right": ["RRRR", "RRRR", "RRRR", "RRRR", "rrrr", "KKKK", "JJJJ", "KKKK"] + ["RRRR"] * 4,
+        "left": ["rrrr"] * 5 + ["KKKK", "JJJJ", "KKKK"] + ["rrrr"] * 4, "rest": "K"},
+    "m3_thigh": {"front": ["R++", "RRR", "RRR", "GGG"], "top": "+", "bottom": "g", "back": "K", "rest": "r"},
+    "m3_hip": {"right": ["R+R", "RRR", "RRR", "GGG"], "top": "+", "bottom": "g", "rest": "r"},
+    "m3_knee": {"front": ["G*G", "GGG", "gGg"], "top": "*", "back": "K", "rest": "g"},
+    "m3_boot": {
+        "front": ["RRRR", "RRRR", "RRRR", "RRRR", "KKKK"], "back": ["GGGG", "RRRR", "RrrR", "RRRR", "KKKK"],
+        "right": ["GGGG", "RRRR", "RRRR", "rRRR", "KKKK"], "left": ["gggg", "rrrr", "rrrr", "rrrr", "KKKK"],
+        "top": "K", "bottom": ["KKKK", "KTTK", "KTTK", "KKKK"], "rest": "K"},
+    "m3_shin": {"front": ["R+R", "RRR", "RRR"], "top": "+", "bottom": "r", "back": "K", "rest": "r"},
+    "m3_toe": {"front": ["GGGG", "KKKK"], "top": ["RRRR", "RRRR"], "right": ["RG", "KK"], "left": ["GR", "KK"],
+               "rest": "K"},
 }
 
 
-def style_mark3(part, face, x, y, z, i, j, cols, rows, opened):
-    texels = HELMET_TEXELS.get(part)
-    if texels is None:
-        return style_modern(part, face, x, y, z, i, j, cols, rows, opened)
-    drawn = texels.get(face, texels["rest"])
-    letter = drawn if isinstance(drawn, str) else drawn[j][i]
+def drawn_key(cube, face, i, j):
+    """What TEXELS puts on a texel of the box: None for a hole, a palette letter, or a pair from TEXEL_KEYS."""
+    if cube.flip:
+        face = {"right": "left", "left": "right"}.get(face, face)
+        i = cube.faces()[face][3] - 1 - i
+    faces = TEXELS[cube.part]
+    drawn = faces.get(face, faces["rest"])
+    if isinstance(drawn, str):
+        letter = drawn
+    else:
+        cols, row = cube.faces()[face][3], drawn[j]
+        letter = row[i if i < cols // 2 else i + len(row) - cols]
     return None if letter == "." else TEXEL_KEYS.get(letter, letter)
 
 
@@ -453,8 +562,7 @@ PALETTES = {
                "C": "#79d2ff", "D": "#2b2b2d"},
     "mark_2": {"R": "#c3c9d2", "r": "#737a85", "G": "#949ca8", "g": "#626973", "D": "#3a3e45",
                "K": "#25272b", "W": "#e9eef4", "E": "#d2f8ff", "C": "#bff3ff", "T": "#9fe9ff"},
-    "mark_3": {"R": "#b0231b", "r": "#7a1510", "G": "#d9a632", "g": "#a77a1f", "D": "#2f2f33",
-               "K": "#222226", "W": "#d7dde4", "E": "#e2fcff", "C": "#b3f1ff", "T": "#ffd27a"},
+    "mark_3": {"R": "#1f6660", "G": "#d9ccab", "E": "#ffbe45", "C": "#fff4d2", "T": "#f2a43c"},
 }
 # Paint channel -> (keys on that layer, key whose colour / HEADROOM is the default tint). Every other key is detail.
 CHANNELS = {
@@ -462,7 +570,7 @@ CHANNELS = {
     "mark_2": {"primary": ("Rr", "R"), "secondary": ("Gg", "G"), "glow": ("ECT", "E")},
     "mark_3": {"primary": ("Rr", "R"), "secondary": ("Gg", "G"), "glow": ("ECT", "E")},
 }
-STYLES = {"mark_1": style_mark1, "mark_2": style_modern, "mark_3": style_mark3}
+STYLES = {"mark_1": style_mark1, "mark_2": style_modern}
 OPENABLE = {"mark_1": False, "mark_2": True, "mark_3": True}
 # Marks whose open helmet is a second texture with a hole for the face, instead of a mask that moves.
 OPEN_TEXTURE = {"mark_2"}
@@ -516,7 +624,7 @@ def paint(mark, slots, opened):
     """One texture per layer. A glow texel is also drawn on detail, so the glow layer always sits on a solid plate."""
     images = {layer: Image.new("RGBA", (TEX_SIZE, TEX_SIZE), (0, 0, 0, 0)) for layer in LAYERS}
     tints = {ch: default_tint(mark, ch) for ch in CHANNELS[mark]}
-    style = STYLES[mark]
+    style = STYLES.get(mark)
     for cubes in slots.values():
         for c in cubes:
             rects = c.uv_rects()
@@ -526,7 +634,8 @@ def paint(mark, slots, opened):
                 for j in range(rows):
                     for i in range(cols):
                         x, y, z = texel_center(fd, i, j)
-                        key = style(c.part, face, x, y, z, i, j, cols, rows, opened)
+                        key = (style(c.part, face, x, y, z, i, j, cols, rows, opened) if style
+                               else drawn_key(c, face, i, j))
                         if key is None:
                             continue
                         layer = layer_of(mark, key)
@@ -551,6 +660,12 @@ def write_json(path, data):
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2)
         fh.write("\n")
+
+
+def model_ref(slots, name, piece):
+    """The model layer id; a chestplate with a slim version gives Palladium one id per arm width."""
+    model = f"stark_fusion:suit/{name}#main"
+    return {"wide": model, "slim": f"stark_fusion:suit/{name}_slim#main"} if f"{piece}_slim" in slots else model
 
 
 def bone_json(name, cubes):
@@ -616,7 +731,7 @@ def clean_old(mark):
 def write_suit(mark):
     clean_old(mark)
     slots = GEOMETRY[mark]()
-    pack_suit(mark, slots)
+    pack_suit(slots)
     tex_dir = os.path.join(ASSETS, "textures", "entity", "suit")
     os.makedirs(tex_dir, exist_ok=True)
     for opened, prefix in ((False, mark), (True, f"{mark}_open")):
@@ -629,8 +744,10 @@ def write_suit(mark):
     for piece, cubes in slots.items():
         name = f"{mark}_{piece}"
         write_json(os.path.join(ASSETS, "palladium", "model_layers", "suit", f"{name}.json"), model_layer_json(cubes))
+        if piece not in SLOT_OF:
+            continue
         open_texture = mark in OPEN_TEXTURE and piece == "helmet"
-        common = {"model_layer": f"stark_fusion:suit/{name}#main", "shrink_player_parts": SHRINK[piece]}
+        common = {"model_layer": model_ref(slots, name, piece), "shrink_player_parts": SHRINK[piece]}
         for layer in LAYERS:
             data = {"type": "palladium:render_layer", **common, "texture": texture_ref(mark, layer, open_texture)}
             if layer == "glow":
@@ -673,6 +790,7 @@ LIGHT = {"front": 1.0, "back": 0.8, "right": 0.88, "left": 0.88, "top": 1.0, "bo
 PREVIEW_BACKGROUND = (228, 222, 204, 255)
 # A plain player head (hair, skin, eyes) to wear the helmets, so an open one shows what is inside it.
 PLAYER_FACE = ["HHHHHHHH", "HHHHHHHH", "HSSSSSSH", "SSSSSSSS", "SWBSSBWS", "SSSNNSSS", "SSMMMMSS", "SSSSSSSS"]
+BODY_SKIN = "#c69474"
 PLAYER_COLORS = {"H": "#4a3222", "S": "#c69474", "W": "#f4f4f4", "B": "#4a3a8a", "N": "#a87458", "M": "#8a5140"}
 
 
@@ -680,7 +798,18 @@ def subtract(a, b):
     return tuple(p - q for p, q in zip(a, b))
 
 
-def player_texel(face, i, j):
+def player(slim=False):
+    """The player inside the suit, so a gap in the armor shows as bare skin."""
+    arm, left = ((3, 12, 4), -7) if slim else ((4, 12, 4), -8)
+    boxes = [Cube("head", (-4, 24, -4), (8, 8, 8), 0.0, "player"), Cube("body", (-4, 12, -2), (8, 12, 4), 0.0, "skin")]
+    pair(boxes, "right_arm", (left, 12, -2), arm, 0.0, "skin")
+    pair(boxes, "right_leg", (-3.9, 0, -2), (4, 12, 4), 0.0, "skin")
+    return boxes
+
+
+def player_texel(part, face, i, j):
+    if part != "player":
+        return hexc(BODY_SKIN)
     if face == "front":
         return hexc(PLAYER_COLORS[PLAYER_FACE[j][i]])
     return hexc(PLAYER_COLORS["H" if face == "top" or (face != "bottom" and j < 5) else "S"])
@@ -702,20 +831,20 @@ def preview_textures(mark, slots, paint_override):
     return result
 
 
-def preview_faces(cubes, textures, opened):
+def preview_faces(cubes, textures, opened, pose=None):
     """(corner, U, V, cols, rows, normal, texel function) per visible face, in the suit's own space."""
     plates, glow = textures[opened > 0]
     for c in cubes:
         rects = c.uv_rects() if c.uv else None
         for face, (p0, u, v, cols, rows) in c.faces(grow=c.inflate).items():
-            corner = place(c, p0, opened)
-            u = subtract(place(c, tuple(a + b for a, b in zip(p0, u)), opened), corner)
-            v = subtract(place(c, tuple(a + b for a, b in zip(p0, v)), opened), corner)
-            origin = place(c, (0, 0, 0), opened)
-            normal = subtract(place(c, NORMALS[face], opened), origin)
+            corner = place(c, p0, opened, pose)
+            u = subtract(place(c, tuple(a + b for a, b in zip(p0, u)), opened, pose), corner)
+            v = subtract(place(c, tuple(a + b for a, b in zip(p0, v)), opened, pose), corner)
+            origin = place(c, (0, 0, 0), opened, pose)
+            normal = subtract(place(c, NORMALS[face], opened, pose), origin)
             if rects is None:
-                def texel(i, j, face=face):
-                    return player_texel(face, i, j), False
+                def texel(i, j, face=face, part=c.part):
+                    return player_texel(part, face, i, j), False
             else:
                 def texel(i, j, rect=rects[face]):
                     at = rect[0] + i, rect[1] + j
@@ -723,7 +852,8 @@ def preview_faces(cubes, textures, opened):
             yield corner, u, v, cols, rows, normal, texel
 
 
-def render(cubes, textures, yaw_deg, opened, scale=12, pitch_deg=12, width=26, bottom=-3, top=35):
+def render(cubes, textures, yaw_deg, opened, scale=12, pitch_deg=12, width=26, bottom=-3, top=35, pose=None,
+           slim=False):
     """Draws the boxes with a depth buffer, so plates that cut into each other come out as in the game."""
     a, p = math.radians(yaw_deg), math.radians(pitch_deg)
 
@@ -736,8 +866,7 @@ def render(cubes, textures, yaw_deg, opened, scale=12, pitch_deg=12, width=26, b
     w, h = int(round(width * scale)), int(round((top - bottom) * scale))
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     pixels, depths = img.load(), {}
-    head = Cube("head", (-4, 24, -4), (8, 8, 8), 0.0, "player")
-    for corner, u, v, cols, rows, normal, texel in preview_faces([head] + cubes, textures, opened):
+    for corner, u, v, cols, rows, normal, texel in preview_faces(player(slim) + cubes, textures, opened, pose):
         # The suits are drawn without backface culling, as Palladium's default render type does.
         (ox, oy, od), (ux, uy, ud), (vx, vy, vd) = project(corner), project(u), project(v)
         det = ux * vy - uy * vx
@@ -783,7 +912,7 @@ def helmet_sheet(mark, slots, paint_override, second_paint):
     """Closed from four sides, the mask at every quarter of the way, another paint, and the sizes seen in play."""
     textures = preview_textures(mark, slots, paint_override)
     other = preview_textures(mark, slots, second_paint)
-    helmet, everything = slots["helmet"], [c for cubes in slots.values() for c in cubes]
+    helmet, everything = slots["helmet"], worn(slots)
     close = {"scale": 20, "width": 21, "bottom": 19, "top": 36, "pitch_deg": 8}
     near = [c for c in everything if c.bone in ("head", "visor", "body")]
     steps = (0, 0.25, 0.5, 0.75, 1)
@@ -800,17 +929,49 @@ def helmet_sheet(mark, slots, paint_override, second_paint):
     ])
 
 
+def worn(slots, slim=False):
+    """Every box one player wears, with the chestplate that fits the arms."""
+    chest = slots["chestplate_slim"] if slim and "chestplate_slim" in slots else slots["chestplate"]
+    return slots["helmet"] + chest + slots["leggings"] + slots["boots"]
+
+
+GREY = {"primary": (0xA0, 0xA0, 0xA0), "secondary": (0xA0, 0xA0, 0xA0)}
+BLUE = {"primary": (0x3C, 0x44, 0xAA)}
+
+
+def suit_sheet(built, scale=12):
+    """The suits side by side: four sides, all grey, blue paint, poses, slim arms and open masks, and small sizes."""
+    marks = list(built)
+    looks = {name: {m: preview_textures(m, built[m], paint) for m in marks}
+             for name, paint in (("own", {}), ("grey", GREY), ("blue", BLUE))}
+
+    def show(mark, yaw, look="own", opened=0, slim=False, **options):
+        options = {"scale": scale, "width": 24, "bottom": -4, "top": 37, **options}
+        return render(worn(built[mark], slim), looks[look][mark], yaw, opened, slim=slim, **options)
+
+    rows = [[show(m, yaw) for yaw in (0, 35, 90, 180, 215)] for m in marks]
+    for look in ("grey", "blue"):
+        rows.append([show(m, yaw, look, scale=scale * 0.75) for yaw in (0, 35) for m in marks])
+    for name, pose in POSES.items():
+        wide = {"pose": pose, "width": 32, "scale": scale * 0.75}
+        rows.append([show(m, yaw, **wide) for m in marks for yaw in ((35, 90) if name != "arms_out" else (0, 180))])
+    rows.append([show(m, yaw, slim=True, scale=scale * 0.75) for m in marks for yaw in (0, 35)])
+    rows.append([show(m, 35, opened=1, scale=scale * 0.75) for m in marks if OPENABLE[m]])
+    rows.append([show(m, yaw, scale=px / 41) for px in (32, 64, 128) for m in marks for yaw in (0, 35)])
+    return sheet(rows)
+
+
 def preview(out_dir, built, paint_override):
     os.makedirs(out_dir, exist_ok=True)
     views = [(0, 0), (35, 0), (180, 0), (0, 1)]
     suffix = "".join(f"_{ch}-{tint_hex(c)[1:]}" for ch, c in sorted(paint_override.items()))
     for mark, slots in built.items():
         textures = preview_textures(mark, slots, paint_override)
-        cubes = [c for cs in slots.values() for c in cs]
+        cubes = worn(slots)
         tiles = [render(cubes, textures, yaw, opened) for yaw, opened in views if OPENABLE[mark] or not opened]
         sheet([tiles]).save(os.path.join(out_dir, f"{mark}_preview{suffix}.png"))
-    blue = {"primary": (0x3C, 0x44, 0xAA)}
-    helmet_sheet("mark_3", built["mark_3"], paint_override, blue).save(os.path.join(out_dir, f"hjelm-ark{suffix}.png"))
+    suit_sheet(built).save(os.path.join(out_dir, "drakter-ark.png"))
+    helmet_sheet("mark_3", built["mark_3"], paint_override, BLUE).save(os.path.join(out_dir, f"hjelm-ark{suffix}.png"))
 
 
 def build_all():

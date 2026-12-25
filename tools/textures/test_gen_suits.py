@@ -18,6 +18,25 @@ REPO_ROOT = gen.ROOT
 SUIT_PATHS = (("palladium", "model_layers", "suit"), ("palladium", "render_layers", "suit"),
               ("textures", "entity", "suit"))
 PIECES = ("helmet", "chestplate", "leggings", "boots")
+REDESIGNED = ("mark_3",)
+# Corners of two boxes read from the model Palladium's BedrockModel bakes, at rest and with the parts turned by the game:
+# the arm x -90 and z 25 degrees, the visor as an open mask. They hold rotate() and place() to the game's conventions.
+BAKED_ARM = ("right_arm", (-9, 20, -3), (5, 4, 6), 0.25, (-6, 23, 1), (10, 20, 30))
+BAKED_ARM_REST = [(-11.6867, 21.7353, -1.2911), (-2.7661, 23.0055, 2.1087), (-4.7504, 19.0339, 2.8430),
+                  (-5.2265, 23.1227, -3.9065), (-7.2108, 19.1511, -3.1722), (-7.2420, 25.5896, 3.9898),
+                  (-9.2263, 21.6181, 4.7241), (-9.7024, 25.7068, -2.0254)]
+BAKED_ARM_POSED = [(-10.5146, 25.9961, -0.2647), (-10.8268, 19.5047, -0.3819), (-3.5543, 25.6362, 1.1227),
+                   (-3.8665, 19.1448, 1.0055), (-5.6630, 25.8094, -2.8489), (-5.9753, 19.3179, -2.9661),
+                   (-8.4058, 25.8230, 3.7068), (-8.7181, 19.3315, 3.5896)]
+BAKED_VISOR = ("visor", (1, 24, -5), (2, 4, 1), 0.0, (2, 28, -5), (0, -15, 12))
+BAKED_VISOR_REST = [(-0.0296, 24.3420, -4.2929), (0.2235, 24.2882, -5.2588), (0.8020, 28.2546, -4.2929),
+                    (1.0552, 28.2008, -5.2588), (1.8600, 23.9404, -3.7753), (2.1132, 23.8866, -4.7412),
+                    (2.6917, 27.8530, -3.7753), (2.9448, 27.7992, -4.7412)]
+BAKED_VISOR_OPEN = [(-0.0296, 33.3429, -3.6580), (0.2235, 34.3088, -3.7118), (0.8020, 33.3429, 0.2546),
+                    (1.0552, 34.3088, 0.2008), (1.8600, 32.8253, -4.0596), (2.1132, 33.7912, -4.1134),
+                    (2.6917, 32.8253, -0.1470), (2.9448, 33.7912, -0.2008)]
+# The player's own parts, which the armor has to cover: bone -> (from, to).
+PLAYER_ARM = {False: ((-8, 12, -2), (-4, 24, 2)), True: ((-7, 12, -2), (-4, 24, 2))}
 
 
 def read_json(path):
@@ -25,14 +44,19 @@ def read_json(path):
         return json.load(fh)
 
 
-def corners(cube, opened):
+def corners(cube, opened, pose=None):
     x0, y0, z0, x1, y1, z1 = cube.box(cube.inflate)
-    return [gen.place(cube, (x, y, z), opened) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+    return [gen.place(cube, (x, y, z), opened, pose) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
 
 
-def overlaps(cube, opened, box):
+def covers(cube, low, high):
+    box = cube.box(cube.inflate)
+    return not any(cube.rotation) and all(box[k] <= low[k] and box[k + 3] >= high[k] for k in range(3))
+
+
+def overlaps(cube, opened, box, pose=None):
     """Separating axis test between a placed box and an upright one."""
-    a = corners(cube, opened)
+    a = corners(cube, opened, pose)
     b = [(x, y, z) for x in (box[0], box[3]) for y in (box[1], box[4]) for z in (box[2], box[5])]
     edges = [gen.subtract(a[k], a[0]) for k in (4, 2, 1)]
     upright = [(1, 0, 0), (0, 1, 0), (0, 0, 1)]
@@ -77,9 +101,12 @@ class GenSuitsTest(unittest.TestCase):
         return self.built["mark_3"]["helmet"]
 
     def helmet_texels(self, layer):
-        """Every visible texel of the Mark III helmet on one layer."""
-        img = Image.open(os.path.join(self.assets, "textures", "entity", "suit", f"mark_3_{layer}.png")).convert("RGBA")
-        for c in self.helmet():
+        return self.texels("mark_3", layer, self.helmet())
+
+    def texels(self, mark, layer, cubes):
+        """Every visible texel of the boxes on one layer."""
+        img = Image.open(os.path.join(self.assets, "textures", "entity", "suit", f"{mark}_{layer}.png")).convert("RGBA")
+        for c in cubes:
             for face, (u, v) in c.uv_rects().items():
                 _, _, _, cols, rows = c.faces()[face]
                 for j in range(rows):
@@ -182,18 +209,121 @@ class GenSuitsTest(unittest.TestCase):
         self.assertLess(abs(low - widths[2]), 0.25, "the cheeks should end where the chin plate begins")
         self.assertLessEqual(len(self.helmet()), 9)
 
+    def suit(self, mark, slim=False):
+        """Every box one player wears."""
+        slots = self.built[mark]
+        arms = slots["chestplate_slim"] if slim else slots["chestplate"]
+        return slots["helmet"] + arms + slots["leggings"] + slots["boots"]
+
     def test_whole_pixel_sizes(self):
-        for c in self.helmet():
-            for v in c.size:
-                self.assertIsInstance(v, int, c.part)
-                self.assertGreaterEqual(v, 1, c.part)
-            self.assertLessEqual(c.inflate, 0.5, c.part)
+        for mark in REDESIGNED:
+            for c in self.suit(mark) + self.suit(mark, True):
+                for v in c.size:
+                    self.assertIsInstance(v, int, c.part)
+                    self.assertGreaterEqual(v, 1, c.part)
+                self.assertLessEqual(c.inflate, 0.5, c.part)
+
+    def test_box_budget(self):
+        for mark in REDESIGNED:
+            for slim in (False, True):
+                self.assertLessEqual(len(self.suit(mark, slim)), 55, mark)
+
+    def test_place_matches_palladiums_baked_model(self):
+        for spec, rest, turned, opened, pose in (
+                (BAKED_ARM, BAKED_ARM_REST, BAKED_ARM_POSED, 0, {"right_arm": (-90, 0, 25)}),
+                (BAKED_VISOR, BAKED_VISOR_REST, BAKED_VISOR_OPEN, 1, None)):
+            bone, origin, size, inflate, pivot, rotation = spec
+            cube = gen.Cube(bone, origin, size, inflate, "baked", pivot=pivot, rotation=rotation)
+            for expected, actual in ((rest, corners(cube, 0)), (turned, corners(cube, opened, pose))):
+                for a, b in zip(sorted(expected), sorted(actual)):
+                    for p, q in zip(a, b):
+                        self.assertAlmostEqual(p, q, delta=0.0002)
+
+    def test_all_layers_of_a_piece_move_alike(self):
+        folder = os.path.join(self.assets, "palladium", "render_layers", "suit")
+        for mark in ("mark_1", "mark_2", "mark_3"):
+            for piece in PIECES:
+                layers = [read_json(os.path.join(folder, f"{mark}_{piece}_{layer}.json")) for layer in gen.LAYERS]
+                for key in ("overrides", "model_layer"):
+                    for data in layers[1:]:
+                        self.assertEqual(layers[0].get(key), data.get(key), f"{mark}_{piece} {key}")
+
+    def assert_meets_joints(self, helmet, chest, legs, boots, slim=False):
+        """Upright boxes that cover the player on both sides of every joint, so any two pieces close it together."""
+        j = gen.JOINTS
+        self.assertEqual({"neck": 24, "waist": 12, "wrist": 12, "ankle": 5}, j)
+        def covered(cubes, bone, low, high):
+            self.assertTrue(any(c.bone == bone and covers(c, low, high) for c in cubes), (bone, low, high))
+        covered(helmet, "head", (-4, j["neck"], -4), (4, 32, 4))
+        covered(chest, "body", (-4, j["waist"], -2), (4, j["neck"], 2))
+        covered(legs, "body", (-4, j["waist"], -2), (4, j["waist"] + 2, 2))
+        (x0, _, z0), (x1, y1, z1) = PLAYER_ARM[slim]
+        covered(chest, "right_arm", (x0, j["wrist"], z0), (x1, y1, z1))
+        covered(chest, "left_arm", (-x1, j["wrist"], z0), (-x0, y1, z1))
+        for bone, x in (("right_leg", -3.9), ("left_leg", -0.1)):
+            covered(legs, bone, (x, j["ankle"], -2), (x + 4, 12, 2))
+            covered(boots, bone, (x, 0, -2), (x + 4, j["ankle"], 2))
+
+    def test_pieces_meet_at_joints(self):
+        for mark in REDESIGNED:
+            s = self.built[mark]
+            self.assert_meets_joints(s["helmet"], s["chestplate"], s["leggings"], s["boots"])
+            self.assert_meets_joints(s["helmet"], s["chestplate_slim"], s["leggings"], s["boots"], slim=True)
+
+    def test_slim_arms_are_three_wide(self):
+        for mark in REDESIGNED:
+            wide, slim = self.built[mark]["chestplate"], self.built[mark]["chestplate_slim"]
+            self.assertEqual([c.part for c in wide], [c.part for c in slim])
+            for a, b in zip(wide, slim):
+                if not a.bone.endswith("_arm"):
+                    self.assertEqual((a.origin, a.size, a.uv), (b.origin, b.size, b.uv))
+                    continue
+                if a.size[0] == 4 and a.size[1] == 12:
+                    self.assertEqual((3, 12, 4), b.size)
+                self.assertAlmostEqual(1, max(abs(x) for x, _, _ in corners(a, 0)) -
+                                       max(abs(x) for x, _, _ in corners(b, 0)), delta=0.1, msg=a.part)
+            data = read_json(os.path.join(self.assets, "palladium", "render_layers", "suit",
+                                          f"{mark}_chestplate_primary.json"))
+            self.assertEqual({"wide": f"stark_fusion:suit/{mark}_chestplate#main",
+                              "slim": f"stark_fusion:suit/{mark}_chestplate_slim#main"}, data["model_layer"])
+            self.assertIn("right_arm", self.bones(f"{mark}_chestplate_slim"))
+
+    def test_plates_stay_clear_of_the_helmet_in_every_pose(self):
+        """An arm plate may touch the outermost 0.3 of the shell. Held straight out, the player's own shoulder swings into
+        the head, so there a plate may follow it 0.75 further, but never come out through the face or the back."""
+        for mark in REDESIGNED:
+            shell = self.built[mark]["helmet"][0].box(0.2)
+            for name, pose in gen.POSES.items():
+                for slim in (False, True):
+                    for c in self.suit(mark, slim):
+                        if not c.bone.endswith("_arm") or c.size[1] == 12:
+                            continue
+                        message = f"{mark} {c.part} in the head, {name}"
+                        if name != "arms_out":
+                            self.assertFalse(overlaps(c, 0, shell, pose), message)
+                            continue
+                        inside = [q for q in corners(c, 0, pose) if q[1] > shell[1]]
+                        for x, _, z in inside:
+                            arm = min(abs(q[0]) for b in gen.player(slim) if b.bone == c.bone for q in corners(b, 0, pose))
+                            self.assertGreaterEqual(abs(x), arm - 0.75, message)
+                            self.assertLess(abs(z), 4, message)
+
+    def test_flaps_have_hinges(self):
+        bones = self.bones("mark_3_chestplate")
+        for name in ("right_flap", "left_flap"):
+            self.assertEqual("body", bones[name]["parent"])
 
     def test_no_coplanar_plates(self):
         """Two unrotated plates of the same bone never share a visible plane where they overlap (z-fighting)."""
-        cubes = [c for c in self.helmet() if not any(c.rotation)]
+        for mark in REDESIGNED:
+            for slim in (False, True):
+                self.assert_no_coplanar([c for c in self.suit(mark, slim) if not any(c.rotation)])
+
+    def assert_no_coplanar(self, cubes):
         for n, a in enumerate(cubes):
             for b in cubes[n + 1:]:
+                if a.bone != b.bone:
+                    continue
                 ba, bb = a.box(a.inflate), b.box(b.inflate)
                 for axis in range(3):
                     others = [k for k in range(3) if k != axis]
@@ -227,10 +357,11 @@ class GenSuitsTest(unittest.TestCase):
     def test_paint_is_three_neutral_steps(self):
         steps = {int(round(255 * v)) for v in gen.RAMP.values()}
         self.assertEqual({"light": 1.0, "mid": 0.9, "shadow": 0.62}, gen.RAMP)
-        for layer in ("primary", "secondary"):
-            seen = set(self.helmet_texels(layer))
-            self.assertTrue(all(r == g == b and a == 255 for r, g, b, a in seen), seen)
-            self.assertEqual(steps, {px[0] for px in seen})
+        for mark in REDESIGNED:
+            for layer in ("primary", "secondary"):
+                seen = set(self.texels(mark, layer, self.suit(mark)))
+                self.assertTrue(all(r == g == b and a == 255 for r, g, b, a in seen), seen)
+                self.assertEqual(steps, {px[0] for px in seen})
 
     def test_every_texel_is_on_one_paint_layer(self):
         images = {layer: Image.open(os.path.join(self.assets, "textures", "entity", "suit", f"mark_3_{layer}.png"))
@@ -255,12 +386,6 @@ class GenSuitsTest(unittest.TestCase):
                     with Image.open(os.path.join(self.repo_assets, *parts)) as a, \
                             Image.open(os.path.join(self.assets, *parts)) as b:
                         self.assertEqual(a.convert("RGBA").tobytes(), b.convert("RGBA").tobytes(), parts[-1])
-
-    def test_rest_of_mark_3_unchanged(self):
-        for piece in PIECES[1:]:
-            self.assert_same_json(("palladium", "model_layers", "suit", f"mark_3_{piece}.json"))
-            for layer in gen.LAYERS:
-                self.assert_same_json(("palladium", "render_layers", "suit", f"mark_3_{piece}_{layer}.json"))
 
     def assert_same_json(self, parts):
         self.assertEqual(read_json(os.path.join(self.repo_assets, *parts)), read_json(os.path.join(self.assets, *parts)),
