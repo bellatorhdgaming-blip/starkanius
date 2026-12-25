@@ -106,7 +106,7 @@ HELMET_MOTION = {
 }
 SLOT_OF = {"helmet": "head", "chestplate": "chest", "leggings": "legs", "boots": "feet"}
 SHRINK = {"helmet": ["hat"], "chestplate": ["jacket", "left_sleeve", "right_sleeve"],
-          "leggings": ["left_pants", "right_pants"], "boots": ["left_pants", "right_pants"]}
+          "leggings": ["left_pants_leg", "right_pants_leg"], "boots": ["left_pants_leg", "right_pants_leg"]}
 GLOW_KEYS = set("ECT")
 LAYERS = ("primary", "secondary", "detail", "glow")
 HEADROOM = 0.9  # a plate texel is at most 0.9 of its tint, so bright edges (shade up to ~1.12) still fit
@@ -1156,7 +1156,7 @@ def write_suit(mark):
             continue
         common = {"model_layer": model_ref(slots, name, piece), "shrink_player_parts": SHRINK[piece]}
         for layer in LAYERS:
-            data = {"type": "palladium:render_layer", **common,
+            data = {"type": "stark_fusion:suit", **common,
                     "texture": f"stark_fusion:textures/entity/suit/{mark}_{layer}.png"}
             if layer == "glow":
                 data["render_type"] = "palladium:glow"
@@ -1165,6 +1165,9 @@ def write_suit(mark):
                 data["tint"] = {"type": "stark_fusion:suit_paint", "channel": layer,
                                 "default": tint_hex(default_tint(mark, layer, piece))}
             data["overrides"] = overrides[piece]
+            # What still moves when no suit-up is going on: only the mask. SuitRenderLayer works out nothing else then.
+            data["resting_overrides"] = {part: motion for part, motion in overrides[piece].items()
+                                         if any("helmet_open" in code for code in motion.values())}
             write_json(os.path.join(ASSETS, "palladium", "render_layers", "suit", f"{name}_{layer}.json"), data)
         layers[piece] = layer_ids(mark, piece)
     return slots, layers

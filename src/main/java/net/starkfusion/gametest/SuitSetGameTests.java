@@ -1,5 +1,9 @@
 package net.starkfusion.gametest;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -7,26 +11,23 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.JsonOps;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -62,11 +63,11 @@ import net.threetag.palladium.logic.context.DataContext;
 import net.threetag.palladium.logic.molang.EntityContext;
 import net.threetag.palladium.logic.molang.MoLangQueryRegistry;
 import net.threetag.palladium.power.EntityPowerHandler;
-import net.threetag.palladium.power.ability.Ability;
 import net.threetag.palladium.power.PowerInstance;
+import net.threetag.palladium.power.PowerUtil;
+import net.threetag.palladium.power.ability.Ability;
 import net.threetag.palladium.power.energybar.EnergyBarInstance;
 import net.threetag.palladium.registry.PalladiumRegistryKeys;
-import net.threetag.palladium.power.PowerUtil;
 import net.threetag.palladium.util.molang.ModifyFloatFunction;
 
 /**
@@ -105,6 +106,7 @@ public final class SuitSetGameTests {
         GameTestSupport.add(event, data, "helmet_open_query_without_a_timed_helmet", SuitSetGameTests::helmetOpenQueryWithoutATimedHelmet);
         GameTestSupport.add(event, data, "mark_three_mask_ends_on_top_of_the_helmet", SuitSetGameTests::markThreeMaskEndsOnTopOfTheHelmet);
         GameTestSupport.add(event, data, "every_plate_rests_where_the_model_has_it", SuitSetGameTests::everyPlateRestsWhereTheModelHasIt);
+        GameTestSupport.add(event, data, "render_layers_name_real_skin_parts", SuitSetGameTests::renderLayersNameRealSkinParts);
     }
 
     private static void check(GameTestHelper helper, boolean condition, String message) {
@@ -464,6 +466,20 @@ public final class SuitSetGameTests {
         checkMask(helper, stand, visor, "open", -90.0F, -9.05F, 2.0F);
         helmet.set(PalladiumDataComponents.Items.OPEN_TIMER.get(), new Openable.Transition(helper.getLevel().getGameTime(), 4));
         checkMask(helper, stand, visor, "half open", -82.1563F, -9.0500F, -4.2267F);
+        helper.succeed();
+    }
+
+    /** One wrong name, and Palladium skips the whole render layer: the piece is invisible. */
+    private static void renderLayersNameRealSkinParts(GameTestHelper helper) {
+        for (String mark : SuitStyles.MARKS) {
+            for (String piece : SuitStyles.PIECES) {
+                for (Identifier layer : SuitStyles.layers(mark, piece)) {
+                    var parts = resource(helper, "/assets/stark_fusion/palladium/render_layers/" + layer.getPath() + ".json").get("shrink_player_parts");
+                    var parsed = PlayerModelPart.CODEC.listOf().parse(JsonOps.INSTANCE, parts);
+                    check(helper, parsed.isSuccess(), layer + ": " + parsed);
+                }
+            }
+        }
         helper.succeed();
     }
 

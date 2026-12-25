@@ -338,7 +338,7 @@ class GenSuitsTest(unittest.TestCase):
         for mark in REDESIGNED:
             for piece in PIECES:
                 layers = [read_json(os.path.join(folder, f"{mark}_{piece}_{layer}.json")) for layer in gen.LAYERS]
-                for key in ("overrides", "model_layer"):
+                for key in ("overrides", "resting_overrides", "model_layer"):
                     for data in layers[1:]:
                         self.assertEqual(layers[0].get(key), data.get(key), f"{mark}_{piece} {key}")
 
@@ -392,6 +392,23 @@ class GenSuitsTest(unittest.TestCase):
                         for base in (1.0, -3.5):
                             rest = 0 if part == "head.visor" and key == "x_rot" else base
                             self.assertAlmostEqual(rest, gen.molang(code, base, 0, 1), places=9, msg=f"{mark} {part} {key}")
+
+    def test_only_the_mask_is_worked_out_at_rest(self):
+        """What is left out at rest has the model's own values then, with the mask open too (test_a_suit_at_rest above has
+        it closed), so nothing jumps when a suit-up begins or ends."""
+        for mark in REDESIGNED:
+            for piece in PIECES:
+                data = read_json(os.path.join(self.assets, "palladium", "render_layers", "suit", f"{mark}_{piece}_primary.json"))
+                self.assertEqual("stark_fusion:suit", data["type"])
+                moving, resting = data["overrides"], data["resting_overrides"]
+                self.assertEqual({"head.visor"} if mark in MASKED and piece == "helmet" else set(), set(resting))
+                for part, motion in moving.items():
+                    if part in resting:
+                        self.assertEqual(motion, resting[part])
+                        continue
+                    for key, code in motion.items():
+                        for opened in (0, 0.5, 1):
+                            self.assertAlmostEqual(2.5, gen.molang(code, 2.5, opened, 1), places=9, msg=f"{mark} {part} {key}")
 
     def test_nothing_is_seen_before_its_turn(self):
         for mark, c in self.every_plate():
@@ -724,6 +741,9 @@ class GenSuitsTest(unittest.TestCase):
             data = read_json(os.path.join(layers, f"mark_3_helmet_{layer}.json"))
             # Since then the suit-up was added to `overrides`, and nothing else: taken out again, they are the approved ones.
             self.assertEqual({"head", "head.visor"}, set(data["overrides"]))
+            self.assertEqual({"head.visor": data["overrides"]["head.visor"]}, data.pop("resting_overrides"))
+            self.assertEqual("stark_fusion:suit", data["type"])
+            data["type"] = "palladium:render_layer"
             self.assertEqual({"x_scale", "y_scale", "z_scale"}, set(data["overrides"].pop("head")))
             mask = data["overrides"]["head.visor"]
             for key, code in mask.items():

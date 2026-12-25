@@ -1,7 +1,6 @@
 package net.starkfusion.power;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -38,7 +37,6 @@ public final class SuitUp {
     private static final double HELP_DISTANCE = 3.0;
     /** A suit that came off stays hidden until the clients have been told that the pieces are gone. */
     private static final int HIDDEN_TICKS = 2;
-    private static final AtomicInteger OPERATIONS = new AtomicInteger();
 
     private SuitUp() {
     }
@@ -49,7 +47,7 @@ public final class SuitUp {
         if (suit == null || !canChange(player)) {
             return false;
         }
-        begin(player, method, method.ticksOn(isMarkOne(suit), !hasHelper(player)), true);
+        begin(player, method, method.ticksOn(isMarkOne(suit), isMarkOne(suit) && !hasHelper(player)), true);
         return true;
     }
 
@@ -74,7 +72,10 @@ public final class SuitUp {
             && (entity.level().isClientSide() || entity.getData(SFAttachments.WORN_SUIT).isWornBy(entity));
     }
 
-    /** The worn suit is ready at once: after a login or a respawn there is nothing to wait for. */
+    /**
+     * The worn suit is ready at once: after a login, a respawn or a portal there is nothing to wait for. A suit that was
+     * coming off stays on.
+     */
     public static void finish(Player player) {
         player.removeData(SFAttachments.SUIT_UP);
         player.setData(SFAttachments.WORN_SUIT, wornSet(player) != null ? WornSuit.of(player) : WornSuit.NONE);
@@ -87,7 +88,7 @@ public final class SuitUp {
             return 1.0F;
         }
         float position = state.position(entity.level().getGameTime(), partialTick);
-        return SuitUpTimeline.progress(shortened ? SuitUpTimeline.shortened(position) : position, 0.0F, start, end - start);
+        return SuitUpTimeline.progress(shortened ? SuitUpTimeline.shortened(position, state.puttingOn()) : position, 0.0F, start, end - start);
     }
 
     /** One server tick. Also finds suits put on by hand. */
@@ -100,8 +101,9 @@ public final class SuitUp {
         }
         WornSuit bound = player.getData(SFAttachments.WORN_SUIT);
         if (!bound.isWornBy(player)) {
-            // Another piece, or one less: what went on is over, and a full suit begins again.
-            if (state != null && now < state.endTime()) {
+            // Another piece, or one less: what went on is over, and a full suit begins again. Only a suit that has come
+            // off, which is bound to nothing, stays hidden a little longer.
+            if (state != null && (state.puttingOn() || !bound.pieces().isEmpty())) {
                 player.removeData(SFAttachments.SUIT_UP);
             }
             if (!start(player, SuitUpMethod.MANUAL) && !bound.pieces().isEmpty()) {
@@ -121,7 +123,12 @@ public final class SuitUp {
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SFSounds.SUIT_ATTACH.get(),
                 SoundSource.PLAYERS, 0.8F, 0.9F + player.getRandom().nextFloat() * 0.2F);
         }
-        if (now >= state.endTime() && (state.puttingOn() || !takeOff(player, state.method()))) {
+        if (now < state.endTime()) {
+            return;
+        }
+        if (!state.puttingOn() && takeOff(player, state.method())) {
+            player.setData(SFAttachments.WORN_SUIT, WornSuit.NONE);
+        } else {
             player.removeData(SFAttachments.SUIT_UP);
         }
     }
@@ -133,8 +140,7 @@ public final class SuitUp {
 
     private static void begin(Player player, SuitUpMethod method, int ticks, boolean puttingOn) {
         player.setData(SFAttachments.WORN_SUIT, WornSuit.of(player));
-        player.setData(SFAttachments.SUIT_UP, new SuitUpState(OPERATIONS.incrementAndGet(), method,
-            player.level().getGameTime(), ticks, puttingOn));
+        player.setData(SFAttachments.SUIT_UP, new SuitUpState(method, player.level().getGameTime(), ticks, puttingOn));
     }
 
     private static boolean canChange(Player player) {
@@ -174,6 +180,12 @@ public final class SuitUp {
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        finish(event.getEntity());
+    }
+
+    /** The clients of everyone get this too, after the state the game sends again to the new level. */
+    @SubscribeEvent
+    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         finish(event.getEntity());
     }
 

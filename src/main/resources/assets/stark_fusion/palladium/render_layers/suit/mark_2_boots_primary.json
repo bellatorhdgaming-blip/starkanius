@@ -1,9 +1,9 @@
 {
-  "type": "palladium:render_layer",
+  "type": "stark_fusion:suit",
   "model_layer": "stark_fusion:suit/mark_2_boots#main",
   "shrink_player_parts": [
-    "left_pants",
-    "right_pants"
+    "left_pants_leg",
+    "right_pants_leg"
   ],
   "texture": "stark_fusion:textures/entity/suit/mark_2_primary.png",
   "tint": {
@@ -50,5 +50,6 @@
       "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.1, 0.2), 0, 1)",
       "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.1, 0.2), 0, 1)"
     }
-  }
+  },
+  "resting_overrides": {}
 }

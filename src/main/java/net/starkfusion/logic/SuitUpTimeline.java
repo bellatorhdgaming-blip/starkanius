@@ -40,9 +40,12 @@ public enum SuitUpTimeline {
         return puttingOn ? done : 1.0F - done;
     }
 
-    /** The short animation: the plates are in place in half the time. It never changes when the suit is ready. */
-    public static float shortened(float position) {
-        return Math.min(1.0F, 2.0F * position);
+    /**
+     * The short animation: the plates move in half the time, from the first moment, on and off alike. It never changes
+     * when the suit is ready.
+     */
+    public static float shortened(float position, boolean puttingOn) {
+        return puttingOn ? Math.min(1.0F, 2.0F * position) : Math.max(0.0F, 2.0F * position - 1.0F);
     }
 
     /** How far a movement has come, 0 to 1. It starts at once and slows down before it stops. */

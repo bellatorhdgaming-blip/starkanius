@@ -21,6 +21,7 @@
   "result": {
     "id": "stark_fusion:mark_5_case"
   },
+  "mount_reactor_from": 3,
   "energy": 80000,
   "time": 400
 }

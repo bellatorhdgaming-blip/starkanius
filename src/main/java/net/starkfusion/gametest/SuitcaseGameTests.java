@@ -53,8 +53,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.starkfusion.StarkFusion;
+import net.starkfusion.block.FabricatorBlockEntity;
+import net.starkfusion.block.SFBlocks;
 import net.starkfusion.component.ArcReactorData;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
@@ -111,6 +114,8 @@ public final class SuitcaseGameTests {
         GameTestSupport.add(event, data, "deploy_keeps_power_of_the_old_chestplate", SuitcaseGameTests::deployKeepsPowerOfTheOldChestplate);
         GameTestSupport.add(event, data, "case_without_a_suit_says_so", SuitcaseGameTests::caseWithoutASuitSaysSo);
         GameTestSupport.add(event, data, "only_a_new_case_brings_a_reactor", SuitcaseGameTests::onlyANewCaseBringsAReactor);
+        GameTestSupport.add(event, data, "refused_drop_keeps_armor_in_the_hand", SuitcaseGameTests::refusedDropKeepsArmorInTheHand);
+        GameTestSupport.add(event, data, "crafted_case_mounts_the_reactor_used", SuitcaseGameTests::craftedCaseMountsTheReactorUsed);
         GameTestSupport.add(event, data, "only_the_case_has_a_recipe", SuitcaseGameTests::onlyTheCaseHasARecipe);
     }
 
@@ -489,6 +494,56 @@ public final class SuitcaseGameTests {
         check(helper, SuitcaseItem.pack(player), "packs without a reactor");
         use(helper, player, InteractionHand.MAIN_HAND);
         check(helper, !player.getItemBySlot(EquipmentSlot.CHEST).has(SFDataComponents.ARC_REACTOR.get()), "and gets no new one");
+        helper.succeed();
+    }
+
+    /** Another mod may refuse a drop; the old helmet is then still somewhere. */
+    private static void refusedDropKeepsArmorInTheHand(GameTestHelper helper) {
+        Player player = holder(helper, GameType.SURVIVAL, InteractionHand.OFF_HAND);
+        ItemStack old = oldArmor()[0];
+        player.setItemSlot(EquipmentSlot.HEAD, old.copy());
+        fillInventory(player);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        Consumer<ItemTossEvent> refuse = event -> event.setCanceled(event.getPlayer() == player);
+        NeoForge.EVENT_BUS.addListener(ItemTossEvent.class, refuse);
+        try {
+            use(helper, player, InteractionHand.OFF_HAND);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(refuse);
+        }
+        checkBelongings(helper, player, "with drops refused", join(suit(helper), old));
+        helper.succeed();
+    }
+
+    /** The whole way: a half-used reactor into the fabricator, the case out, the suit on, the reactor off again. */
+    private static void craftedCaseMountsTheReactorUsed(GameTestHelper helper) {
+        ArcReactorData used = new ArcReactorData(ReactorTier.T2_PALLADIUM, 4_321);
+        ItemStack reactor = new ItemStack(SFItems.ARC_REACTOR_MK2.get());
+        reactor.set(SFDataComponents.ARC_REACTOR.get(), used);
+        BlockPos pos = new BlockPos(1, 1, 1);
+        helper.setBlock(pos, SFBlocks.FABRICATOR.get());
+        FabricatorBlockEntity fabricator = helper.getBlockEntity(pos, FabricatorBlockEntity.class);
+        fabricator.setItem(0, new ItemStack(Items.IRON_INGOT, 8));
+        fabricator.setItem(1, new ItemStack(SFItems.PALLADIUM_INGOT.get(), 4));
+        fabricator.setItem(2, new ItemStack(Items.LEATHER));
+        fabricator.setItem(7, reactor);
+        fabricator.setStoredEnergy(FabricatorBlockEntity.BUFFER_CAPACITY);
+        for (int i = 0; i < 400; i++) {
+            FabricatorBlockEntity.serverTick(helper.getLevel(), helper.absolutePos(pos), fabricator.getBlockState(), fabricator);
+        }
+        ItemStack made = fabricator.getItem(FabricatorBlockEntity.OUTPUT_SLOT).copy();
+        check(helper, made.is(SFItems.MARK_5_CASE.get()) && made.getCount() == 1, "one case, got " + made);
+        check(helper, fabricator.getItem(7).isEmpty(), "the reactor is used up");
+        // In the crafting grid a reactor lying loose on the case could be taken out, and the case would still bring one.
+        check(helper, !made.has(SFDataComponents.ARC_REACTOR.get()), "the reactor is in the suit, not on the case");
+
+        Player player = player(helper, GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, made);
+        use(helper, player, InteractionHand.MAIN_HAND);
+        ItemStack[] expected = suit(helper);
+        expected[1].set(SFDataComponents.ARC_REACTOR.get(), used);
+        checkWorn(helper, player, expected);
+        checkBelongings(helper, player, "from the fabricator", join(expected));
         helper.succeed();
     }
 

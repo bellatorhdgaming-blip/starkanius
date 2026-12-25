@@ -20,7 +20,10 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.TransmuteRecipe;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
+import net.starkfusion.item.ArcReactorItem;
+import net.starkfusion.item.SuitcaseItem;
 import net.starkfusion.logic.FabricatorMatcher;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code stark_fusion:fabricating}: counted ingredients, a total energy cost in FE and a time in ticks. When
@@ -28,6 +31,9 @@ import net.starkfusion.logic.FabricatorMatcher;
  * reactor, charge, paint, modules), the way vanilla {@code crafting_transmute} does. Only changes are inherited, so a
  * suit whose modules are still its Mark's defaults gives the defaults of the new Mark. The module capacity is the
  * result's own, and no recipe may lower it: inherited modules are not trimmed.
+ *
+ * <p>When {@code mount_reactor_from} points at an ingredient, the result is a suitcase, and the arc reactor taken for that
+ * ingredient is mounted in the suit inside, with what is left of its core. {@link #result} is the plain case.
  */
 public class FabricatingRecipe implements Recipe<FabricatorInput> {
     public static final MapCodec<FabricatingRecipe> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
@@ -35,7 +41,8 @@ public class FabricatingRecipe implements Recipe<FabricatorInput> {
         ItemStackTemplate.CODEC.fieldOf("result").forGetter(r -> r.result),
         ExtraCodecs.POSITIVE_INT.fieldOf("energy").forGetter(r -> r.energy),
         ExtraCodecs.POSITIVE_INT.fieldOf("time").forGetter(r -> r.time),
-        ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("keep_components_from").forGetter(r -> r.keepComponentsFrom)
+        ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("keep_components_from").forGetter(r -> r.keepComponentsFrom),
+        ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("mount_reactor_from").forGetter(r -> r.mountReactorFrom)
     ).apply(i, FabricatingRecipe::new));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, FabricatingRecipe> STREAM_CODEC = StreamCodec.composite(
@@ -44,6 +51,7 @@ public class FabricatingRecipe implements Recipe<FabricatorInput> {
         ByteBufCodecs.VAR_INT, r -> r.energy,
         ByteBufCodecs.VAR_INT, r -> r.time,
         ByteBufCodecs.optional(ByteBufCodecs.VAR_INT), r -> r.keepComponentsFrom,
+        ByteBufCodecs.optional(ByteBufCodecs.VAR_INT), r -> r.mountReactorFrom,
         FabricatingRecipe::new);
 
     public static final RecipeSerializer<FabricatingRecipe> SERIALIZER = new RecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
@@ -53,17 +61,24 @@ public class FabricatingRecipe implements Recipe<FabricatorInput> {
     private final int energy;
     private final int time;
     private final Optional<Integer> keepComponentsFrom;
+    private final Optional<Integer> mountReactorFrom;
 
     public FabricatingRecipe(List<SizedIngredient> ingredients, ItemStackTemplate result, int energy, int time,
-                             Optional<Integer> keepComponentsFrom) {
-        if (keepComponentsFrom.isPresent() && keepComponentsFrom.get() >= ingredients.size()) {
-            throw new IllegalArgumentException("keep_components_from " + keepComponentsFrom.get() + " is outside the ingredient list");
-        }
+                             Optional<Integer> keepComponentsFrom, Optional<Integer> mountReactorFrom) {
+        checkIngredient("keep_components_from", keepComponentsFrom, ingredients);
+        checkIngredient("mount_reactor_from", mountReactorFrom, ingredients);
         this.ingredients = List.copyOf(ingredients);
         this.result = result;
         this.energy = energy;
         this.time = time;
         this.keepComponentsFrom = keepComponentsFrom;
+        this.mountReactorFrom = mountReactorFrom;
+    }
+
+    private static void checkIngredient(String field, Optional<Integer> index, List<SizedIngredient> ingredients) {
+        if (index.isPresent() && index.get() >= ingredients.size()) {
+            throw new IllegalArgumentException(field + " " + index.get() + " is outside the ingredient list");
+        }
     }
 
     public List<SizedIngredient> ingredients() {
@@ -117,15 +132,25 @@ public class FabricatingRecipe implements Recipe<FabricatorInput> {
     @Override
     public ItemStack assemble(FabricatorInput input) {
         int[][] take = take(input);
-        if (take != null && keepComponentsFrom.isPresent()) {
-            int source = keepComponentsFrom.get();
+        ItemStack kept = taken(input, take, keepComponentsFrom);
+        ItemStack made = kept.isEmpty() ? result.create() : TransmuteRecipe.createWithOriginalComponents(result, kept);
+        ItemStack reactor = taken(input, take, mountReactorFrom);
+        if (!reactor.isEmpty()) {
+            SuitcaseItem.packNewSuit(made, ArcReactorItem.dataOf(reactor));
+        }
+        return made;
+    }
+
+    /** The first stack that something is taken from for this ingredient. */
+    private static ItemStack taken(FabricatorInput input, int @Nullable [][] take, Optional<Integer> ingredient) {
+        if (take != null && ingredient.isPresent()) {
             for (int slot = 0; slot < take.length; slot++) {
-                if (take[slot][source] > 0) {
-                    return TransmuteRecipe.createWithOriginalComponents(result, input.getItem(slot));
+                if (take[slot][ingredient.get()] > 0) {
+                    return input.getItem(slot);
                 }
             }
         }
-        return result.create();
+        return ItemStack.EMPTY;
     }
 
     @Override

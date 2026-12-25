@@ -3,6 +3,7 @@ package net.starkfusion.gametest;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.JsonOps;
 import io.netty.buffer.Unpooled;
+import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -21,6 +22,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -28,10 +30,14 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -56,6 +62,7 @@ import net.starkfusion.logic.SuitUpMethod;
 import net.starkfusion.power.SuitStyles;
 import net.starkfusion.power.SuitUp;
 import net.threetag.palladium.component.PalladiumDataComponents;
+import net.threetag.palladium.entity.flight.EntityFlightHandler;
 import net.threetag.palladium.logic.condition.Condition;
 import net.threetag.palladium.logic.context.DataContext;
 import net.threetag.palladium.logic.molang.EntityContext;
@@ -99,6 +106,11 @@ public final class SuitUpGameTests {
         GameTestSupport.add(event, data, "packing_needs_a_ready_suit", SuitUpGameTests::packingNeedsAReadySuit);
         GameTestSupport.add(event, data, "suit_is_ready_after_login_and_respawn", SuitUpGameTests::suitIsReadyAfterLoginAndRespawn);
         GameTestSupport.add(event, data, "suit_up_query_follows_the_time", SuitUpGameTests::suitUpQueryFollowsTheTime);
+        GameTestSupport.add(event, data, "piece_off_at_the_last_tick_leaves_nothing", SuitUpGameTests::pieceOffAtTheLastTickLeavesNothing);
+        GameTestSupport.add(event, data, "running_abilities_stop_with_the_suit", SuitUpGameTests::runningAbilitiesStopWithTheSuit);
+        GameTestSupport.add(event, data, "backup_glide_waits_for_the_suit_up", SuitUpGameTests::backupGlideWaitsForTheSuitUp);
+        GameTestSupport.add(event, data, "portal_ends_the_suit_up", SuitUpGameTests::portalEndsTheSuitUp);
+        GameTestSupport.add(event, data, "death_follows_keep_inventory", SuitUpGameTests::deathFollowsKeepInventory);
         GameTestSupport.add(event, data, "every_group_clacks_into_place", SuitUpGameTests::everyGroupClacksIntoPlace);
         GameTestSupport.add(event, data, "suit_up_state_survives_the_network", SuitUpGameTests::suitUpStateSurvivesTheNetwork);
     }
@@ -305,16 +317,12 @@ public final class SuitUpGameTests {
 
     private static void anotherPieceStartsOver(GameTestHelper helper) {
         Player player = wearer(helper, "mark_3");
-        int[] operation = new int[1];
         follow(helper, player, tick -> {
-            if (tick == 0) {
-                operation[0] = state(player).operation();
-            } else if (tick == 30) {
+            if (tick == 30) {
                 player.setItemSlot(EquipmentSlot.HEAD, piece("mark_3", 0));
                 check(helper, !SuitUp.isSuitedUp(player), "not ready with a helmet nobody has seen");
             } else if (tick == 31) {
-                check(helper, state(player).operation() != operation[0]
-                    && state(player).startTime() == helper.getLevel().getGameTime(), "the new helmet starts a new suit-up");
+                check(helper, state(player).startTime() == helper.getLevel().getGameTime(), "the new helmet starts a new suit-up");
             } else if (tick == 89) {
                 check(helper, SuitUp.isActive(player), "still going on");
             } else if (tick == 92) {
@@ -353,6 +361,170 @@ public final class SuitUpGameTests {
                 helper.succeed();
             }
         });
+    }
+
+    /** On the very tick the suit-up ends, going on and coming off. */
+    private static void pieceOffAtTheLastTickLeavesNothing(GameTestHelper helper) {
+        Runnable done = countdown(helper, 2);
+        for (boolean on : new boolean[] {true, false}) {
+            Player player = on ? unfolding(helper) : readyMarkFive(helper);
+            if (!on) {
+                SuitcaseItem.startPacking(player);
+            }
+            int end = on ? 50 : 40;
+            follow(helper, player, tick -> {
+                if (tick == end - 1) {
+                    check(helper, SuitUp.isActive(player), "one tick left");
+                    player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+                } else if (tick == end) {
+                    check(helper, state(player) == null, "nothing is left of it, putting on " + on + ", got " + state(player));
+                    check(helper, player.getMainHandItem().isEmpty()
+                        && player.getItemBySlot(EquipmentSlot.CHEST).is(piece("mark_5", 1).getItem()), "and the other pieces stay on");
+                    done.run();
+                }
+            });
+        }
+    }
+
+    /** What is in use when another helmet goes on: the locks must also stop it, not only keep it from starting. */
+    private static void runningAbilitiesStopWithTheSuit(GameTestHelper helper) {
+        Player player = wearer(helper, "mark_3");
+        player.getItemBySlot(EquipmentSlot.CHEST).set(SFDataComponents.SUIT_MODULES.get(),
+            new SuitModules(List.of(SuitModule.LASER, SuitModule.FLAMETHROWER)));
+        GameTestSupport.finishSuitUp(player);
+        PowerInstance modules = power(helper, player, "modules");
+        PowerInstance suit = power(helper, player, "mark_3");
+        List<AbilityInstance<?>> running = new ArrayList<>();
+        for (String name : List.of("laser", "laser_power", "laser_sound", "flamethrower", "flamethrower_fuel", "flamethrower_sound")) {
+            running.add(modules.getAbilities().get(name));
+        }
+        running.add(suit.getAbilities().get("flight"));
+        modules.tick(false);
+        press(player, modules.getAbilities().get("laser"));
+        press(player, modules.getAbilities().get("flamethrower"));
+        for (int i = 0; i < 3; i++) {
+            modules.tick(false);
+            suit.tick(false);
+        }
+        running.forEach(ability -> check(helper, ability.isEnabled(), ability.getReference() + " runs"));
+        EntityFlightHandler flight = EntityFlightHandler.get(player);
+        check(helper, flight.startFlight() && flight.isFlying(), "the suit flies");
+
+        player.setItemSlot(EquipmentSlot.HEAD, piece("mark_3", 0));
+        SuitUp.tick(player);
+        modules.tick(false);
+        suit.tick(false);
+        running.forEach(ability -> check(helper, !ability.isEnabled(), ability.getReference() + " stops within a tick"));
+        check(helper, !flight.isFlying() && !flight.startFlight(), "and the suit falls");
+        helper.succeed();
+    }
+
+    /** On the reserve alone, so nothing but the suit-up locks the glide. */
+    private static void backupGlideWaitsForTheSuitUp(GameTestHelper helper) {
+        for (String mark : List.of("mark_2", "mark_3", "mark_6")) {
+            Player player = wearer(helper, mark);
+            player.getItemBySlot(EquipmentSlot.CHEST).set(SFDataComponents.SUIT_BATTERY.get(), new SuitBattery(0L, 8_000L));
+            SuitUp.tick(player);
+            PowerInstance power = power(helper, player, mark);
+            power.tick(false);
+            check(helper, SuitUp.isActive(player) && !power.getAbilities().get("backup_glide").isUnlocked(), mark + " does not glide yet");
+            GameTestSupport.finishSuitUp(player);
+            power.tick(false);
+            check(helper, power.getAbilities().get("backup_glide").isUnlocked(), mark + " glides when it is ready");
+        }
+        helper.succeed();
+    }
+
+    /** A real server player, who is in no level until someone puts them there. */
+    private static ServerPlayer serverPlayer(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(FRIEND, "suit-friend"), false);
+        ServerPlayer player = new ServerPlayer(server, helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
+        player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 1, 1))));
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        new ServerGamePacketListenerImpl(server, connection, player, cookie) {
+            @Override
+            public void send(Packet<?> packet) {
+            }
+        };
+        player.setGameMode(GameType.SURVIVAL);
+        return player;
+    }
+
+    private static ServerPlayer serverMarkFive(GameTestHelper helper, boolean packing) {
+        ServerPlayer player = serverPlayer(helper);
+        for (int i = 0; i < ARMOR.length; i++) {
+            player.setItemSlot(ARMOR[i], piece("mark_5", i));
+        }
+        if (packing) {
+            GameTestSupport.finishSuitUp(player);
+            check(helper, SuitcaseItem.startPacking(player), "packing begins");
+        } else {
+            SuitUp.tick(player);
+        }
+        check(helper, SuitUp.isActive(player) && state(player).puttingOn() != packing, "a suit-up is going on");
+        return player;
+    }
+
+    /** Through the game's own teleport: packing is called off, and a suit that was going on is on. */
+    private static void portalEndsTheSuitUp(GameTestHelper helper) {
+        ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
+        check(helper, nether != null, "the test server has a Nether");
+        for (boolean packing : new boolean[] {true, false}) {
+            ServerPlayer player = serverMarkFive(helper, packing);
+            helper.getLevel().addNewPlayer(player);
+            try {
+                player.teleport(new TeleportTransition(nether, player.position(), Vec3.ZERO, 0.0F, 0.0F, TeleportTransition.DO_NOTHING));
+                check(helper, player.level() == nether, "on the other side");
+                for (int i = 0; i < 2; i++) {
+                    check(helper, state(player) == null && SuitUp.isSuitedUp(player), "ready at once, packing " + packing + ", got " + state(player));
+                    SuitUp.tick(player);
+                }
+                check(helper, wearsMarkFive(player) && player.getMainHandItem().isEmpty(), "with the suit on, packing " + packing);
+            } finally {
+                player.level().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** A real death halfway, and the new player afterwards: each piece is in exactly one place, and nothing is in a case. */
+    private static void deathFollowsKeepInventory(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GameRules rules = level.getGameRules();
+        boolean before = rules.get(GameRules.KEEP_INVENTORY);
+        try {
+            for (boolean keep : new boolean[] {true, false}) {
+                rules.set(GameRules.KEEP_INVENTORY, keep, level.getServer());
+                for (boolean packing : new boolean[] {true, false}) {
+                    String what = "keepInventory " + keep + ", packing " + packing;
+                    ServerPlayer player = serverMarkFive(helper, packing);
+                    player.setHealth(0.0F);
+                    player.die(level.damageSources().generic());
+                    SuitUp.tick(player);
+                    check(helper, state(player) == null, "over at death, " + what);
+                    ServerPlayer again = serverPlayer(helper);
+                    again.restoreFrom(player, false);
+                    NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerRespawnEvent(again, false));
+                    SuitUp.tick(again);
+                    List<ItemEntity> dropped = level.getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3.0));
+                    check(helper, dropped.size() == (keep ? 0 : 4), "on the ground, " + what + ": " + dropped);
+                    for (int i = 0; i < ARMOR.length; i++) {
+                        ItemStack piece = piece("mark_5", i);
+                        check(helper, again.getItemBySlot(ARMOR[i]).is(piece.getItem()) == keep, "worn afterwards, " + what);
+                        check(helper, keep || dropped.stream().filter(entity -> entity.getItem().is(piece.getItem())).count() == 1,
+                            "one of each on the ground, " + what);
+                    }
+                    check(helper, !again.getInventory().contains(new ItemStack(SFItems.MARK_5_CASE.get())), "no case, " + what);
+                    check(helper, state(again) == null && SuitUp.isSuitedUp(again) == keep, "ready only when it is worn, " + what);
+                    dropped.forEach(ItemEntity::discard);
+                }
+            }
+        } finally {
+            rules.set(GameRules.KEEP_INVENTORY, before, level.getServer());
+        }
+        helper.succeed();
     }
 
     private static boolean wearsMarkFive(Player player) {
@@ -519,7 +691,7 @@ public final class SuitUpGameTests {
 
     private static void suitUpStateSurvivesTheNetwork(GameTestHelper helper) {
         for (SuitUpMethod method : SuitUpMethod.values()) {
-            SuitUpState sent = new SuitUpState(7, method, 123_456_789_012L, 40, method == SuitUpMethod.MANUAL);
+            SuitUpState sent = new SuitUpState(method, 123_456_789_012L, 40, method == SuitUpMethod.MANUAL);
             var buffer = Unpooled.buffer();
             SuitUpState.STREAM_CODEC.encode(buffer, sent);
             check(helper, sent.equals(SuitUpState.STREAM_CODEC.decode(buffer)) && !buffer.isReadable(), "read back as sent, " + sent);

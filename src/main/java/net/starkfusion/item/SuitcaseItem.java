@@ -28,6 +28,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.starkfusion.SFSounds;
 import net.starkfusion.StarkFusion;
+import net.starkfusion.component.ArcReactorData;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.logic.SuitUpMethod;
 import net.starkfusion.power.SuitPowerBuffer;
@@ -38,7 +39,8 @@ import net.starkfusion.power.SuitUp;
  * the worn pieces into a case. Both run on the server and move everything in one step, so there is never a moment with
  * two suits or none. The time it takes is in {@link SuitUp}: the suit unfolds after {@code deploy}, and
  * {@link #startPacking} folds it up before {@code pack}. A packed suit is kept in the case's
- * {@code minecraft:container}; a case without that component, fresh from the fabricator, holds a new suit.
+ * {@code minecraft:container}, and so is the new suit of a case from the fabricator, with the reactor that went into it.
+ * A case without that component holds a new suit.
  */
 public class SuitcaseItem extends Item {
     /** The worn pieces, in the order they are kept in the case. */
@@ -160,20 +162,29 @@ public class SuitcaseItem extends Item {
         return BuiltInRegistries.ITEM.getValue(StarkFusion.id("mark_5_" + PIECES.get(slot)));
     }
 
+    /** Packs a new suit in a new case, with this reactor mounted. The recipe of the case uses it for the one it takes. */
+    public static void packNewSuit(ItemStack suitcase, ArcReactorData reactor) {
+        suitcase.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(newSuit(reactor)));
+    }
+
     /**
-     * Copies of what is in the case, or a new suit when nothing was ever packed in it. The recipe of the case uses up an
-     * {@code arc_reactor_mk2}; that one is mounted in the new suit.
+     * Copies of what is in the case. One that nothing was ever packed in, from the creative menu or a command, holds a
+     * new suit with a new reactor.
      */
     private static List<ItemStack> contents(ItemStack suitcase) {
         ItemContainerContents packed = suitcase.get(DataComponents.CONTAINER);
         if (packed != null) {
             return packed.nonEmptyItemCopyStream().toList();
         }
+        return newSuit(ArcReactorItem.dataOf(new ItemStack(SFItems.ARC_REACTOR_MK2.get())));
+    }
+
+    private static List<ItemStack> newSuit(ArcReactorData reactor) {
         List<ItemStack> suit = new ArrayList<>();
         for (EquipmentSlot slot : PIECES.keySet()) {
             ItemStack stack = new ItemStack(piece(slot));
             if (slot == EquipmentSlot.CHEST) {
-                stack.set(SFDataComponents.ARC_REACTOR.get(), ArcReactorItem.dataOf(new ItemStack(SFItems.ARC_REACTOR_MK2.get())));
+                stack.set(SFDataComponents.ARC_REACTOR.get(), reactor);
             }
             suit.add(stack);
         }
@@ -205,7 +216,7 @@ public class SuitcaseItem extends Item {
         }
     }
 
-    /** Moves what landed in the selected slot to another free one, or on the ground when there is none. */
+    /** Moves what landed in the selected slot to another free one, or on the ground when there is none and that is allowed. */
     private static void clearMainHand(Player player) {
         ItemStack stack = player.getMainHandItem();
         if (stack.isEmpty()) {
@@ -219,8 +230,10 @@ public class SuitcaseItem extends Item {
                 return;
             }
         }
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        player.drop(stack, false);
+        // Another mod may refuse the drop, so the hand is emptied only when the stack is out.
+        if (player.drop(stack.copy(), false) != null) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        }
     }
 
     private static void playSound(Player player) {

@@ -1,5 +1,5 @@
 {
-  "type": "palladium:render_layer",
+  "type": "stark_fusion:suit",
   "model_layer": "stark_fusion:suit/mark_6_helmet#main",
   "shrink_player_parts": [
     "hat"
@@ -11,6 +11,13 @@
       "y_scale": "this * stark_fusion.suit_up(0.74, 0.88)",
       "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.74, 0.88), 0, 1)"
     },
+    "head.visor": {
+      "x_rot": "-90 * math.hermite_blend(math.clamp((math.max(stark_fusion.helmet_open(), 1 - stark_fusion.suit_up(0.88, 1)) - 0.05) / 0.55, 0, 1))",
+      "y": "this - 3.05 * math.hermite_blend(math.clamp((math.max(stark_fusion.helmet_open(), 1 - stark_fusion.suit_up(0.88, 1)) - 0) / 0.5, 0, 1)) + 3 * (1 - stark_fusion.suit_up(0.8, 0.88))",
+      "z": "this - 1.2 * math.hermite_blend(math.clamp((math.max(stark_fusion.helmet_open(), 1 - stark_fusion.suit_up(0.88, 1)) - 0) / 0.2, 0, 1)) + 7.2 * math.hermite_blend(math.clamp((math.max(stark_fusion.helmet_open(), 1 - stark_fusion.suit_up(0.88, 1)) - 0.35) / 0.65, 0, 1)) + 0.35 * (1 - stark_fusion.suit_up(0.8, 0.88))"
+    }
+  },
+  "resting_overrides": {
     "head.visor": {
       "x_rot": "-90 * math.hermite_blend(math.clamp((math.max(stark_fusion.helmet_open(), 1 - stark_fusion.suit_up(0.88, 1)) - 0.05) / 0.55, 0, 1))",
       "y": "this - 3.05 * math.hermite_blend(math.clamp((math.max(stark_fusion.helmet_open(), 1 - stark_fusion.suit_up(0.88, 1)) - 0) / 0.5, 0, 1)) + 3 * (1 - stark_fusion.suit_up(0.8, 0.88))",

@@ -65,10 +65,18 @@ class SuitUpTimelineTest {
 
     @Test
     void shortAnimationIsDoneHalfway() {
-        assertEquals(0.0F, SuitUpTimeline.shortened(0.0F));
-        assertEquals(0.5F, SuitUpTimeline.shortened(0.25F));
-        assertEquals(1.0F, SuitUpTimeline.shortened(0.5F));
-        assertEquals(1.0F, SuitUpTimeline.shortened(1.0F));
+        assertEquals(0.0F, SuitUpTimeline.shortened(0.0F, true));
+        assertEquals(0.5F, SuitUpTimeline.shortened(0.25F, true));
+        assertEquals(1.0F, SuitUpTimeline.shortened(0.5F, true));
+        assertEquals(1.0F, SuitUpTimeline.shortened(1.0F, true));
+    }
+
+    @Test
+    void shortAnimationOffStartsAtOnceAndIsDoneHalfway() {
+        assertEquals(1.0F, SuitUpTimeline.shortened(1.0F, false));
+        assertEquals(0.5F, SuitUpTimeline.shortened(0.75F, false));
+        assertEquals(0.0F, SuitUpTimeline.shortened(0.5F, false));
+        assertEquals(0.0F, SuitUpTimeline.shortened(0.0F, false));
     }
 
     @Test

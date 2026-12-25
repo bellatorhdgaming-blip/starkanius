@@ -1,5 +1,5 @@
 {
-  "type": "palladium:render_layer",
+  "type": "stark_fusion:suit",
   "model_layer": {
     "wide": "stark_fusion:suit/mark_1_chestplate#main",
     "slim": "stark_fusion:suit/mark_1_chestplate_slim#main"
@@ -104,5 +104,6 @@
       "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.68, 0.75), 0, 1)",
       "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.68, 0.75), 0, 1)"
     }
-  }
+  },
+  "resting_overrides": {}
 }
