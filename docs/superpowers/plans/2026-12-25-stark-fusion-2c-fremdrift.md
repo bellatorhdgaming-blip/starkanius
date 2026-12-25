@@ -36,3 +36,28 @@ Sonnet-gjennomgang Task 3: godkjent, 0 kritiske/viktige. Til fikserunden (task-3
 Fikserunden starter når Task 4 (adf9cf21a255bdc75) er ferdig.
 Task 4: f7224b9 (159 JUnit, 230 GameTests). Godtatt: Mark V har ikke flyging og lander derfor ikke; sveving 20 FE erstatter flykostnaden; stupets lengde = falldistanse uten 2 000 FE.
 Gjennomgang (sonnet + GPT) av 2bd05fd..f7224b9 og fikserunde Task 3 (byggeren a392297b9a9f51760) kjører.
+GPT-gjennomgang Task 4 (gpt-review-4.md), vurdert mot koden:
+- RETT 4: SuitFlightType.hover(): tre raske trykk gir hoverHeight > HOVER_REACH fra spilleren, og målet nullstilles. Skill «flyttet av noe annet» (hopp i posisjon mellom ticks) fra ventende steg.
+- BEVIS 6: test med nøyaktig 2 000 FE og ventende SuitPowerBuffer, landing før og etter tickeren: trukket én gang, ikke overskrevet.
+- BEVIS 8: test at sveving er av etter bytte til identisk drakt og etter utlogging (KEY_PRESSED henger ikke).
+- AVVIST 1 og 2 (modifisert klient): privat server for venner, Minecraft stoler selv på klientens posisjon.
+- AVVIST 3 (snittfart): bremsing setter fasen til MOVING, som tømmer Descent; vinduet er der for pakker i pulje.
+- AVVIST 5: klienten eier posisjonen, serverens mål brukes ikke til å flytte. AVVIST 7: to ticks minne er bevisst, klienten slutter å sende taster ved landing.
+Venter på sonnet (a391207d0e75b231a) og plattform-fiks (a392297b9a9f51760).
+Sonnet-gjennomgang Task 4: godkjent, 0 kritiske, I1 og I2.
+Ruling I1: er det under én blokk ned til bakken, går snik i svevingen helt ned og lander — ellers kan man ikke lande med snik — avviker fra «nøyaktig én blokk» bare nær bakken.
+I2 = GPT 4: RETT. Småting RETT: dytt ikke gjennom vegger (siktlinje), snik nær fart 0,8 avgjøres likt på begge sider (serveren skal ikke kreve et tastetrykk den kan ha mistet), stige, svake tester (stop()-veien).
+Tas av byggeren adf9cf21a255bdc75 NÅR plattform-fiksen (a392297b9a9f51760) er committet.
+Task 3 fikserunde: 1db22ba (160 JUnit, 235 GameTests), pushet, diffen lest. Fjernet vern restoringBlockSnapshots: godtatt, avvist plassering er testet uten. Task 3 FERDIG.
+Task 4 fikserunde kjører (adf9cf21a255bdc75, base 1db22ba). Neste: helhetlig gjennomgang av plan 2, 2b og 2c (sterkeste modell + GPT), én fikserunde, plan 2-notater.
+Task 4 fikserunde: 2ab1397 (163 JUnit, 247 GameTests), pushet. Task 4 FERDIG.
+GPTs sluttgjennomgang (gpt-final-review.md), vurdert:
+- RETT 1 (bekreftet i kode og JSON): Mark I-oppskriftene overlapper (støvler 2+2, hjelm 4+1, bukse 6+1, bryst 5+3 jernbarrer+blokker), getRecipeFor tar første. Ruling: når flere passer, velges den som bruker flest ting — nøyaktige mengder gir da alltid riktig del — med fulle stabler lages alltid brystplaten. Test alle fire med nøyaktige mengder, fulle stabler, og en datatest som finner overlapp med lik sum mellom alle oppskrifter.
+- RETT 3: kofferten nektes mens plattformen arbeider på spilleren, og plattformen avbryter før flytting hvis en annen full drakt er på.
+- BEVIS/RETT 4: flyging og sveving stopper straks når brystplaten forsvinner i lufta eller kofferten brukes i lufta.
+- RETT 6: HUD sier ikke alt klart når et montert våpen er låst.
+- BEVIS/RETT 7: strømforbruk i bufferen ved kast av brystplate; rett hvis enkelt, ellers godta (under ett sekund).
+- RETT 8: landingsposituren slettes ved ny start.
+- AVVIST 2: Ruling H er bevisst (urørt drakt får nye standardmoduler, endret beholder sine). AVVIST 5: plattformen er bekvemmelighet og skal kunne tømmes for hånd.
+Venter på Claudes sluttgjennomgang (a87b43d51b6666a10), så ÉN fikserunde.
+PAUSE 25.12 etter ønske fra Fredrik. Ikke start noe før han sier fra. Neste: gjenoppta Claudes sluttgjennomgang (a87b43d51b6666a10, inndata i W/final-*), så én fikserunde. Klient-oppstart venter på ja fra ham.
