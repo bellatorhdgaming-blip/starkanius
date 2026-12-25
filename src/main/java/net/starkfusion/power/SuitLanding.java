@@ -16,6 +16,7 @@ import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.starkfusion.SFSounds;
 import net.starkfusion.StarkFusion;
 import net.starkfusion.attachment.SFAttachments;
+import net.starkfusion.client.LandingMessage;
 import net.starkfusion.logic.FlightMoves;
 import net.starkfusion.logic.FlightMoves.Contact;
 import net.threetag.palladium.entity.flight.EntityFlightHandler;
@@ -48,15 +49,27 @@ public final class SuitLanding {
 
     /** Settles what the ground means, if it is new. On a client it only ends the flight; the server does the rest. */
     static void touchDown(Player player, SuitFlightType.Controller flight) {
-        double distance = flight.diveDistance(player);
         Contact contact = flight.touch(player);
-        if (!(player.level() instanceof ServerLevel level)) {
-            return;
+        if (player.level() instanceof ServerLevel level) {
+            settle(player, level, contact, flight.lastDive());
+        } else if (contact != Contact.ORDINARY) {
+            LandingMessage.send();
         }
+    }
+
+    /** The client landed, with sneak held at the ground. It comes after the message that put the player there. Server only. */
+    public static void onClientLanding(Player player) {
+        if (player.level() instanceof ServerLevel level
+            && EntityFlightHandler.get(player).getController() instanceof SuitFlightType.Controller flight) {
+            settle(player, level, flight.sneakAfterAll(player), flight.lastDive());
+        }
+    }
+
+    private static void settle(Player player, ServerLevel level, Contact contact, double dive) {
         if (contact == Contact.LANDING) {
             land(player, level);
         } else if (contact == Contact.FALL) {
-            player.getBlockStateOn().getBlock().fallOn(level, player.getBlockStateOn(), player.getOnPos(), player, distance);
+            player.getBlockStateOn().getBlock().fallOn(level, player.getBlockStateOn(), player.getOnPos(), player, dive);
         }
     }
 
@@ -70,13 +83,12 @@ public final class SuitLanding {
             || !(EntityFlightHandler.get(player).getController() instanceof SuitFlightType.Controller flight)) {
             return;
         }
-        double distance = flight.diveDistance(player);
         Contact contact = flight.touch(player);
         if (contact == Contact.LANDING) {
             event.setCanceled(true);
             land(player, level);
         } else if (contact == Contact.FALL) {
-            event.setDistance(Math.max(event.getDistance(), distance));
+            event.setDistance(Math.max(event.getDistance(), flight.lastDive()));
         }
     }
 
@@ -94,7 +106,8 @@ public final class SuitLanding {
         }
         double range = FlightMoves.LANDING_PUSH_RANGE;
         for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(range),
-            entity -> entity instanceof Enemy && entity.isAlive() && entity.distanceToSqr(player) <= range * range)) {
+            entity -> entity instanceof Enemy && entity.isAlive() && entity.distanceToSqr(player) <= range * range
+                && player.hasLineOfSight(entity))) {
             near.knockback(FlightMoves.LANDING_PUSH, player.getX() - near.getX(), player.getZ() - near.getZ());
         }
     }

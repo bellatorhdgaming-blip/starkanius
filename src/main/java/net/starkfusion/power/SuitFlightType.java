@@ -7,7 +7,9 @@ import java.util.Optional;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
@@ -73,8 +75,11 @@ public class SuitFlightType extends DefaultFlightType {
     public static class Controller extends DefaultFlightType.Controller {
         /** Ticks sneak still counts after it was let go: a client that lands stops sending keys in the next tick. */
         private static final int SNEAK_MEMORY = 2;
-        /** Blocks from the height held. Further off than this something else moved the player, and the new height is held. */
-        private static final double HOVER_REACH = 2.0;
+        /**
+         * Ticks of the air brake after which nobody who brakes is in a steep dive any more, and ticks without a steep dive
+         * after which there is none: a message about the movement can come a few ticks late.
+         */
+        private static final int BRAKE_SEEN = 3;
         /** Blocks to the ground from which a step down lands. */
         private static final double GROUND_REACH = 0.05;
 
@@ -82,12 +87,16 @@ public class SuitFlightType extends DefaultFlightType {
         private double lastY = Double.NaN;
         /** This is fast flight, or the dive it ended in. */
         private boolean fast;
+        private int ticksSinceSteep;
         private boolean sneakHeld;
         private int ticksSinceSneak = SNEAK_MEMORY + 1;
         /** What the ground meant is settled, until the next time in the air. */
         private boolean touched;
         /** The ground ended this flight. */
         private boolean landed;
+        /** It would have been a landing with sneak held. The client may know better, see {@link #sneakAfterAll}. */
+        private boolean onlySneakMissing;
+        private double lastDive;
 
         /** 0 when the air brake is off, else its tick. */
         private int brakeTick;
@@ -98,6 +107,9 @@ public class SuitFlightType extends DefaultFlightType {
         private boolean upHeld;
         private boolean downHeld;
         private boolean steppingDown;
+        /** Where the last tick of the hover left the player, and how far it meant to move them. */
+        private double hoverY;
+        private double hoverClimb;
 
         @Override
         public void tick(LivingEntity entity, DefaultFlightType flightType) {
@@ -125,6 +137,11 @@ public class SuitFlightType extends DefaultFlightType {
             if (brakeTick == 0 && FlightMoves.sneak(getPhase() == Phase.PROPELLED, sneakPressed, flightVector.y) == Sneak.BRAKE) {
                 brakeFrom = flightVector;
                 brakeTick = 1;
+            }
+            if (brakeTick > BRAKE_SEEN && descent.isSteep()) {
+                brakeTick = 0; // Only on the server: the client took the key for a landing and dives on.
+                super.tick(player, flightType);
+                return;
             }
             if (brakeTick > 0 && (brakeTick <= FlightMoves.BRAKE_TICKS || sneakHeld)) {
                 brake(player);
@@ -156,17 +173,30 @@ public class SuitFlightType extends DefaultFlightType {
                 return Contact.ORDINARY;
             }
             touched = true;
+            lastDive = descent.distance(lastChange(player));
             SuitBattery battery = SuitPowerTicker.chestBattery(player);
-            Contact contact = FlightMoves.contact(SuitLanding.canLand(player), fast,
-                input(player).shift() || ticksSinceSneak <= SNEAK_MEMORY, descent.speedAtContact(lastChange(player)),
-                SuitLanding.isFirmGround(player), battery == null ? 0L : battery.stored());
-            landed = contact != Contact.ORDINARY;
-            return contact;
+            Contact withSneak = FlightMoves.contact(SuitLanding.canLand(player), fast, true,
+                descent.speedAtContact(lastChange(player)), SuitLanding.isFirmGround(player), battery == null ? 0L : battery.stored());
+            boolean sneaking = input(player).shift() || ticksSinceSneak <= SNEAK_MEMORY;
+            landed = sneaking && withSneak != Contact.ORDINARY;
+            onlySneakMissing = !sneaking && withSneak != Contact.ORDINARY;
+            return landed ? withSneak : Contact.ORDINARY;
         }
 
-        /** Blocks the dive was, also when the ground has just ended it. */
-        double diveDistance(Player player) {
-            return descent.distance(lastChange(player));
+        /** The client says that sneak was held at the ground. Changes something only if nothing else was missing. */
+        Contact sneakAfterAll(Player player) {
+            if (!onlySneakMissing || !player.onGround()) {
+                return Contact.ORDINARY;
+            }
+            onlySneakMissing = false;
+            landed = true;
+            SuitBattery battery = SuitPowerTicker.chestBattery(player);
+            return FlightMoves.contact(SuitLanding.canLand(player), true, true, Double.MAX_VALUE, true, battery == null ? 0L : battery.stored());
+        }
+
+        /** Blocks the dive was that the ground has just ended. */
+        double lastDive() {
+            return lastDive;
         }
 
         private static Input input(Player player) {
@@ -182,12 +212,15 @@ public class SuitFlightType extends DefaultFlightType {
         private void measure(Player player) {
             if (!player.onGround()) {
                 touched = false;
+                onlySneakMissing = false;
                 descent.airborne(lastChange(player));
+                ticksSinceSteep = descent.isSteep() ? 0 : ticksSinceSteep + 1;
                 Phase phase = getPhase();
                 if (phase == Phase.PROPELLED) {
                     fast = true;
-                } else if (phase != Phase.LANDING && phase != Phase.DESCENDING) {
-                    // Near the ground Palladium turns a fast dive into a landing of its own; that one still counts.
+                } else if (phase != Phase.LANDING && phase != Phase.DESCENDING && !(fast && ticksSinceSteep <= BRAKE_SEEN)) {
+                    // Near the ground Palladium turns a fast dive into a landing of its own; that one still counts. So
+                    // does a dive that goes on although this side took the key for the brake.
                     fast = false;
                     descent.clear();
                 }
@@ -209,25 +242,27 @@ public class SuitFlightType extends DefaultFlightType {
             if (endOnGround(player)) {
                 return;
             }
+            fast = false;
+            descent.clear();
             double y = player.getY();
             if (!hovering) {
                 hovering = true;
                 hoverHeight = y;
+                hoverY = y;
+                hoverClimb = 0.0;
                 steppingDown = false;
                 // A key held since before is no step.
                 upHeld = input.jump();
                 downHeld = input.shift();
             }
-            if (Math.abs(hoverHeight - y) > HOVER_REACH || player.verticalCollision && hoverHeight > y) {
-                hoverHeight = y;
-            }
+            hoverHeight = player.verticalCollision && hoverHeight > y ? y : FlightMoves.heldHeight(hoverHeight, y - hoverY, hoverClimb);
             boolean up = input.jump() && !upHeld;
             boolean down = input.shift() && !downHeld;
             upHeld = input.jump();
             downHeld = input.shift();
             if (up != down) {
-                double next = FlightMoves.nextHoverHeight(hoverHeight, up, down, hasRoom(player, up ? 1.0 : -1.0));
-                steppingDown = next < hoverHeight || next == hoverHeight && steppingDown;
+                double next = FlightMoves.nextHoverHeight(hoverHeight, up, down, freeWay(player, up ? 1.0 : -1.0));
+                steppingDown = down || next == hoverHeight && steppingDown;
                 hoverHeight = next;
             }
             double left = hoverHeight - y;
@@ -238,6 +273,16 @@ public class SuitFlightType extends DefaultFlightType {
             Vec3 wanted = sideways(player, input);
             Vec3 now = new Vec3(flightVector.x, 0.0, flightVector.z);
             flightVector = now.add(wanted.subtract(now).scale(0.4));
+            hoverY = y;
+            hoverClimb = climb;
+            if (climb < 0.0 && player.isLocalInstanceAuthoritative() && player.onClimbable()) {
+                // The game holds everyone who sneaks on a ladder where they are, so the step is taken here.
+                player.move(MoverType.SELF, new Vec3(0.0, climb, 0.0));
+                if (endOnGround(player)) {
+                    return;
+                }
+                climb = 0.0;
+            }
             player.setDeltaMovement(flightVector.x, climb, flightVector.z);
             show(player, wanted.lengthSqr() > 0.0 ? Phase.MOVING : Phase.HOVERING);
         }
@@ -248,9 +293,12 @@ public class SuitFlightType extends DefaultFlightType {
             return new Vec3(side, 0.0, ahead).normalize().scale(FlightMoves.HOVER_SPEED).yRot(-player.getYRot() * Mth.DEG_TO_RAD);
         }
 
-        /** Whether the player's own box fits all the way to one block from the height held. */
-        private boolean hasRoom(Player player, double step) {
-            return isFree(player, player.getBoundingBox().move(0.0, hoverHeight - player.getY(), 0.0).expandTowards(0.0, step, 0.0));
+        /** Blocks the player's own box can go from the height held, at most {@code step}. */
+        private double freeWay(Player player, double step) {
+            AABB box = player.getBoundingBox().move(0.0, hoverHeight - player.getY(), 0.0).deflate(1.0E-6);
+            Vec3 way = new Vec3(0.0, step, 0.0);
+            return Math.abs(Entity.collideBoundingBox(player, way, box, player.level(),
+                player.level().getEntityCollisions(player, box.expandTowards(way))).y);
         }
 
         private static boolean isFree(Player player, AABB box) {

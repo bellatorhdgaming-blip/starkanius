@@ -16,12 +16,16 @@ import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -36,12 +40,15 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.attachment.AttachmentSync;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.network.payload.SyncAttachmentsPayload;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.starkfusion.StarkFusion;
@@ -112,19 +119,31 @@ public final class FlightMovesGameTests {
         add(event, data, "landing_pushes_only_monsters", FlightMovesGameTests::landingPushesOnlyMonsters);
         add(event, data, "landing_belongs_to_the_right_marks", FlightMovesGameTests::landingBelongsToTheRightMarks);
         add(event, data, "landing_counts_when_the_client_stops_first", FlightMovesGameTests::landingCountsWhenTheClientStopsFirst);
+        add(event, data, "landing_is_found_by_the_tick_and_by_the_stop", FlightMovesGameTests::landingIsFoundByTickAndStop);
+        add(event, data, "landing_takes_the_clients_word_for_the_key", FlightMovesGameTests::landingTakesTheClientsWordForTheKey);
+        add(event, data, "landing_counts_when_the_server_saw_a_brake", FlightMovesGameTests::landingCountsWhenTheServerSawABrake);
+        add(event, data, "landing_pays_from_the_buffered_battery", FlightMovesGameTests::landingPaysFromTheBufferedBattery);
+        add(event, data, "landing_does_not_push_through_walls", FlightMovesGameTests::landingDoesNotPushThroughWalls);
         add(event, data, "landing_does_not_believe_the_client", FlightMovesGameTests::landingDoesNotBelieveTheClient);
         add(event, data, "landing_pose_lasts_12_ticks", FlightMovesGameTests::landingPoseLasts12Ticks);
+        add(event, data, "landing_pose_is_sent_to_others", FlightMovesGameTests::landingPoseIsSentToOthers);
         add(event, data, "two_players_land_on_their_own", FlightMovesGameTests::twoPlayersLandOnTheirOwn);
         add(event, data, "air_brake_stops_in_five_ticks", FlightMovesGameTests::airBrakeStopsInFiveTicks);
         add(event, data, "air_brake_is_not_for_slow_flight", FlightMovesGameTests::airBrakeIsNotForSlowFlight);
         add(event, data, "hover_holds_the_height", FlightMovesGameTests::hoverHoldsTheHeight);
         add(event, data, "hover_steps_one_block_a_press", FlightMovesGameTests::hoverStepsOneBlockAPress);
+        add(event, data, "hover_counts_quick_presses", FlightMovesGameTests::hoverCountsQuickPresses);
+        add(event, data, "hover_holds_where_it_is_put", FlightMovesGameTests::hoverHoldsWhereItIsPut);
+        add(event, data, "hover_lands_from_less_than_a_block", FlightMovesGameTests::hoverLandsFromLessThanABlock);
+        add(event, data, "hover_steps_down_a_ladder", FlightMovesGameTests::hoverStepsDownALadder);
         add(event, data, "hover_steps_only_with_room", FlightMovesGameTests::hoverStepsOnlyWithRoom);
         add(event, data, "hover_step_onto_the_ground_lands", FlightMovesGameTests::hoverStepOntoTheGroundLands);
         add(event, data, "hover_costs_20", FlightMovesGameTests::hoverCosts20);
         add(event, data, "hover_belongs_to_mark_3_and_6", FlightMovesGameTests::hoverBelongsToMark3And6);
         add(event, data, "hover_goes_off_by_itself", FlightMovesGameTests::hoverGoesOffByItself);
         add(event, data, "hover_waits_for_the_suit", FlightMovesGameTests::hoverWaitsForTheSuit);
+        add(event, data, "hover_does_not_mind_ice_on_mark_3", FlightMovesGameTests::hoverDoesNotMindIce);
+        add(event, data, "hover_stays_off_in_a_new_suit_and_after_login", FlightMovesGameTests::hoverStaysOffInANewSuitAndAfterLogin);
         add(event, data, "hover_survives_a_double_jump", FlightMovesGameTests::hoverSurvivesADoubleJump);
         add(event, data, "hover_shows_in_the_hud", FlightMovesGameTests::hoverShowsInTheHud);
     }
@@ -141,14 +160,35 @@ public final class FlightMovesGameTests {
     // ---- players ----
 
     private static ServerPlayer serverPlayer(GameTestHelper helper, String name) {
+        return serverPlayer(helper, name, false);
+    }
+
+    /** {@code movesItself}: the way a player is on their own client, where the game moves them. */
+    private static ServerPlayer serverPlayer(GameTestHelper helper, String name, boolean movesItself) {
+        return serverPlayer(helper, name, movesItself, packet -> { });
+    }
+
+    private static ServerPlayer serverPlayer(GameTestHelper helper, String name, boolean movesItself, Consumer<Packet<?>> client) {
         MinecraftServer server = helper.getLevel().getServer();
         CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.nameUUIDFromBytes(name.getBytes()), name), false);
-        ServerPlayer player = new ServerPlayer(server, helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
+        ServerPlayer player = new ServerPlayer(server, helper.getLevel(), cookie.gameProfile(), cookie.clientInformation()) {
+            @Override
+            public boolean isClientAuthoritative() {
+                return !movesItself;
+            }
+        };
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
         ServerGamePacketListenerImpl listener = new ServerGamePacketListenerImpl(server, connection, player, cookie) {
             @Override
             public void send(Packet<?> packet) {
+                client.accept(packet);
+            }
+
+            /** A client that knows the messages of every mod. */
+            @Override
+            public boolean hasChannel(CustomPacketPayload.Type<?> type) {
+                return true;
             }
         };
         listener.markClientLoaded(); // Nothing hurts a player whose client is loading.
@@ -161,7 +201,10 @@ public final class FlightMovesGameTests {
     }
 
     private static ServerPlayer wearer(GameTestHelper helper, String name, String mark, long stored) {
-        ServerPlayer player = serverPlayer(helper, name);
+        return dress(serverPlayer(helper, name), mark, stored);
+    }
+
+    private static ServerPlayer dress(ServerPlayer player, String mark, long stored) {
         for (int i = 0; i < ARMOR.length; i++) {
             player.setItemSlot(ARMOR[i], new ItemStack(BuiltInRegistries.ITEM.getValue(StarkFusion.id(mark + PIECES[i]))));
         }
@@ -434,6 +477,159 @@ public final class FlightMovesGameTests {
         done(helper);
     }
 
+    /** Without the game's own fall event, which comes first in the other tests: only the tick, or only the stop, sees it. */
+    private static void landingIsFoundByTickAndStop(GameTestHelper helper) {
+        ground(helper, Blocks.STONE);
+        for (boolean stop : new boolean[] {false, true}) {
+            for (long stored : new long[] {CHARGE, 1_999L}) {
+                String what = (stop ? "the stop" : "the tick") + " with " + stored;
+                ServerPlayer player = flyer(helper, "mark_3", stored, 14);
+                player.setXRot(DOWN);
+                steps(player, AHEAD, 6);
+                for (int i = 0; i < 40 && !player.onGround(); i++) {
+                    player.move(MoverType.PLAYER, player.getDeltaMovement());
+                    if (!player.onGround()) {
+                        tick(player, AHEAD_SNEAK);
+                    }
+                }
+                check(helper, player.onGround() && stored(player) == stored && flying(player), "nothing yet, " + what);
+                if (stop) {
+                    EntityFlightHandler.get(player).stopFlight();
+                } else {
+                    tick(player, AHEAD_SNEAK);
+                }
+                check(helper, !flying(player), "the flight is over, " + what);
+                boolean paid = stored == CHARGE;
+                check(helper, stored(player) == (paid ? CHARGE - 2_000L : stored), what + ", left " + stored(player));
+                check(helper, SuitLanding.isPosing(player) == paid, "pose, " + what);
+                check(helper, (player.getHealth() == player.getMaxHealth()) == paid, "health " + player.getHealth() + ", " + what);
+            }
+        }
+        done(helper);
+    }
+
+    /** Down in a dive the server never saw sneak in. */
+    private static ServerPlayer divedWithoutSneak(GameTestHelper helper, long stored) {
+        ServerPlayer player = flyer(helper, "mark_3", stored, 14);
+        dive(helper, player, AHEAD);
+        checkOrdinary(helper, player, stored, "a dive without sneak");
+        return player;
+    }
+
+    /** A key that goes down and up between two ticks of the server is never seen there; the client tells that it landed. */
+    private static void landingTakesTheClientsWordForTheKey(GameTestHelper helper) {
+        ground(helper, Blocks.STONE);
+        for (int late : new int[] {0, 3}) {
+            ServerPlayer player = divedWithoutSneak(helper, CHARGE);
+            steps(player, NONE, late);
+            SuitLanding.onClientLanding(player);
+            EntityFlightHandler.get(player).stopFlight();
+            check(helper, stored(player) == CHARGE - 2_000L && SuitLanding.isPosing(player), "a landing, " + late + " ticks late, left " + stored(player));
+            SuitLanding.onClientLanding(player);
+            steps(player, NONE, 3);
+            check(helper, stored(player) == CHARGE - 2_000L && player.getHealth() == player.getMaxHealth(), "once, and unhurt");
+        }
+        ServerPlayer poor = divedWithoutSneak(helper, 1_999L);
+        SuitLanding.onClientLanding(poor);
+        checkOrdinary(helper, poor, 1_999L, "a landing without power");
+        check(helper, poor.getHealth() < poor.getMaxHealth(), "which hurts");
+
+        // The key is all the client is believed about.
+        ServerPlayer slow = flyer(helper, "mark_3", CHARGE, 6);
+        SuitLanding.onClientLanding(slow);
+        fall(helper, slow, SNEAK);
+        SuitLanding.onClientLanding(slow);
+        steps(slow, NONE, 2);
+        checkOrdinary(helper, slow, CHARGE, "a landing the server saw was slow");
+        ServerPlayer walker = wearer(helper, "mark_3", CHARGE);
+        SuitLanding.onClientLanding(walker);
+        checkOrdinary(helper, walker, CHARGE, "no flight at all");
+        done(helper);
+    }
+
+    /** Just at 0.8 the server can take the key for the brake while the client dives on. Where the player went decides. */
+    private static void landingCountsWhenTheServerSawABrake(GameTestHelper helper) {
+        ground(helper, Blocks.STONE);
+        ServerPlayer player = flyer(helper, "mark_3", CHARGE, 30);
+        player.setXRot(DOWN);
+        steps(player, AHEAD, 6);
+        DefaultFlightType.Controller flight = (DefaultFlightType.Controller) EntityFlightHandler.get(player).getController();
+        flight.flightVector = new Vec3(0.0, -0.79, 0.0);
+        tick(player, AHEAD_SNEAK);
+        // And the message about this tick's movement is late, too.
+        check(helper, flight.flightVector.y > -0.7, "the server brakes, " + flight.flightVector);
+        for (int i = 0; i < 40 && !player.onGround(); i++) {
+            player.setDeltaMovement(0.0, -0.9, 0.0);
+            move(player);
+            if (i == 6) {
+                tick(player, AHEAD_SNEAK);
+                check(helper, flight.getPhase() == DefaultFlightType.Phase.PROPELLED, "the server has seen that it dives, " + flight.getPhase());
+            } else {
+                tick(player, AHEAD_SNEAK);
+            }
+        }
+        check(helper, stored(player) == CHARGE - 2_000L && SuitLanding.isPosing(player), "a landing, left " + stored(player));
+        check(helper, player.getHealth() == player.getMaxHealth(), "unhurt");
+
+        // A real brake is still one.
+        ServerPlayer braking = flyer(helper, "mark_3", CHARGE, 6);
+        braking.setXRot(25.0F);
+        steps(braking, AHEAD, 8);
+        steps(braking, AHEAD_SNEAK, 10);
+        check(helper, flying(braking) && braking.getDeltaMovement().length() < 0.01, "stands still, " + braking.getDeltaMovement());
+        checkOrdinary(helper, braking, CHARGE, "braking on the way down");
+        done(helper);
+    }
+
+    /** The ticks of the last second are not in the chest item yet. */
+    private static void landingPaysFromTheBufferedBattery(GameTestHelper helper) {
+        ground(helper, Blocks.STONE);
+        for (boolean tickAfter : new boolean[] {true, false}) {
+            for (long buffered : new long[] {2_000L, 1_999L}) {
+                ServerPlayer player = flyer(helper, "mark_3", 50_000L, 14);
+                player.setXRot(DOWN);
+                steps(player, AHEAD, 6);
+                while (!player.onGround()) {
+                    // Just the same number at the ground, whatever the ticker takes and charges before it.
+                    SuitPowerBuffer.record(player, new SuitBattery(buffered, 0L), null);
+                    if (player.getY() < floor(helper).y + 2.0) {
+                        check(helper, player.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.SUIT_BATTERY.get()).stored() == 50_000L,
+                            "the item does not know yet");
+                    }
+                    step(player, AHEAD_SNEAK);
+                }
+                boolean paid = buffered == 2_000L;
+                String what = buffered + (tickAfter ? ", then a tick" : ", written at once");
+                check(helper, SuitLanding.isPosing(player) == paid && stored(player) == (paid ? 0L : buffered), what + ", left " + stored(player));
+                if (tickAfter) {
+                    SuitPowerTicker.tick(player);
+                    check(helper, stored(player) < 2_100L, what + ", nothing comes back, " + stored(player));
+                }
+                long before = stored(player);
+                SuitPowerBuffer.flush(player);
+                check(helper, player.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.SUIT_BATTERY.get()).stored() == before,
+                    what + ", and the item gets the same");
+            }
+        }
+        done(helper);
+    }
+
+    private static void landingDoesNotPushThroughWalls(GameTestHelper helper) {
+        ground(helper, Blocks.STONE);
+        helper.setBlock(new BlockPos(1, 2, 0), Blocks.STONE);
+        helper.setBlock(new BlockPos(1, 3, 0), Blocks.STONE);
+        LivingEntity behind = still(helper, EntityType.ZOMBIE, 2);
+        LivingEntity open = still(helper, EntityType.ZOMBIE, -2);
+        dive(helper, flyer(helper, "mark_3", CHARGE, DIVE_HEIGHT), AHEAD_SNEAK);
+        check(helper, open.getDeltaMovement().x < -0.3, "pushed in the open, " + open.getDeltaMovement());
+        check(helper, behind.getDeltaMovement().equals(Vec3.ZERO), "not behind a wall, " + behind.getDeltaMovement());
+        behind.discard();
+        open.discard();
+        helper.setBlock(new BlockPos(1, 2, 0), Blocks.AIR);
+        helper.setBlock(new BlockPos(1, 3, 0), Blocks.AIR);
+        done(helper);
+    }
+
     /** Someone who comes down slowly, whatever speed their client says they have. */
     private static void landingDoesNotBelieveTheClient(GameTestHelper helper) {
         ground(helper, Blocks.STONE);
@@ -448,6 +644,16 @@ public final class FlightMovesGameTests {
         check(helper, player.onGround(), "down");
         steps(player, AHEAD_SNEAK, 2);
         checkOrdinary(helper, player, CHARGE, "a claimed dive");
+
+        // One jump to the ground, further than anything flies in a tick.
+        ServerPlayer jumper = flyer(helper, "mark_3", CHARGE, 14);
+        steps(jumper, AHEAD, 1);
+        jumper.setXRot(DOWN);
+        jumper.setDeltaMovement(0.0, -20.0, 0.0);
+        move(jumper);
+        tick(jumper, AHEAD_SNEAK);
+        check(helper, jumper.onGround(), "down at once");
+        checkOrdinary(helper, jumper, CHARGE, "a jump in position");
         done(helper);
     }
 
@@ -467,6 +673,49 @@ public final class FlightMovesGameTests {
             check(helper, !SuitLanding.isPosing(player) && pose.modify(0.0F) == 0.0F, "over after twelve");
             done(helper);
         });
+    }
+
+    private static void landingPoseIsSentToOthers(GameTestHelper helper) {
+        ground(helper, Blocks.STONE);
+        ServerLevel level = helper.getLevel();
+        List<SyncAttachmentsPayload> seen = new ArrayList<>();
+        ServerPlayer friend = serverPlayer(helper, "test-watcher", false, packet -> collect(packet, seen));
+        ServerPlayer player = wearer(helper, "test-lander", "mark_3", CHARGE);
+        friend.setPos(floor(helper).add(2.0, 0.0, 0.0));
+        player.setPos(floor(helper));
+        level.addNewPlayer(friend);
+        level.addNewPlayer(player);
+        helper.runAfterDelay(3, () -> {
+            for (int i = 0; i < 200; i++) {
+                friend.connection.chunkSender.onChunkBatchReceivedByClient(64.0F);
+                friend.connection.chunkSender.sendNextChunks(friend);
+            }
+        });
+        helper.runAfterDelay(6, () -> {
+            try {
+                level.getChunkSource().move(friend);
+                check(helper, level.getChunkSource().chunkMap.getPlayersWatching(player).contains(friend),
+                    "the friend sees the player");
+                takeOff(helper, player, DIVE_HEIGHT);
+                seen.clear();
+                dive(helper, player, AHEAD_SNEAK);
+                check(helper, SuitLanding.isPosing(player), "landed");
+                check(helper, seen.stream().anyMatch(sync -> sync.target() instanceof SyncAttachmentsPayload.EntityTarget target
+                    && target.entity() == player.getId() && sync.types().contains(SFAttachments.LANDING_POSE.get())), "the friend is told, " + seen);
+            } finally {
+                level.removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
+                level.removePlayerImmediately(friend, Entity.RemovalReason.DISCARDED);
+            }
+            done(helper);
+        });
+    }
+
+    private static void collect(Packet<?> packet, List<SyncAttachmentsPayload> seen) {
+        if (packet instanceof ClientboundBundlePacket bundle) {
+            bundle.subPackets().forEach(part -> collect(part, seen));
+        } else if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof SyncAttachmentsPayload sync) {
+            seen.add(sync);
+        }
     }
 
     private static void twoPlayersLandOnTheirOwn(GameTestHelper helper) {
@@ -609,13 +858,114 @@ public final class FlightMovesGameTests {
         done(helper);
     }
 
+    private static void tap(ServerPlayer player, Input key, int times) {
+        for (int i = 0; i < times; i++) {
+            step(player, key);
+            step(player, NONE);
+        }
+    }
+
+    private static void hoverCountsQuickPresses(GameTestHelper helper) {
+        ServerPlayer player = hoverer(helper, "mark_3", 2.37);
+        double height = player.getY();
+        for (int times : new int[] {5, 12}) {
+            tap(player, JUMP, times);
+            steps(player, NONE, 5 * times);
+            checkHeight(helper, player, height + times, times + " presses up");
+            tap(player, SNEAK, times);
+            steps(player, NONE, 5 * times);
+            checkHeight(helper, player, height, times + " presses down");
+        }
+        tap(player, JUMP, 5);
+        tap(player, SNEAK, 3);
+        steps(player, NONE, 30);
+        checkHeight(helper, player, height + 2.0, "five up and three down on the way");
+        done(helper);
+    }
+
+    private static void hoverHoldsWhereItIsPut(GameTestHelper helper) {
+        ServerPlayer player = hoverer(helper, "mark_3", 10.37);
+        for (double push : new double[] {0.5, 1.0, -1.0, 4.0, -3.5}) {
+            double height = player.getY() + push;
+            player.setPos(player.position().add(0.0, push, 0.0));
+            steps(player, NONE, 20);
+            checkHeight(helper, player, height, "put " + push + " blocks away");
+        }
+        double height = player.getY();
+        tap(player, JUMP, 5);
+        player.setPos(player.position().add(0.0, 5.0, 0.0));
+        steps(player, NONE, 40);
+        checkHeight(helper, player, height + 10.0, "the steps that were left go on from there");
+        done(helper);
+    }
+
+    private static void hoverLandsFromLessThanABlock(GameTestHelper helper) {
+        ground(helper, Blocks.STONE);
+        for (double height : new double[] {0.03, 0.37, 0.5, 0.95, 3.37}) {
+            ServerPlayer player = hoverer(helper, "mark_3", height);
+            tap(player, SNEAK, (int) Math.ceil(height));
+            steps(player, NONE, 20);
+            check(helper, player.onGround() && !flying(player), "on the ground from " + height + ", y " + player.getY());
+            check(helper, !PrecisionHoverAbility.isOn(player), "the hover is off");
+            check(helper, player.getHealth() == player.getMaxHealth(), "unhurt");
+            checkOrdinary(helper, player, CHARGE, "a step down from " + height);
+        }
+        // Out of a dive the hover ends, no landing is left of it.
+        ServerPlayer diver = flyer(helper, "mark_3", CHARGE, DIVE_HEIGHT);
+        diver.setXRot(DOWN);
+        while (diver.getY() > floor(helper).y + 5.0) {
+            step(diver, AHEAD);
+        }
+        press(diver);
+        steps(diver, NONE, 2);
+        tap(diver, SNEAK, 6);
+        steps(diver, NONE, 30);
+        check(helper, diver.onGround() && diver.getHealth() == diver.getMaxHealth(), "down, y " + diver.getY());
+        checkOrdinary(helper, diver, CHARGE, "stepping down after a dive");
+        done(helper);
+    }
+
+    /** Vanilla lets nobody who sneaks slide down a ladder. The player moves the way they do on their own client. */
+    private static void hoverStepsDownALadder(GameTestHelper helper) {
+        ground(helper, Blocks.STONE);
+        for (int y = 2; y < 8; y++) {
+            helper.setBlock(new BlockPos(0, y, 1), Blocks.STONE);
+            helper.setBlock(new BlockPos(0, y, 0), Blocks.LADDER);
+        }
+        ServerPlayer player = takeOff(helper, dress(serverPlayer(helper, "test-climber", true), "mark_3", CHARGE), 3.5);
+        press(player);
+        travel(player, NONE, 2);
+        double height = player.getY();
+        check(helper, player.onClimbable(), "on the ladder");
+        travel(player, SNEAK, 12);
+        checkHeight(helper, player, height - 1.0, "one block down with sneak held");
+        travel(player, NONE, 1);
+        travel(player, JUMP, 12);
+        checkHeight(helper, player, height, "and up again");
+        for (int i = 0; i < 4; i++) {
+            travel(player, NONE, 1);
+            travel(player, SNEAK, 8);
+        }
+        check(helper, !flying(player) && !PrecisionHoverAbility.isOn(player), "and down to the ground, y " + player.getY());
+        for (int y = 2; y < 8; y++) {
+            helper.setBlock(new BlockPos(0, y, 0), Blocks.AIR);
+            helper.setBlock(new BlockPos(0, y, 1), Blocks.AIR);
+        }
+        done(helper);
+    }
+
+    private static void travel(ServerPlayer player, Input input, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            player.setShiftKeyDown(input.shift());
+            player.travel(Vec3.ZERO);
+            tick(player, input);
+        }
+    }
+
     private static void hoverStepsOnlyWithRoom(GameTestHelper helper) {
         ground(helper, Blocks.STONE);
         ServerPlayer player = hoverer(helper, "mark_3", 0.5);
         double height = player.getY();
-        steps(player, SNEAK, 10);
-        checkHeight(helper, player, height, "half a block down is no room");
-        steps(player, NONE, 1);
         // Head at 2.3; a ceiling from 3 leaves less than a block.
         helper.setBlock(new BlockPos(0, 5, 0), Blocks.STONE);
         steps(player, JUMP, 10);
@@ -750,10 +1100,53 @@ public final class FlightMovesGameTests {
         press(dressing);
         check(helper, !hover(dressing).isUnlocked() && !PrecisionHoverAbility.isOn(dressing), "not while the suit goes on");
 
+        done(helper);
+    }
+
+    private static void hoverDoesNotMindIce(GameTestHelper helper) {
         ServerPlayer iced = hoverer(helper, "mark_3", 10);
         IcingTracker.set(iced, new SuitIcing(0, true));
         steps(iced, NONE, 2);
         check(helper, PrecisionHoverAbility.isOn(iced), "a Mark III does not mind ice");
+        done(helper);
+    }
+
+    private static void hoverStaysOffInANewSuitAndAfterLogin(GameTestHelper helper) {
+        ServerPlayer player = hoverer(helper, "mark_3", 10);
+        for (EquipmentSlot slot : ARMOR) {
+            ItemStack old = player.getItemBySlot(slot);
+            player.setItemSlot(slot, old.copy());
+            NeoForge.EVENT_BUS.post(new LivingEquipmentChangeEvent(player, slot, old, player.getItemBySlot(slot)));
+        }
+        SuitUp.tick(player);
+        steps(player, NONE, 1);
+        check(helper, !flying(player) && !PrecisionHoverAbility.isOn(player), "off in the same kind of suit");
+        SuitUp.finish(player);
+        PowerUtil.getPowerHandler(player).tick();
+        check(helper, SuitUp.isSuitedUp(player), "the new suit is on");
+        takeOff(helper, player, 10);
+        steps(player, NONE, 3);
+        check(helper, !PrecisionHoverAbility.isOn(player), "also when that is on and flies");
+
+        ServerPlayer leaving = hoverer(helper, "mark_3", 10);
+        TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        leaving.saveWithoutId(saved);
+        ServerPlayer back = serverPlayer(helper, "test-pilot");
+        back.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved.buildResult()));
+        check(helper, "mark_3".equals(SuitUp.wornMark(back)), "back in the suit");
+        for (EquipmentSlot slot : ARMOR) { // What the first tick of a player who joins does.
+            NeoForge.EVENT_BUS.post(new LivingEquipmentChangeEvent(back, slot, ItemStack.EMPTY, back.getItemBySlot(slot)));
+        }
+        SuitUp.finish(back);
+        PowerUtil.getPowerHandler(back).tick();
+        check(helper, !PrecisionHoverAbility.isOn(back), "off after login");
+        if (!flying(back)) {
+            takeOff(helper, back, 10);
+        }
+        steps(back, NONE, 3);
+        check(helper, flying(back) && !PrecisionHoverAbility.isOn(back), "and the key is not remembered");
+        press(back);
+        check(helper, PrecisionHoverAbility.isOn(back), "it works again");
         done(helper);
     }
 

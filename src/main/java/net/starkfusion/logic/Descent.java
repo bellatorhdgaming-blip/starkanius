@@ -21,7 +21,7 @@ public final class Descent {
             return;
         }
         changes[ticks++ % WINDOW] = heightChange;
-        if (heightChange < 0.0 && (heightChange < -FlightMoves.FAST_FALL || average(0.0, 0) > FlightMoves.FAST_FALL)) {
+        if (heightChange < 0.0 && (heightChange < -FlightMoves.FAST_FALL || isSteep())) {
             steepDistance -= heightChange;
         } else if (heightChange != 0.0) {
             steepDistance = 0.0;
@@ -37,6 +37,11 @@ public final class Descent {
     /** Blocks the steep part of the descent was, with the last tick. */
     public double distance(double heightChange) {
         return steepDistance + (Math.abs(heightChange) > TELEPORT ? 0.0 : Math.max(0.0, -heightChange));
+    }
+
+    /** Whether the last ticks were a steep dive. */
+    public boolean isSteep() {
+        return average(0.0, 0) > FlightMoves.FAST_FALL + 1.0E-9; // A sum of three times 0.8 is a little more.
     }
 
     public void clear() {

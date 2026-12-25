@@ -1,6 +1,7 @@
 package net.starkfusion.logic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,14 @@ class DescentTest {
     void aTeleportIsNoFall() {
         assertEquals(0.0, after(-1.0, -1.0, -60.0).speedAtContact(0.0), 1.0E-9);
         assertEquals(0.0, after(-1.0, -1.0, -60.0).distance(0.0), 1.0E-9);
+    }
+
+    @Test
+    void steepIsOverTheLastTicks() {
+        assertTrue(after(-1.2, 0.0, -2.4).isSteep(), "also in jerks");
+        assertFalse(after(-1.2, -0.5, -0.3).isSteep(), "slowed down");
+        assertFalse(after(-0.8, -0.8, -0.8).isSteep(), "0.8 is not over 0.8");
+        assertFalse(new Descent().isSteep());
     }
 
     @Test

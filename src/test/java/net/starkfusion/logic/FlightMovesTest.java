@@ -52,10 +52,25 @@ class FlightMovesTest {
 
     @Test
     void hoverMovesOneWholeBlock() {
-        assertEquals(65.37, FlightMoves.nextHoverHeight(64.37, true, false, true), 1.0E-9);
-        assertEquals(63.37, FlightMoves.nextHoverHeight(64.37, false, true, true), 1.0E-9);
-        assertEquals(64.37, FlightMoves.nextHoverHeight(64.37, true, false, false), "no room");
-        assertEquals(64.37, FlightMoves.nextHoverHeight(64.37, false, false, true), "no key");
-        assertEquals(64.37, FlightMoves.nextHoverHeight(64.37, true, true, true), "both keys");
+        assertEquals(65.37, FlightMoves.nextHoverHeight(64.37, true, false, 1.0), 1.0E-9);
+        assertEquals(63.37, FlightMoves.nextHoverHeight(64.37, false, true, 1.0), 1.0E-9);
+        assertEquals(64.37, FlightMoves.nextHoverHeight(64.37, true, false, 0.99), "no room");
+        assertEquals(64.37, FlightMoves.nextHoverHeight(64.37, false, false, 1.0), "no key");
+        assertEquals(64.37, FlightMoves.nextHoverHeight(64.37, true, true, 1.0), "both keys");
+    }
+
+    @Test
+    void hoverGoesAllTheWayDownToNearGround() {
+        assertEquals(64.0, FlightMoves.nextHoverHeight(64.37, false, true, 0.37), 1.0E-9);
+        assertEquals(64.0, FlightMoves.nextHoverHeight(64.0, false, true, 0.0), 1.0E-9, "there already");
+    }
+
+    @Test
+    void hoverHoldsWhereSomethingElsePutIt() {
+        assertEquals(70.0, FlightMoves.heldHeight(70.0, 0.2, 0.2), 1.0E-9, "its own climb");
+        assertEquals(70.0, FlightMoves.heldHeight(70.0, 0.0, 0.2), 1.0E-9, "a message that comes a tick late");
+        assertEquals(70.0, FlightMoves.heldHeight(70.0, 0.4, 0.2), 1.0E-9, "and then two at once");
+        assertEquals(71.0, FlightMoves.heldHeight(70.0, 1.0, 0.0), 1.0E-9, "pushed up");
+        assertEquals(66.8, FlightMoves.heldHeight(70.0, -3.0, 0.2), 1.0E-9, "the steps that are left come after a teleport");
     }
 }

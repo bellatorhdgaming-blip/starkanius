@@ -18,6 +18,9 @@ public final class FlightMoves {
     /** Blocks per tick up or down on the precision hover, so a step of one block takes five ticks. */
     public static final double HOVER_STEP_SPEED = 0.2;
 
+    /** Blocks in a tick from which it is a push. More than one step, so a message that comes a tick late is none. */
+    private static final double HOVER_PUSH = 0.25;
+
     private FlightMoves() {
     }
 
@@ -66,8 +69,29 @@ public final class FlightMoves {
         return stored >= LANDING_COST ? Contact.LANDING : Contact.FALL;
     }
 
-    /** The height to hold after the keys that went down in this tick; {@code room} is for the block they point to. */
-    public static double nextHoverHeight(double height, boolean up, boolean down, boolean room) {
-        return up == down || !room ? height : height + (up ? 1.0 : -1.0);
+    /**
+     * The height to hold after the keys that went down in this tick. A step is one whole block, except that a step down
+     * goes to the ground when that is nearer.
+     *
+     * @param free blocks without anything in the way in the direction of the key, at least up to one
+     */
+    public static double nextHoverHeight(double height, boolean up, boolean down, double free) {
+        if (up == down) {
+            return height;
+        }
+        if (free >= 1.0 - 1.0E-6) {
+            return height + (up ? 1.0 : -1.0);
+        }
+        return up ? height : height - Math.max(0.0, free);
+    }
+
+    /**
+     * The height to hold after a tick that moved the player {@code moved} blocks up. When that is not the {@code climbed}
+     * blocks of the hover itself, something else moved them, and the hover goes on from there. How far away the height
+     * is says nothing: after some quick steps it is many blocks.
+     */
+    public static double heldHeight(double height, double moved, double climbed) {
+        double push = moved - climbed;
+        return Math.abs(push) > HOVER_PUSH ? height + push : height;
     }
 }
