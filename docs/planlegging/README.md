@@ -25,6 +25,10 @@ Claude og GPT deler ikke minne. Alt de skal vite om hverandre, må stå i denne 
 - Bare én av dem endrer kode om gangen. Under planlegging endres bare filer i denne mappen.
 - Ingen finner på API-er. Er noe usikkert i Palladium eller NeoForge 26.1.2, skrives det som «må sjekkes i koden».
 
+## Status 25.12.2026
+
+- **Fredrik har gitt fullmakt til å bygge hele modden ferdig.** Se `veikart-ferdig-mod.md`. Den går foran rekkefølgen under.
+
 ## Status 24.12.2026
 
 - Plan 1 er ferdig. I plan 2 er oppgave 1–6 ferdige.
