@@ -20,12 +20,15 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.TransmuteRecipe;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
+import net.starkfusion.component.SFDataComponents;
+import net.starkfusion.component.SuitModules;
 import net.starkfusion.logic.FabricatorMatcher;
 
 /**
  * {@code stark_fusion:fabricating}: counted ingredients, a total energy cost in FE and a time in ticks. When
  * {@code keep_components_from} points at an ingredient, the result inherits that stack's component changes (mounted
- * reactor, charge, modules, paint), the way vanilla {@code crafting_transmute} does.
+ * reactor, charge, paint), the way vanilla {@code crafting_transmute} does, and always its modules, also when they are
+ * the defaults of that suit. The module capacity is the result's own.
  */
 public class FabricatingRecipe implements Recipe<FabricatorInput> {
     public static final MapCodec<FabricatingRecipe> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
@@ -119,7 +122,14 @@ public class FabricatingRecipe implements Recipe<FabricatorInput> {
             int source = keepComponentsFrom.get();
             for (int slot = 0; slot < take.length; slot++) {
                 if (take[slot][source] > 0) {
-                    return TransmuteRecipe.createWithOriginalComponents(result, input.getItem(slot));
+                    ItemStack original = input.getItem(slot);
+                    ItemStack made = TransmuteRecipe.createWithOriginalComponents(result, original);
+                    // Only changes are copied above, so an untouched suit would swap its own modules for the new defaults.
+                    SuitModules modules = original.get(SFDataComponents.SUIT_MODULES.get());
+                    if (modules != null) {
+                        made.set(SFDataComponents.SUIT_MODULES.get(), modules);
+                    }
+                    return made;
                 }
             }
         }

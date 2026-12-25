@@ -109,6 +109,25 @@
           "ability": "reroute_everything"
         }
       }
+    },
+    "reroute_everything_sound": {
+      "type": "palladium:action",
+      "first_tick_action": [
+        {
+          "type": "palladium:play_sound",
+          "sound": "stark_fusion:weapon.unibeam"
+        }
+      ],
+      "properties": {
+        "hidden_in_gui": true,
+        "hidden_in_bar": true
+      },
+      "state": {
+        "enabling": {
+          "type": "palladium:ability_enabled",
+          "ability": "reroute_everything"
+        }
+      }
     }
   }
 }

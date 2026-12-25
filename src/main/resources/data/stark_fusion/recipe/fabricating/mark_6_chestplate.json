@@ -1,0 +1,23 @@
+{
+  "type": "stark_fusion:fabricating",
+  "ingredients": [
+    {
+      "ingredient": "stark_fusion:mark_3_chestplate",
+      "count": 1
+    },
+    {
+      "ingredient": "minecraft:diamond",
+      "count": 2
+    },
+    {
+      "ingredient": "stark_fusion:palladium_ingot",
+      "count": 2
+    }
+  ],
+  "result": {
+    "id": "stark_fusion:mark_6_chestplate"
+  },
+  "energy": 60000,
+  "time": 300,
+  "keep_components_from": 0
+}

@@ -1,0 +1,232 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.stark_fusion:suit",
+        "texture_width": 128,
+        "texture_height": 128,
+        "visible_bounds_width": 3,
+        "visible_bounds_height": 3.5,
+        "visible_bounds_offset": [
+          0,
+          1.25,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "head",
+          "pivot": [
+            0,
+            24,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4,
+                24,
+                -4
+              ],
+              "size": [
+                8,
+                8,
+                8
+              ],
+              "inflate": 0.5,
+              "uv": [
+                0,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -5,
+                25.6,
+                -1.5
+              ],
+              "size": [
+                1,
+                4,
+                3
+              ],
+              "inflate": 0.0,
+              "uv": [
+                84,
+                32
+              ]
+            },
+            {
+              "origin": [
+                4,
+                25.6,
+                -1.5
+              ],
+              "size": [
+                1,
+                4,
+                3
+              ],
+              "inflate": 0.0,
+              "uv": [
+                92,
+                32
+              ]
+            }
+          ]
+        },
+        {
+          "name": "visor",
+          "parent": "head",
+          "pivot": [
+            0,
+            30,
+            -4
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -3,
+                29.1,
+                -5.35
+              ],
+              "size": [
+                6,
+                2,
+                1
+              ],
+              "inflate": 0.1,
+              "uv": [
+                24,
+                54
+              ]
+            },
+            {
+              "origin": [
+                -2,
+                31.1,
+                -5.3
+              ],
+              "size": [
+                4,
+                1,
+                1
+              ],
+              "inflate": 0.0,
+              "uv": [
+                74,
+                54
+              ]
+            },
+            {
+              "origin": [
+                -3,
+                27.3,
+                -4.65
+              ],
+              "size": [
+                6,
+                2,
+                1
+              ],
+              "inflate": 0.0,
+              "uv": [
+                38,
+                54
+              ]
+            },
+            {
+              "origin": [
+                -1,
+                24.1,
+                -5.2
+              ],
+              "size": [
+                2,
+                5,
+                1
+              ],
+              "inflate": 0.0,
+              "uv": [
+                40,
+                41
+              ]
+            },
+            {
+              "origin": [
+                -3.05,
+                24.2,
+                -4.95
+              ],
+              "size": [
+                3,
+                4,
+                1
+              ],
+              "inflate": 0.0,
+              "uv": [
+                56,
+                48
+              ],
+              "pivot": [
+                -2.05,
+                28.2,
+                -4.95
+              ],
+              "rotation": [
+                0,
+                8,
+                -10
+              ]
+            },
+            {
+              "origin": [
+                0.05,
+                24.25,
+                -4.95
+              ],
+              "size": [
+                3,
+                4,
+                1
+              ],
+              "inflate": 0.0,
+              "uv": [
+                64,
+                48
+              ],
+              "pivot": [
+                2.05,
+                28.25,
+                -4.95
+              ],
+              "rotation": [
+                0,
+                -8,
+                10
+              ]
+            },
+            {
+              "origin": [
+                -2,
+                23.2,
+                -5.3
+              ],
+              "size": [
+                4,
+                2,
+                1
+              ],
+              "inflate": 0.0,
+              "uv": [
+                52,
+                54
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

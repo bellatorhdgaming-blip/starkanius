@@ -1,0 +1,133 @@
+{
+  "icon": {
+    "type": "palladium:item_in_slot",
+    "slot": "head"
+  },
+  "name": {
+    "translate": "palladium.power.stark_fusion.suit.mark_6"
+  },
+  "energy_bars": {
+    "suit_power": {
+      "color": "F2C94C",
+      "max": {
+        "type": "stark_fusion:suit_power_capacity"
+      },
+      "synced_value": {
+        "type": "stark_fusion:suit_power"
+      }
+    }
+  },
+  "abilities": {
+    "flight": {
+      "type": "palladium:flight",
+      "flight_type": "stark_fusion:suit_flight",
+      "properties": {
+        "title": {
+          "translate": "palladium.ability.stark_fusion.suit.flight"
+        },
+        "description": {
+          "translate": "palladium.ability.stark_fusion.suit.flight.description"
+        },
+        "icon": "minecraft:firework_rocket",
+        "hidden_in_bar": true
+      },
+      "state": {
+        "unlocking": [
+          {
+            "type": "stark_fusion:can_fly"
+          },
+          {
+            "type": "palladium:not",
+            "conditions": {
+              "type": "stark_fusion:on_backup_power"
+            }
+          }
+        ]
+      }
+    },
+    "backup_glide": {
+      "type": "palladium:flight",
+      "flight_type": "stark_fusion:backup_glide",
+      "properties": {
+        "title": {
+          "translate": "palladium.ability.stark_fusion.suit.backup_glide"
+        },
+        "description": {
+          "translate": "palladium.ability.stark_fusion.suit.backup_glide.description"
+        },
+        "icon": "minecraft:feather",
+        "hidden_in_bar": true
+      },
+      "state": {
+        "unlocking": [
+          {
+            "type": "stark_fusion:can_fly"
+          },
+          {
+            "type": "stark_fusion:on_backup_power"
+          }
+        ]
+      }
+    },
+    "reroute_everything": {
+      "type": "stark_fusion:reroute_power",
+      "properties": {
+        "title": {
+          "translate": "palladium.ability.stark_fusion.suit.reroute_everything"
+        },
+        "description": {
+          "translate": "palladium.ability.stark_fusion.suit.reroute_everything.description"
+        },
+        "icon": "minecraft:redstone_block",
+        "list_index": 0
+      },
+      "state": {
+        "enabling": {
+          "type": "palladium:key_bind",
+          "behaviour": "activation",
+          "cooldown": 600,
+          "conditions": {
+            "type": "stark_fusion:has_suit_power",
+            "percent": 25
+          }
+        }
+      }
+    },
+    "reroute_everything_blast": {
+      "type": "palladium:blast",
+      "beam_renderer": "stark_fusion:reroute",
+      "max_distance": 32.0,
+      "speed": 4.0,
+      "length": 8.0,
+      "properties": {
+        "hidden_in_gui": true,
+        "hidden_in_bar": true
+      },
+      "state": {
+        "enabling": {
+          "type": "palladium:ability_enabled",
+          "ability": "reroute_everything"
+        }
+      }
+    },
+    "reroute_everything_sound": {
+      "type": "palladium:action",
+      "first_tick_action": [
+        {
+          "type": "palladium:play_sound",
+          "sound": "stark_fusion:weapon.unibeam"
+        }
+      ],
+      "properties": {
+        "hidden_in_gui": true,
+        "hidden_in_bar": true
+      },
+      "state": {
+        "enabling": {
+          "type": "palladium:ability_enabled",
+          "ability": "reroute_everything"
+        }
+      }
+    }
+  }
+}

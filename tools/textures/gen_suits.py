@@ -17,6 +17,8 @@ The suits follow the films' design language, adapted to Minecraft:
   mark_1  crude and bulky: dull iron plates, welded, riveted and uneven, with a flamethrower on the right arm.
   mark_2  the prototype: smooth bare silver with light panel lines, small round shoulders and slim cuffs.
   mark_3  red and gold: a chest that rises towards the reactor, gold upper arms and thighs, red outer plates.
+  mark_6  the Mark III family, sleeker and darker: a triangular reactor, a V of plates below it, close-fitting arms with
+          a laser emitter on the wrist, red thighs with gold sides, fins on the boots.
 They slant plates by rotating a box, and paint their plates with the
 three neutral steps of RAMP instead of a shaded key colour. A part that moves is a bone of its own (SUB_BONES), turned
 by a MoLang expression in the render layers (OVERRIDES).
@@ -52,7 +54,7 @@ POSES = {
     "walk": {"right_arm": (-40, 0, 0), "left_arm": (40, 0, 0), "right_leg": (40, 0, 0), "left_leg": (-40, 0, 0)},
 }
 # The Marks with a helmet that opens -> the ticks its mask takes.
-OPEN_TICKS = {"mark_2": 8, "mark_3": 8}
+OPEN_TICKS = {"mark_2": 8, "mark_3": 8, "mark_6": 8}
 
 
 def eased(start, end):
@@ -321,8 +323,46 @@ def mark3_geometry():
     return {"helmet": mark3_helmet(), "chestplate": ch, "leggings": lg, "boots": bt, "chestplate_slim": slim_arms(ch)}
 
 
+def mark6_geometry():
+    """The refined one: Mark III's build with narrow shoulders, long slim forearms and calves, and a triangular reactor."""
+    hel, ch, lg, bt = [], [], [], []
+    hel.append(Cube("head", (-4, 24, -4), (8, 8, 8), 0.5, "m6_shell"))
+    pair(hel, "head", (-5, 25.6, -1.5), (1, 4, 3), 0.0, "m6_ear")
+    hel.append(Cube("visor", (-3, 29.1, -5.35), (6, 2, 1), 0.1, "m6_brow"))
+    hel.append(Cube("visor", (-2, 31.1, -5.3), (4, 1, 1), 0.0, "m6_peak"))
+    hel.append(Cube("visor", (-3, 27.3, -4.65), (6, 2, 1), 0.0, "m6_eyes"))
+    hel.append(Cube("visor", (-1, 24.1, -5.2), (2, 5, 1), 0.0, "m6_nose"))
+    pair(hel, "visor", (-3.05, 24.2, -4.95), (3, 4, 1), 0.0, "m6_cheek", pivot=(-2.05, 28.2, -4.95), rotation=(0, 8, -10),
+         lift=0.05)
+    hel.append(Cube("visor", (-2, 23.2, -5.3), (4, 2, 1), 0.0, "m6_chin"))
+
+    ch.append(Cube("body", (-4, 12, -2), (8, 12, 4), 0.25, "m6_torso"))
+    pair(ch, "body", (-4, 18.2, -3.1), (4, 5, 2), 0.0, "m6_breast", pivot=(0, 20, -3.1), rotation=(0, 9, 0), lift=0.05)
+    ch.append(Cube("body", (-3.5, 17.5, -3.6), (7, 5, 1), 0.0, "m6_reactor"))
+    pair(ch, "body", (-3.2, 14.9, -2.75), (3, 3, 1), 0.0, "m6_rib", pivot=(-0.2, 14.9, -2.75), rotation=(0, 6, 18), lift=0.05)
+    ch.append(Cube("body", (-1, 13.1, -2.6), (2, 3, 1), 0.1, "m6_belly"))
+    ch.append(Cube("body", (-1, 13.4, 1.8), (2, 9, 1), 0.0, "m6_spine"))
+    pair(ch, "right_flap", (-3.9, 17.4, 2), (3, 5, 1), 0.0, "m6_flap", pivot=(-0.9, 22, 2), rotation=(5, 0, -8))
+    pair(ch, "right_arm", (-8, 12, -2), (4, 12, 4), 0.2, "m6_sleeve")
+    pair(ch, "right_arm", (-8.9, 21.1, -2.5), (4, 3, 5), 0.05, "m6_pauldron", pivot=(-6.9, 23, 0), rotation=(0, 0, -16))
+    pair(ch, "right_arm", (-8.3, 17.7, -2.3), (4, 2, 4), 0.1, "m6_bicep")
+    pair(ch, "right_arm", (-8.5, 12.3, -2.5), (4, 5, 5), 0.0, "m6_gauntlet", rotation=(0, 0, 3))
+    pair(ch, "right_arm", (-9.2, 12.9, -1), (1, 4, 2), 0.0, "m6_emitter", rotation=(0, 0, 3))
+
+    lg.append(Cube("body", (-4, 12, -2), (8, 3, 4), 0.35, "m6_waist"))
+    pair(lg, "right_leg", (-3.9, 0, -2), (4, 12, 4), 0.2, "m6_leg")
+    pair(lg, "right_leg", (-3.5, 7.4, -2.7), (3, 5, 1), 0.0, "m6_thigh", rotation=(4, 0, 0))
+    pair(lg, "right_leg", (-3, 5.2, -2.95), (2, 2, 1), 0.0, "m6_knee", rotation=(-6, 0, 0))
+    pair(bt, "right_leg", (-3.9, 0, -2), (4, 5, 4), 0.45, "m6_boot")
+    pair(bt, "right_leg", (-2.8, 1.4, -2.95), (2, 4, 1), 0.0, "m6_shin", rotation=(-4, 0, 0))
+    pair(bt, "right_leg", (-3.4, 1.7, 2), (3, 4, 1), 0.0, "m6_calf", rotation=(6, 0, 0))
+    pair(bt, "right_leg", (-5.1, 1.1, -1.4), (1, 4, 3), 0.0, "m6_fin", rotation=(0, 0, 4))
+    pair(bt, "right_leg", (-3.9, -0.4, -3.6), (4, 2, 2), 0.0, "m6_toe")
+    return {"helmet": hel, "chestplate": ch, "leggings": lg, "boots": bt, "chestplate_slim": slim_arms(ch)}
+
+
 # mark -> function that returns its boxes per slot, and as chestplate_slim the chestplate for slim arms
-GEOMETRY = {"mark_1": mark1_geometry, "mark_2": mark2_geometry, "mark_3": mark3_geometry}
+GEOMETRY = {"mark_1": mark1_geometry, "mark_2": mark2_geometry, "mark_3": mark3_geometry, "mark_6": mark6_geometry}
 
 
 # Texture rows kept for a helmet of its own. The Mark III helmet is approved, so it keeps the place it had then too.
@@ -550,6 +590,70 @@ TEXELS = {
     "m3_shin": {"front": ["R+R", "RRR", "RRR"], "top": "+", "bottom": "r", "back": "K", "rest": "r"},
     "m3_toe": {"front": ["RRRR", "KKKK"], "top": ["RRRR", "++++"], "right": ["RR", "KK"], "left": ["rr", "KK"],
                "rest": "K"},
+
+    # A triangle that points down. Around it the box is a plate of the suit, with a shadow along the two slanted sides.
+    "m6_reactor": {"front": ["IIIIIII", "ICCECCI", "rICECIr", "RrICIrR", "RRrIrRR"], "top": "I", "back": "K",
+                   "right": ["I", "I", "r", "R", "R"], "left": ["I", "I", "r", "R", "R"], "bottom": "r", "rest": "r"},
+    "m6_shell": {
+        "front": ["RRr++rRR", "RRRRRRRR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "RrRRRRrR"],
+        "top": ["RRr++rRR"] * 8,
+        "right": ["RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "rrrRRRRR", "RRRrRRRR", "RRRrRRRR", "RRRRrRRR", "RRRRrRRR"],
+        "left": ["RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "RRRRRrrr", "RRRRrRRR", "RRRRrRRR", "RRRrRRRR", "RRRrRRRR"],
+        "back": ["RRr++rRR", "RRr++rRR", "RRrRRrRR", "RRRrrRRR", "RRRRRRRR", "rrrrrrrr", "RRRRRRRR", "KKKKKKKK"],
+        "rest": "K"},
+    "m6_ear": {"right": ["RRR", "RGR", "RGR", "rrr"], "top": "+", "rest": "r"},
+    "m6_brow": {"front": ["G****G", "GGGGGG"], "bottom": "g", "back": "K", "rest": "G"},
+    "m6_peak": {"front": ["G**G"], "back": "K", "rest": "G"},
+    "m6_eyes": {"front": ["EEKKEE", "KKKKKK"], "rest": "K"},
+    "m6_nose": {"front": ["GG", "**", "GG", "GG", "gg"], "back": "K", "rest": "g"},
+    "m6_cheek": {"front": ["**G", "GGG", "GGG", "gGG"], "back": "K", "bottom": "g", "rest": "G"},
+    "m6_chin": {"front": ["gggg", "GGGG"], "back": "K", "bottom": "g", "rest": "G"},
+    "m6_torso": {
+        "front": ["RRRRRRRR"] * 6 + ["KKKKKKKK"] * 2 + ["RKKKKKKR"] * 2 + ["RRKKKKRR", "KKKKKKKK"],
+        "right": ["RRRR"] * 5 + ["rrrr", "KKKK", "RRRR", "RRRR", "rrrr", "KKKK", "KKKK"],
+        "left": ["RRRR"] * 5 + ["rrrr", "KKKK", "RRRR", "RRRR", "rrrr", "KKKK", "KKKK"],
+        "back": ["RRRRRRRR"] * 3 + ["RRRKKRRR"] * 3 + ["rRRKKRRr", "KrRKKRrK", "KKRKKRKK", "KKrKKrKK", "KKKKKKKK", "KKKKKKKK"],
+        "top": "R", "rest": "K"},
+    "m6_breast": {"front": ["++++", "RRRR", "RRRR", "rRRR", "rrrr"], "right": ["RR", "RR", "RR", "RR", "rr"], "top": "+",
+                  "bottom": "r", "back": "K", "rest": "r"},
+    "m6_rib": {"front": ["+++", "RRR", "rrr"], "top": "+", "bottom": "r", "back": "K", "rest": "r"},
+    "m6_belly": {"front": ["GG", "GG", "gg"], "top": "*", "bottom": "g", "back": "K", "rest": "g"},
+    "m6_spine": {"back": ["GG"] + ["rr"] * 7 + ["GG"], "top": "r", "rest": "r"},
+    "m6_flap": {"back": ["+++", "RRR", "RRR", "RRR", "GGG"], "top": "+", "front": "K", "bottom": "g", "rest": "r"},
+    "m6_sleeve": {
+        **{face: ["RRRR"] * 4 + ["GGGG"] * 2 + ["KKKK", "JJJJ"] + ["KKKK"] * 4 for face in ("front", "back", "right", "left")},
+        "top": "R", "bottom": ["KKKK", "KCCK", "KCCK", "KKKK"], "bottom_slim": ["KKK", "KCC", "KCC", "KKK"],
+        "rest": "K"},
+    "m6_pauldron": {
+        "front": ["R+++", "RRRR", "rrrr"], "back": ["+++R", "RRRR", "rrrr"], "right": ["+++++", "RRRRR", "rrrrr"],
+        "top": ["R+++"] * 5, "left": "r", "rest": "K"},
+    "m6_bicep": {"front": ["G**G", "GGGG"], "back": ["GGGG", "GGGG"], "right": ["G**G", "GGGG"], "left": "g", "top": "g",
+                 "bottom": "g", "rest": "G"},
+    "m6_gauntlet": {
+        "front": ["++++", "RRRR", "RRRR", "RRRR", "rrrr"], "back": ["++++", "RRRR", "RRRR", "RRRR", "rrrr"],
+        "right": ["+++++", "RRRRR", "RRRRR", "RRRRR", "rrrrr"], "left": ["rrrrr", "rRRRr", "rRRRr", "rRRRr", "rrrrr"],
+        "top": "g", "rest": "K"},
+    "m6_emitter": {"right": ["GG", "RR", "RR", "KK"], "front": ["*", "R", "R", "K"], "back": ["*", "R", "R", "K"], "top": "*",
+                   "bottom": "K", "rest": "r"},
+    "m6_waist": {
+        "front": ["KKKKKKKK", "RRrGGrRR", "rRRrrRRr"], "back": ["KKKKKKKK", "RRRrrRRR", "rRRrrRRr"],
+        "right": ["KKKK", "RRRR", "rrrr"], "left": ["KKKK", "RRRR", "rrrr"], "rest": "K"},
+    "m6_leg": {
+        "front": ["RRRR"] * 5 + ["KKKK", "JJJJ", "KKKK"] + ["RRRR"] * 4,
+        "back": ["RRRR"] * 4 + ["rrrr", "KKKK", "JJJJ", "KKKK"] + ["RRRR"] * 4,
+        "right": ["RGGR"] * 4 + ["rggr", "KKKK", "JJJJ", "KKKK"] + ["RRRR"] * 4,
+        "left": ["rrrr"] * 5 + ["KKKK", "JJJJ", "KKKK"] + ["rrrr"] * 4, "rest": "K"},
+    "m6_thigh": {"front": ["+++", "RRR", "RRR", "RRR", "rRr"], "top": "+", "bottom": "r", "back": "K", "rest": "r"},
+    "m6_knee": {"front": ["**", "GG"], "top": "*", "bottom": "g", "back": "K", "rest": "g"},
+    "m6_boot": {
+        "front": ["RRRR", "RRRR", "RRRR", "RRRR", "KKKK"], "back": ["RRRR", "RRRR", "RRRR", "rrrr", "KKKK"],
+        "right": ["RRRR", "RRRR", "RRRR", "rrrr", "KKKK"], "left": ["rrrr", "rrrr", "rrrr", "rrrr", "KKKK"],
+        "top": "K", "bottom": ["KKKK", "KTTK", "KTTK", "KKKK"], "rest": "K"},
+    "m6_shin": {"front": ["++", "RR", "RR", "rr"], "top": "+", "bottom": "r", "back": "K", "rest": "r"},
+    "m6_calf": {"back": ["+++", "RRR", "RRR", "GGG"], "top": "+", "bottom": "g", "front": "K", "rest": "r"},
+    "m6_fin": {"right": ["+++", "RGR", "RGR", "rrr"], "top": "+", "bottom": "K", "rest": "r"},
+    "m6_toe": {"front": ["GGGG", "KKKK"], "top": ["RRRR", "++++"], "right": ["RR", "KK"], "left": ["rr", "KK"],
+               "rest": "K"},
 }
 
 
@@ -580,13 +684,15 @@ PALETTES = {
     "mark_1": {"R": "#6d6c68", "G": "#6d6c68", "E": "#79d2ff", "C": "#86e9ff", "T": "#79d2ff"},
     "mark_2": {"R": "#c3c9d2", "G": "#949ca8", "E": "#d2f8ff", "C": "#bff3ff", "T": "#9fe9ff"},
     "mark_3": {"R": "#b0231b", "G": "#d9a632", "E": "#e2fcff", "C": "#b3f1ff", "T": "#ffd27a"},
+    "mark_6": {"R": "#9e1d17", "G": "#d9a632", "E": "#e2fcff", "C": "#c8f4ff", "T": "#ffd27a"},
 }
 # Paint channel -> the letter whose colour / HEADROOM is its default tint.
 CHANNELS = {"primary": "R", "secondary": "G", "glow": "E"}
 # (mark, piece) -> the letter of the lights on that piece, whose colour is the default glow tint there. The chest has one
 # tint for the reactor and the palms. The Mark III helmet is not here: it is approved, and keeps its texels and its tint.
 GLOW_LETTERS = {("mark_1", "chestplate"): "E", ("mark_2", "helmet"): "E", ("mark_2", "chestplate"): "C",
-                ("mark_2", "boots"): "T", ("mark_3", "chestplate"): "C", ("mark_3", "boots"): "T"}
+                ("mark_2", "boots"): "T", ("mark_3", "chestplate"): "C", ("mark_3", "boots"): "T",
+                ("mark_6", "helmet"): "E", ("mark_6", "chestplate"): "C", ("mark_6", "boots"): "T"}
 
 
 def default_tint(mark, channel, piece=None):
@@ -950,7 +1056,7 @@ def preview(out_dir, built, paint_override):
 def build_all():
     """Writes every suit and returns mark -> slots, the boxes with their place in the texture."""
     built = {}
-    for mark in ("mark_1", "mark_2", "mark_3"):
+    for mark in GEOMETRY:
         slots, layers = write_suit(mark)
         patch_suit_set(mark, layers)
         built[mark] = slots

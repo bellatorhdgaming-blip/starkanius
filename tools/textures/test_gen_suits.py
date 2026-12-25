@@ -21,8 +21,8 @@ REPO_ROOT = gen.ROOT
 SUIT_PATHS = (("palladium", "model_layers", "suit"), ("palladium", "render_layers", "suit"),
               ("textures", "entity", "suit"))
 PIECES = ("helmet", "chestplate", "leggings", "boots")
-REDESIGNED = ("mark_1", "mark_2", "mark_3")
-MASKED = ("mark_2", "mark_3")
+REDESIGNED = ("mark_1", "mark_2", "mark_3", "mark_6")
+MASKED = ("mark_2", "mark_3", "mark_6")
 # Corners of two boxes read from the model Palladium's BedrockModel bakes, at rest and with the parts turned by the game:
 # the arm x -90 and z 25 degrees, the visor as an open mask. They hold rotate() and place() to the game's conventions.
 BAKED_ARM = ("right_arm", (-9, 20, -3), (5, 4, 6), 0.25, (-6, 23, 1), (10, 20, 30))
@@ -55,10 +55,11 @@ APPROVED_HELMET = {
 }
 # The colours each suit starts with, as tints: primary, secondary, glow.
 DEFAULT_TINTS = {"mark_1": ("#797874", "#797874", "#86E9FF"), "mark_2": ("#D9DFE9", "#A4ADBB", "#E9FFFF"),
-                 "mark_3": ("#C4271E", "#F1B838", "#FBFFFF")}
+                 "mark_3": ("#C4271E", "#F1B838", "#FBFFFF"), "mark_6": ("#B0201A", "#F1B838", "#FBFFFF")}
 # The pieces with lights that are not the colour of that Mark's eyes. Their glow starts in the colour of their own lights.
 OWN_GLOW = {("mark_1", "chestplate"): "#79D2FF", ("mark_2", "chestplate"): "#BFF3FF", ("mark_2", "boots"): "#9FE9FF",
-            ("mark_2", "helmet"): "#D2F8FF", ("mark_3", "chestplate"): "#B3F1FF", ("mark_3", "boots"): "#FFD27A"}
+            ("mark_2", "helmet"): "#D2F8FF", ("mark_3", "chestplate"): "#B3F1FF", ("mark_3", "boots"): "#FFD27A",
+            ("mark_6", "helmet"): "#E2FCFF", ("mark_6", "chestplate"): "#C8F4FF", ("mark_6", "boots"): "#FFD27A"}
 # The player's own parts, which the armor has to cover: bone -> (from, to).
 PLAYER_ARM = {False: ((-8, 12, -2), (-4, 24, 2)), True: ((-7, 12, -2), (-4, 24, 2))}
 
@@ -329,7 +330,7 @@ class GenSuitsTest(unittest.TestCase):
 
     def test_all_layers_of_a_piece_move_alike(self):
         folder = os.path.join(self.assets, "palladium", "render_layers", "suit")
-        for mark in ("mark_1", "mark_2", "mark_3"):
+        for mark in REDESIGNED:
             for piece in PIECES:
                 layers = [read_json(os.path.join(folder, f"{mark}_{piece}_{layer}.json")) for layer in gen.LAYERS]
                 for key in ("overrides", "model_layer"):
@@ -652,7 +653,7 @@ class GenSuitsTest(unittest.TestCase):
                 self.assertLess(max(abs(x) for x, _, _ in front), 1, "the edge in the middle is furthest forward")
 
     def test_reactor_is_a_round_pale_light_in_a_dark_rim(self):
-        for mark in REDESIGNED:
+        for mark in ("mark_1", "mark_2", "mark_3"):
             chest = [c for c in self.suit(mark) if c.part.endswith("_reactor")]
             self.assertEqual(1, len(chest), mark)
             box = chest[0].box()
@@ -682,6 +683,66 @@ class GenSuitsTest(unittest.TestCase):
                         self.assertGreater(green, 180, mark)
             self.assertTrue(glow[u + n // 2, v + n // 2][3], f"{mark}: lit in the middle")
 
+    def test_mark_6_reactor_is_a_triangle_that_points_down(self):
+        """A pale light in a dark rim, narrower for every row, and nothing but suit colour outside the rim."""
+        reactors = [c for c in self.suit("mark_6") if c.part.endswith("_reactor")]
+        self.assertEqual(1, len(reactors))
+        cube, box = reactors[0], reactors[0].box()
+        self.assertAlmostEqual(0, box[0] + box[3], msg="in the middle")
+        self.assertFalse(any(cube.rotation))
+        self.assertTrue(16 <= box[1] and box[4] <= 23.5)
+        images = {layer: Image.open(os.path.join(self.assets, "textures", "entity", "suit", f"mark_6_{layer}.png"))
+                  .convert("RGBA") for layer in gen.LAYERS}
+        (u, v), (cols, rows) = cube.uv_rects()["front"], cube.faces()["front"][3:]
+        lit_rows, rims = [], []
+        for j in range(rows):
+            def on(layer):
+                return [i for i in range(cols) if images[layer].getpixel((u + i, v + j))[3]]
+            lit, rim = on("glow"), [i for i in on("detail") if i not in on("glow")]
+            inside = lit + rim
+            self.assertEqual(list(range(min(inside), max(inside) + 1)), sorted(inside), "no holes in the triangle")
+            self.assertEqual(cols - 1, min(inside) + max(inside), "the same on both sides")
+            self.assertEqual([i for i in range(cols) if i not in inside], on("primary"), "suit colour outside it")
+            self.assertEqual([], on("secondary"))
+            for i in rim:
+                self.assertLess(max(images["detail"].getpixel((u + i, v + j))[:3]), 100, "dark rim")
+            if lit:
+                self.assertTrue({min(lit) - 1, max(lit) + 1} <= set(rim), "the rim goes all the way round")
+                lit_rows.append(len(lit))
+            rims.append(len(inside))
+        self.assertEqual(cols, rims[0], "as wide as the box at the top")
+        self.assertEqual(1, rims[-1], "and a point at the bottom")
+        self.assertEqual(sorted(rims, reverse=True), rims)
+        self.assertEqual([5, 3, 1], lit_rows)
+        red, green, blue, _ = gen.hexc(gen.PALETTES["mark_6"]["C"])
+        self.assertTrue(180 < red < green <= blue, "pale blue-white")
+
+    def test_mark_6_is_told_from_mark_3_without_its_colours(self):
+        """Painted the same grey, at the size a player is seen at: a good part of the pixels must be clearly different."""
+        for yaw in (0, 35, 180):
+            looks = []
+            for mark in ("mark_3", "mark_6"):
+                textures = gen.preview_textures(mark, self.built[mark], gen.GREY)
+                img = gen.render(self.suit(mark), textures, yaw, 0, scale=4, width=26, bottom=-4, top=37)
+                looks.append(list(img.getdata()))
+            seen = [(p, q) for p, q in zip(*looks) if p[3] or q[3]]
+            differ = sum(p[3] != q[3] or abs(sum(p[:3]) - sum(q[:3])) > 60 for p, q in seen)
+            self.assertGreater(differ / len(seen), 0.2, f"from {yaw}")
+
+    def test_mark_6_is_a_sleeker_darker_mark_3(self):
+        def width(mark):
+            return max(abs(x) for c in self.suit(mark) if c.bone.endswith("_arm") for x, _, _ in corners(c, 0))
+        self.assertLess(width("mark_6"), width("mark_3"))
+        self.assertEqual("#9e1d17", gen.PALETTES["mark_6"]["R"])
+        self.assertEqual(gen.PALETTES["mark_3"]["G"], gen.PALETTES["mark_6"]["G"])
+        for part in ("m6_breast", "m6_rib", "m6_pauldron", "m6_gauntlet", "m6_thigh", "m6_shin", "m6_boot"):
+            count = self.front_layers("mark_6", part)
+            self.assertGreater(count["primary"], count["secondary"] + count["detail"], part)
+        for part in ("m6_brow", "m6_cheek", "m6_chin", "m6_belly", "m6_knee"):
+            count = self.front_layers("mark_6", part)
+            self.assertEqual(0, count["primary"], part)
+            self.assertGreater(count["secondary"], 0, part)
+
     def test_nothing_sticks_out_of_the_helmets(self):
         """No crest, horns, wings or beak on a helmet, and nothing on the back that reaches above the shoulders."""
         for mark in REDESIGNED:
@@ -702,6 +763,9 @@ class GenSuitsTest(unittest.TestCase):
             red, green, blue, _ = gen.hexc(gen.PALETTES["mark_2"][key])
             self.assertTrue(red < green <= blue, "no green light")
         faces = [{(c.origin, c.size) for c in self.mask(mark)} for mark in MASKED]
+        for n, face in enumerate(faces):
+            for other in faces[n + 1:]:
+                self.assertLess(len(face & other), 2, "every mask has a face of its own")
         self.assertFalse(faces[0] & faces[1])
 
     def test_mark_1_is_uneven_and_has_a_flamethrower(self):

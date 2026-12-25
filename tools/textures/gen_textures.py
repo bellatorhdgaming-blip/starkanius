@@ -52,6 +52,10 @@ MARKS = {
         "o": "#3a0b0a", "h": "#e04a40", "b": "#b3231c", "s": "#781511", "a": "#e2b33c",
         "e": "#dcfbff", "w": "#cfd5dc", "g": "#a6efff", "r": "#a8801f", "t": "#5a0f0c",
     },
+    "mark_6": {  # darker red and gold, with a triangular reactor
+        "o": "#2e0807", "h": "#c8362c", "b": "#9e1d17", "s": "#65110d", "a": "#d9a632",
+        "e": "#dcfbff", "w": "#24303c", "g": "#c8f4ff", "r": "#a8801f", "t": "#4a0c0a",
+    },
 }
 
 
@@ -110,6 +114,13 @@ CHEST = [
     "................",
     "................",
 ]
+
+CHEST_TRIANGLE = CHEST[:4] + [  # Mark VI: the reactor is a triangle that points down
+    "ohbbbwggggwbbbso",
+    "oobbbbwggwbbbsoo",
+    ".oobbbbwwbbbsoo.",
+    "..obbbbbbbbbso..",
+] + CHEST[8:]
 
 LEGS = [
     "................",
@@ -294,7 +305,7 @@ def module_pal(core, highlight):
 
 def make_items():
     for mark, pal in MARKS.items():
-        for piece, rows in (("helmet", HELMET), ("chestplate", CHEST), ("leggings", LEGS), ("boots", BOOTS)):
+        for piece, rows in (("helmet", HELMET), ("chestplate", CHEST_TRIANGLE if mark == "mark_6" else CHEST), ("leggings", LEGS), ("boots", BOOTS)):
             save(grid_icon(rows, pal, seed=seed_of(mark + piece)), "item", f"{mark}_{piece}.png")
     save(grid_icon(REACTOR, ICON_PAL["arc_mk1"], 11), "item", "arc_reactor_mk1.png")
     save(grid_icon(REACTOR, ICON_PAL["arc_mk2"], 12), "item", "arc_reactor_mk2.png")

@@ -194,7 +194,7 @@ public final class JarvisGameTests {
 
     /** Reads the repulsor and uni-beam key conditions from the shipped suit JSON and checks them against the battery. */
     private static void weaponsLockedUnder5Percent(GameTestHelper helper) {
-        for (String mark : List.of("mark_2", "mark_3")) {
+        for (String mark : List.of("mark_2", "mark_3", "mark_6")) {
             Player player = helper.makeMockPlayer(GameType.SURVIVAL);
             suitUp(helper, player, mark, 77);
             DataContext context = DataContext.forEntity(player);

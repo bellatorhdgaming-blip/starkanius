@@ -1,0 +1,20 @@
+{
+  "type": "palladium:render_layer",
+  "model_layer": {
+    "wide": "stark_fusion:suit/mark_6_chestplate#main",
+    "slim": "stark_fusion:suit/mark_6_chestplate_slim#main"
+  },
+  "shrink_player_parts": [
+    "jacket",
+    "left_sleeve",
+    "right_sleeve"
+  ],
+  "texture": "stark_fusion:textures/entity/suit/mark_6_glow.png",
+  "render_type": "palladium:glow",
+  "light_emission": 15,
+  "tint": {
+    "type": "stark_fusion:suit_paint",
+    "channel": "glow",
+    "default": "#C8F4FF"
+  }
+}

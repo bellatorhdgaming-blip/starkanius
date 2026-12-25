@@ -95,6 +95,7 @@ public final class SoundGameTests {
         GameTestSupport.add(event, data, "fabricator_without_power_is_silent", SoundGameTests::fabricatorWithoutPowerIsSilent);
         GameTestSupport.add(event, data, "installing_a_module_clicks", SoundGameTests::installingAModuleClicks);
         GameTestSupport.add(event, data, "weapon_sounds_need_power_and_cooldown", SoundGameTests::weaponSoundsNeedPowerAndCooldown);
+        GameTestSupport.add(event, data, "reroute_everything_sounds_like_the_unibeam", SoundGameTests::rerouteSoundsLikeTheUnibeam);
         GameTestSupport.add(event, data, "weapon_loops_follow_their_weapon", SoundGameTests::weaponLoopsFollowTheirWeapon);
         GameTestSupport.add(event, data, "suit_loops_can_be_silenced", SoundGameTests::suitLoopsCanBeSilenced);
         GameTestSupport.add(event, data, "suit_flight_has_sounds_and_keeps_its_speed", SoundGameTests::suitFlightHasSounds);
@@ -361,6 +362,28 @@ public final class SoundGameTests {
         helper.succeed();
     }
 
+    /** The shot empties the battery, so a second press has nothing to fire and must be silent, also after the cooldown. */
+    private static void rerouteSoundsLikeTheUnibeam(GameTestHelper helper) {
+        for (String mark : List.of("mark_2", "mark_3", "mark_6")) {
+            Player player = wearer(helper, mark, 200_000L);
+            PowerInstance power = power(helper, player, mark);
+            List<Heard> fired = packets(helper, () -> {
+                key(player, power, "reroute_everything", true);
+                ticks(power, 3);
+            });
+            check(helper, fired.equals(suitSound("weapon.unibeam")), mark + " plays once for bystanders too, heard " + fired);
+            check(helper, player.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.SUIT_BATTERY.get()).stored() == 0L,
+                mark + " fired the whole battery");
+            ticks(power, 605);
+            List<Heard> empty = packets(helper, () -> {
+                key(player, power, "reroute_everything", true);
+                ticks(power, 3);
+            });
+            check(helper, empty.isEmpty(), mark + " is silent without power, heard " + empty);
+        }
+        helper.succeed();
+    }
+
     private static void weaponLoopsFollowTheirWeapon(GameTestHelper helper) {
         for (String weapon : List.of("laser", "flamethrower")) {
             Player player = wearer(helper, "mark_3", 200_000L, SuitModule.LASER, SuitModule.FLAMETHROWER);
@@ -418,7 +441,7 @@ public final class SoundGameTests {
         var original = encode(helper, flightType(helper, Identifier.parse("palladium:propelled")));
         original.remove("propelled_sound");
         check(helper, ours.equals(original), "only the sounds differ from palladium:propelled, " + ours + " / " + original);
-        for (String mark : List.of("mark_2", "mark_3")) {
+        for (String mark : List.of("mark_2", "mark_3", "mark_6")) {
             Player player = wearer(helper, mark, 200_000L);
             PowerInstance power = power(helper, player, mark);
             check(helper, power.getAbilities().get("flight").getAbility() instanceof FlightAbility flight
@@ -428,7 +451,7 @@ public final class SoundGameTests {
     }
 
     private static void helmetPlaysItsOwnSounds(GameTestHelper helper) {
-        for (String mark : List.of("mark_2", "mark_3")) {
+        for (String mark : List.of("mark_2", "mark_3", "mark_6")) {
             Player player = wearer(helper, mark, 200_000L);
             ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
             Openable openable = helmet.get(PalladiumDataComponents.Items.OPENABLE.get());

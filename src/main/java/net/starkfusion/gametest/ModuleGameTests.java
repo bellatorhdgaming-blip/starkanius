@@ -142,7 +142,7 @@ public final class ModuleGameTests {
     }
 
     private static void markChestplatesMatchPresets(GameTestHelper helper) {
-        for (String mark : List.of("mark_1", "mark_2", "mark_3")) {
+        for (String mark : List.of("mark_1", "mark_2", "mark_3", "mark_6")) {
             ModuleBudget.Preset preset = ModuleBudget.PRESETS.get(mark);
             ItemStack chest = new ItemStack(piece(helper, mark, "chestplate"));
             SuitModules modules = chest.get(SFDataComponents.SUIT_MODULES.get());
