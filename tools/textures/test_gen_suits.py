@@ -3,6 +3,7 @@
 
 Everything is generated into a temporary copy, so the tests never touch the checked-in resources.
 """
+import functools
 import hashlib
 import json
 import math
@@ -10,6 +11,7 @@ import os
 import shutil
 import tempfile
 import unittest
+import unittest.mock
 
 from PIL import Image
 
@@ -54,6 +56,9 @@ APPROVED_HELMET = {
 # The colours each suit starts with, as tints: primary, secondary, glow.
 DEFAULT_TINTS = {"mark_1": ("#797874", "#797874", "#86E9FF"), "mark_2": ("#D9DFE9", "#A4ADBB", "#E9FFFF"),
                  "mark_3": ("#C4271E", "#F1B838", "#FBFFFF")}
+# The pieces with lights that are not the colour of that Mark's eyes. Their glow starts in the colour of their own lights.
+OWN_GLOW = {("mark_1", "chestplate"): "#79D2FF", ("mark_2", "chestplate"): "#BFF3FF", ("mark_2", "boots"): "#9FE9FF",
+            ("mark_2", "helmet"): "#D2F8FF", ("mark_3", "chestplate"): "#B3F1FF", ("mark_3", "boots"): "#FFD27A"}
 # The player's own parts, which the armor has to cover: bone -> (from, to).
 PLAYER_ARM = {False: ((-8, 12, -2), (-4, 24, 2)), True: ((-7, 12, -2), (-4, 24, 2))}
 
@@ -66,6 +71,61 @@ def read_json(path):
 def corners(cube, opened, pose=None):
     x0, y0, z0, x1, y1, z1 = cube.box(cube.inflate)
     return [gen.place(cube, (x, y, z), opened, pose) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+
+
+def placed_faces(cube):
+    """(normal, corners in order) of every face of the box at rest, in the suit's own space."""
+    origin = gen.place(cube, (0, 0, 0), 0)
+    for face, (p0, u, v, cols, rows) in cube.faces(cube.inflate).items():
+        quad = [tuple(p + i * a + j * b for p, a, b in zip(p0, u, v)) for i, j in ((0, 0), (cols, 0), (cols, rows), (0, rows))]
+        yield gen.subtract(gen.place(cube, gen.NORMALS[face], 0), origin), [gen.place(cube, q, 0) for q in quad]
+
+
+def dot(a, b):
+    return sum(p * q for p, q in zip(a, b))
+
+
+def shared_area(normal, one, other):
+    """The area two rectangles in (nearly) the same plane have in common: `one` cut by every edge of `other`."""
+    centre = tuple(sum(q[k] for q in other) / 4 for k in range(3))
+    for a, b in zip(other, other[1:] + other[:1]):
+        edge = gen.subtract(b, a)
+        inward = (normal[1] * edge[2] - normal[2] * edge[1], normal[2] * edge[0] - normal[0] * edge[2],
+                  normal[0] * edge[1] - normal[1] * edge[0])
+        if dot(gen.subtract(centre, a), inward) < 0:
+            inward = tuple(-v for v in inward)
+        cut = []
+        for p, q in zip(one, one[1:] + one[:1]):
+            dp, dq = dot(gen.subtract(p, a), inward), dot(gen.subtract(q, a), inward)
+            if dp >= 0:
+                cut.append(p)
+            if dp * dq < 0:
+                cut.append(tuple(m + (n - m) * dp / (dp - dq) for m, n in zip(p, q)))
+        one = cut
+        if len(one) < 3:
+            return 0.0
+    # Twice the area of the triangles that fan out from the first corner.
+    total = 0.0
+    for p, q in zip(one[1:], one[2:]):
+        a, b = gen.subtract(p, one[0]), gen.subtract(q, one[0])
+        total += dot(normal, (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]))
+    return abs(total) / 2
+
+
+@functools.lru_cache(maxsize=None)
+def flickering(a, b):
+    """The area on which two boxes that move together show a face in the same plane, whatever way they are turned."""
+    area = 0.0
+    for na, qa in placed_faces(a):
+        for nb, qb in placed_faces(b):
+            if abs(dot(na, nb)) > 1 - 1e-7 and abs(dot(gen.subtract(qa[0], qb[0]), nb)) <= 0.04:
+                area += shared_area(nb, qa, qb)
+    return area
+
+
+def moves_with(cube):
+    """The part the box follows. The flaps lie still on the body, the visor is on its own."""
+    return cube.bone if cube.bone == "visor" else gen.SUB_BONES.get(cube.bone, (cube.bone,))[0]
 
 
 def covers(cube, low, high):
@@ -347,6 +407,29 @@ class GenSuitsTest(unittest.TestCase):
             for slim in (False, True):
                 self.assert_no_coplanar([c for c in self.suit(mark, slim) if not any(c.rotation)])
 
+    def assert_no_flicker(self, cubes):
+        for n, a in enumerate(cubes):
+            for b in cubes[n + 1:]:
+                if moves_with(a) == moves_with(b):
+                    self.assertLess(flickering(a, b), 1e-6, f"{a.bone}: {a.part}/{b.part} share a plane")
+
+    def test_no_coplanar_plates_however_they_are_turned(self):
+        for mark in REDESIGNED:
+            for slim in (False, True):
+                with self.subTest(mark=mark, slim=slim):
+                    self.assert_no_flicker(self.suit(mark, slim))
+
+    def test_flicker_is_found_on_turned_boxes(self):
+        def plate(x, z, rotation, pivot=(0, 0, 0)):
+            return gen.Cube("body", (x, 0, z), (2, 2, 1), 0.0, "plate", pivot=pivot, rotation=rotation)
+        for turn in ((0, 0, 0), (0, 0, 30), (10, 20, 30)):
+            one = plate(0, 0, turn)
+            self.assertAlmostEqual(6, flickering(one, plate(1, 0, turn)), msg="front and back 2 each, top and bottom 1")
+            self.assertAlmostEqual(2, flickering(one, plate(2, 0, turn)), msg="side by side: only the sides that touch")
+            self.assertAlmostEqual(0, flickering(one, plate(3, 0.05, turn)))
+        self.assertAlmostEqual(8 / math.sqrt(3), flickering(plate(0, 0, (0, 0, 10)), plate(0, 0, (0, 0, -20))),
+                               msg="two squares 30 degrees apart around a shared corner")
+
     def assert_no_coplanar(self, cubes):
         for n, a in enumerate(cubes):
             for b in cubes[n + 1:]:
@@ -396,6 +479,91 @@ class GenSuitsTest(unittest.TestCase):
                 self.assertTrue(all(r == g == b and a == 255 for r, g, b, a in seen), seen)
                 self.assertEqual(steps, {px[0] for px in seen})
 
+    def test_paint_is_neutral_on_slim_arms_too(self):
+        steps = {int(round(255 * v)) for v in gen.RAMP.values()}
+        for mark in REDESIGNED:
+            arms = [c for c in self.built[mark]["chestplate_slim"] if c.bone.endswith("_arm")]
+            for layer in ("primary", "secondary"):
+                seen = set(self.texels(mark, layer, arms))
+                self.assertTrue(all(r == g == b and a == 255 for r, g, b, a in seen), (mark, layer, seen))
+                self.assertLessEqual({px[0] for px in seen}, steps, (mark, layer))
+
+    def test_glow_is_neutral(self):
+        """A light that has a colour of its own in the texture turns dark when it is painted. The Mark III helmet is the
+        approved one and keeps its texels, which are nearly white."""
+        for mark in REDESIGNED:
+            for piece, cubes in self.built[mark].items():
+                seen = set(self.texels(mark, "glow", cubes))
+                if (mark, piece) == ("mark_3", "helmet"):
+                    self.assertEqual({(230, 252, 255, 255)}, seen)
+                else:
+                    self.assertLessEqual(seen, {(255, 255, 255, 255)}, f"{mark} {piece}")
+
+    def test_lights_start_in_their_own_colour(self):
+        """What the player sees unpainted: palm lights, thrusters and eyes in exactly the palette's colours."""
+        for mark in REDESIGNED:
+            _, glow = gen.preview_textures(mark, self.built[mark], {})
+            for piece, cubes in self.built[mark].items():
+                for c in cubes:
+                    if c.part.endswith("_reactor"):
+                        continue
+                    for face, (u, v) in c.uv_rects().items():
+                        _, _, _, cols, rows = c.faces()[face]
+                        for i in range(cols):
+                            for j in range(rows):
+                                key = gen.drawn_key(c, face, i, j)
+                                if key in gen.GLOW_KEYS:
+                                    self.assertEqual(gen.hexc(gen.PALETTES[mark][key]), glow[u + i, v + j], (mark, c.part))
+
+    def test_palm_lights_are_as_large_on_slim_arms(self):
+        for mark in MASKED:
+            for side in ("right_arm", "left_arm"):
+                lit = []
+                for slim in (False, True):
+                    hand = [c for c in self.suit(mark, slim) if c.bone == side and c.size[1] == 12]
+                    self.assertEqual(1, len(hand))
+                    lit.append(sum(1 for _ in self.texels(mark, "glow", hand)))
+                self.assertEqual([4, 4], lit, f"{mark} {side}")
+
+    def test_no_two_boxes_share_texels(self):
+        for mark in REDESIGNED:
+            owner = {}
+            for c in {id(c): c for cubes in self.built[mark].values() for c in cubes}.values():
+                for face, (u, v) in c.uv_rects().items():
+                    _, _, _, cols, rows = c.faces()[face]
+                    self.assertTrue(u >= 0 and v >= 0 and u + cols <= gen.TEX_SIZE and v + rows <= gen.TEX_SIZE, c.part)
+                    for at in ((u + i, v + j) for i in range(cols) for j in range(rows)):
+                        self.assertNotIn(at, owner, f"{mark}: {c.part} {face} on top of {owner.get(at)}")
+                        owner[at] = f"{c.part} {face}"
+
+    def test_checked_in_files_are_what_the_generator_writes(self):
+        """The repo's own files, untouched by the tests, against a fresh run. If it fails: run gen_suits.py."""
+        folders = [(os.path.join(self.repo_assets, *parts), os.path.join(self.assets, *parts)) for parts in SUIT_PATHS]
+        folders.append(tuple(os.path.join(root, "addon", "stark_fusion", "suit_set") for root in (REPO_ROOT, self.root)))
+        for checked_in, written in folders:
+            self.assertEqual(sorted(os.listdir(written)), sorted(os.listdir(checked_in)))
+            for name in os.listdir(written):
+                ours, fresh = os.path.join(checked_in, name), os.path.join(written, name)
+                if name.endswith(".json"):
+                    self.assertEqual(read_json(fresh), read_json(ours), name)
+                else:
+                    with Image.open(fresh) as a, Image.open(ours) as b:
+                        self.assertEqual(a.size, b.size, name)
+                        self.assertTrue(a.convert("RGBA").tobytes() == b.convert("RGBA").tobytes(), f"{name}: other pixels")
+
+    def test_a_drawing_of_the_wrong_size_is_an_error(self):
+        def draw(front, slim=False):
+            cube = gen.Cube("right_arm", (0, 0, 0), (3, 2, 1), 0.0, "test_part")
+            cube.slim = slim
+            with unittest.mock.patch.dict(gen.TEXELS, {"test_part": {"front": front, "rest": "R"}}):
+                return [gen.drawn_key(cube, "front", i, 0) for i in range(3)]
+        self.assertEqual(3, len(draw(["RGR", "RRR"])))
+        self.assertEqual(3, len(draw(["RGGR", "RRRR"], slim=True)), "one column more is left out on slim arms")
+        for front, slim in ((["RR", "RRR"], False), (["RRRR", "RRRR"], False), (["RRR"], False), (["RRR"] * 3, False),
+                            (["RRRRR", "RRRRR"], True), (["RR", "RR"], True), (["RRR", "RR"], False)):
+            with self.assertRaises(ValueError, msg=str((front, slim))):
+                draw(front, slim)
+
     def test_every_texel_is_on_one_paint_layer(self):
         for mark in REDESIGNED:
             images = {layer: Image.open(os.path.join(self.assets, "textures", "entity", "suit", f"{mark}_{layer}.png"))
@@ -415,6 +583,7 @@ class GenSuitsTest(unittest.TestCase):
                         pieces = [self.built[m][p] for m, p in zip((h, c, l, b), PIECES)]
                         self.assert_meets_joints(*pieces)
                         self.assert_no_coplanar([q for piece in pieces for q in piece if not any(q.rotation)])
+                        self.assert_no_flicker([q for piece in pieces for q in piece])
 
     def test_silhouettes_differ(self):
         def outline(mark, yaw):
@@ -445,6 +614,8 @@ class GenSuitsTest(unittest.TestCase):
         for mark, tints in DEFAULT_TINTS.items():
             for piece in PIECES:
                 for channel, tint in zip(("primary", "secondary", "glow"), tints):
+                    if channel == "glow":
+                        tint = OWN_GLOW.get((mark, piece), tint)
                     data = read_json(os.path.join(folder, f"{mark}_{piece}_{channel}.json"))
                     self.assertEqual(tint, data["tint"]["default"], f"{mark}_{piece}_{channel}")
 

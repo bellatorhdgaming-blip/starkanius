@@ -7,8 +7,8 @@ Tests:                   python tools/textures/test_gen_suits.py
 Every suit piece has four render layers on the same model, one texture each (stark_fusion:suit/<mark>_<piece>_<layer>,
 the naming SuitStyles.java uses): primary and secondary hold the paintable plates as near-grey texels that the
 stark_fusion:suit_paint value tints, detail keeps its own colours, and glow holds the lights, tinted and emissive.
-A texel is colour / default tint, and the default tint is the main key colour / 0.9, so the unpainted suit looks as
-before (within rounding). `--tint primary=#3C44AA` renders the previews with that paint instead of the defaults.
+A plate texel is colour / default tint, and the default tint is the main key colour / 0.9. A light is a white texel, and
+its default tint is the colour of the lights on that piece (GLOW_LETTERS). `--tint primary=#3C44AA` renders the previews with that paint instead of the defaults.
 
 Every suit is a list of boxes on the player's bones (Bedrock geometry, which Palladium loads as model layers).
 Each box is painted from TEXELS, face by face. The texture stays at 1 texel per model unit, the same density as vanilla armor.
@@ -51,7 +51,7 @@ POSES = {
     "arms_out": {"right_arm": (0, 0, 90), "left_arm": (0, 0, -90)},
     "walk": {"right_arm": (-40, 0, 0), "left_arm": (40, 0, 0), "right_leg": (40, 0, 0), "left_leg": (-40, 0, 0)},
 }
-# Ticks the mask of an openable helmet takes to open.
+# The Marks with a helmet that opens -> the ticks its mask takes.
 OPEN_TICKS = {"mark_2": 8, "mark_3": 8}
 
 
@@ -66,7 +66,7 @@ def r4(v):
 
 # How the mask moves, as MoLang for the render layers. `this` is the value the model gives the part. Model space has y
 # down and the face towards -z, so -y is up, -z is forwards and a negative x_rot lifts the chin. The mask first comes
-# out and up while it tilts, then slides back until it lies on top of the helmet with the gold side up.
+# out and up while it tilts, then slides back until it lies on top of the helmet with its outside up.
 VISOR_MOTION = {
     "x_rot": f"-90 * {eased(0.05, 0.6)}",
     "y": f"this - 3.05 * {eased(0, 0.5)}",
@@ -104,6 +104,7 @@ class Cube:
         self.pivot = pivot if pivot is not None else tuple(o + s / 2 for o, s in zip(origin, size))
         self.rotation = rotation
         self.flip = flip  # the left one of a pair, painted as a mirror image
+        self.slim = False  # a pixel narrower than it is drawn in TEXELS, for slim arms
         self.uv = None
 
     def box(self, grow=0.0):
@@ -190,13 +191,15 @@ def mark3_helmet():
     ]
 
 
-def pair(cubes, bone, origin, size, inflate, part, pivot=None, rotation=(0, 0, 0)):
-    """The box on the right side of the player, and its mirror image on the left."""
+def pair(cubes, bone, origin, size, inflate, part, pivot=None, rotation=(0, 0, 0), lift=0):
+    """The box on the right side of the player, and its mirror image on the left. Two that cut into each other in the
+    middle need a small `lift` of the left one, or their tops and bottoms flicker."""
     a, b, c = rotation
     right = Cube(bone, origin, size, inflate, part, pivot, rotation)
     (px, py, pz) = right.pivot
     cubes.append(right)
-    cubes.append(Cube(bone.replace("right", "left"), mirror_x(origin, size), size, inflate, part, (-px, py, pz),
+    x, y, z = mirror_x(origin, size)
+    cubes.append(Cube(bone.replace("right", "left"), (x, y + lift, z), size, inflate, part, (-px, py + lift, pz),
                       (a, -b, -c), flip=True))
 
 
@@ -212,6 +215,7 @@ def slim_arms(cubes):
         moved = x if narrow and side < 0 else x + side
         result.append(Cube(c.bone, (moved, y, z), (w - narrow, h, d), c.inflate, c.part, (px + side, py, pz),
                            c.rotation, c.flip))
+        result[-1].slim = narrow
     return result
 
 
@@ -246,7 +250,7 @@ def mark1_geometry():
     pair(lg, "right_leg", (-3.9, 0, -2), (4, 12, 4), 0.2, "m1_leg")
     pair(lg, "right_leg", (-4, 7.6, -3), (4, 4, 1), 0.0, "m1_thigh", rotation=(3, 0, 0))
     pair(lg, "right_leg", (-4.8, 6.6, -2.1), (1, 5, 4), 0.0, "m1_hip")
-    lg.append(Cube("right_leg", (-4, 4.8, -3.6), (4, 3, 2), 0.0, "m1_bigknee"))
+    lg.append(Cube("right_leg", (-4.05, 4.8, -3.6), (4, 3, 2), 0.0, "m1_bigknee"))
     lg.append(Cube("left_leg", (0.5, 5.2, -3.1), (3, 2, 1), 0.0, "m1_knee"))
     pair(bt, "right_leg", (-3.9, 0, -2), (4, 5, 4), 0.45, "m1_boot")
     pair(bt, "right_leg", (-4.1, -0.4, -4.3), (4, 3, 2), 0.0, "m1_toe")
@@ -259,20 +263,22 @@ def mark2_geometry():
     hel, ch, lg, bt = [], [], [], []
     hel.append(Cube("head", (-4, 24, -4), (8, 8, 8), 0.5, "m2_shell"))
     pair(hel, "head", (-4.9, 26, -1.5), (1, 3, 3), 0.0, "m2_ear")
-    pair(hel, "visor", (-3, 28.9, -5.3), (3, 3, 1), 0.0, "m2_brow", pivot=(0, 28.9, -5.3), rotation=(0, 8, 0))
+    pair(hel, "visor", (-3, 28.9, -5.3), (3, 3, 1), 0.0, "m2_brow", pivot=(0, 28.9, -5.3), rotation=(0, 8, 0),
+         lift=0.05)
     hel.append(Cube("visor", (-3, 27.4, -4.65), (6, 2, 1), 0.0, "m2_eyes"))
     hel.append(Cube("visor", (-1, 27.2, -5.35), (2, 2, 1), 0.0, "m2_bridge"))
-    pair(hel, "visor", (-3, 24.2, -5.2), (3, 4, 1), 0.0, "m2_cheek", pivot=(0, 28.2, -5.2), rotation=(0, 8, 0))
+    pair(hel, "visor", (-3, 24.2, -5.2), (3, 4, 1), 0.0, "m2_cheek", pivot=(0, 28.2, -5.2), rotation=(0, 8, 0),
+         lift=0.05)
     hel.append(Cube("visor", (-2, 23.2, -5.3), (4, 2, 1), 0.0, "m2_chin"))
 
     ch.append(Cube("body", (-4, 12, -2), (8, 12, 4), 0.25, "m2_torso"))
-    pair(ch, "body", (-4, 18, -2.9), (4, 5, 2), 0.0, "m2_breast", pivot=(0, 20, -2.9), rotation=(0, 8, 0))
+    pair(ch, "body", (-4, 18, -2.9), (4, 5, 2), 0.0, "m2_breast", pivot=(0, 20, -2.9), rotation=(0, 8, 0), lift=0.05)
     reactor(ch, 17.1, -3.5, "m2_reactor")
     ch.append(Cube("body", (-3, 15.6, -2.7), (6, 2, 1), 0.0, "m2_belly"))
     ch.append(Cube("body", (-2, 13.5, -2.6), (4, 2, 1), 0.0, "m2_belly2"))
     pair(ch, "right_flap", (-3.8, 15.8, 1.9), (3, 6, 1), 0.0, "m2_flap", pivot=(-0.8, 21.8, 1.9), rotation=(5, 0, 0))
     pair(ch, "right_arm", (-8, 12, -2), (4, 12, 4), 0.2, "m2_sleeve")
-    pair(ch, "right_arm", (-8.4, 22.6, -2.5), (4, 2, 5), 0.0, "m2_cap", rotation=(0, 0, -6))
+    pair(ch, "right_arm", (-8.4, 22.6, -2.5), (4, 2, 5), 0.05, "m2_cap", rotation=(0, 0, -6))
     pair(ch, "right_arm", (-8.9, 20.2, -2.5), (2, 3, 5), 0.0, "m2_capside", rotation=(0, 0, 12))
     pair(ch, "right_arm", (-8.4, 12.4, -2.5), (4, 4, 5), 0.0, "m2_cuff", rotation=(4, 0, 0))
 
@@ -290,7 +296,7 @@ def mark3_geometry():
     """The strong one: breastplates that meet in a raised centre, broad shoulders, heavy gauntlets and boots."""
     ch, lg, bt = [], [], []
     ch.append(Cube("body", (-4, 12, -2), (8, 12, 4), 0.25, "m3_torso"))
-    pair(ch, "body", (-4, 18, -3.3), (4, 5, 2), 0.0, "m3_breast", pivot=(0, 20, -3.3), rotation=(0, 12, 0))
+    pair(ch, "body", (-4, 18, -3.3), (4, 5, 2), 0.0, "m3_breast", pivot=(0, 20, -3.3), rotation=(0, 12, 0), lift=0.05)
     reactor(ch, 17.1, -4.0, "m3_reactor")
     ch.append(Cube("body", (-3, 22.4, -2.9), (6, 1, 6), 0.1, "m3_collar"))
     ch.append(Cube("body", (-3, 15.7, -2.95), (6, 2, 1), 0.0, "m3_belly", rotation=(-6, 0, 0)))
@@ -308,7 +314,7 @@ def mark3_geometry():
     pair(lg, "right_leg", (-3.9, 0, -2), (4, 12, 4), 0.2, "m3_leg")
     pair(lg, "right_leg", (-3.5, 7.6, -2.8), (3, 4, 1), 0.0, "m3_thigh", rotation=(4, 0, 0))
     pair(lg, "right_leg", (-4.6, 7.4, -1.5), (1, 4, 3), 0.0, "m3_hip", rotation=(0, 0, -3))
-    pair(lg, "right_leg", (-3.5, 4.9, -3.3), (3, 3, 1), 0.0, "m3_knee", rotation=(-8, 0, 0))
+    pair(lg, "right_leg", (-3.55, 4.9, -3.3), (3, 3, 1), 0.0, "m3_knee", rotation=(-8, 0, 0))
     pair(bt, "right_leg", (-3.9, 0, -2), (4, 5, 4), 0.45, "m3_boot")
     pair(bt, "right_leg", (-3.4, 1.6, -3), (3, 3, 1), 0.0, "m3_shin", rotation=(-5, 0, 0))
     pair(bt, "right_leg", (-3.9, -0.4, -3.9), (4, 2, 2), 0.0, "m3_toe")
@@ -360,8 +366,9 @@ TEXEL_KEYS = {
     "I": ("detail", "#31465a"), "B": ("detail", "#86c2d8"),
 }
 # The redesigned suits drawn face by face, as each face is seen from outside. E is an eye or the middle of the reactor,
-# C the light around it and the repulsors, T a boot thruster, I the rim of the reactor, B its dim corners and . a hole. A face that is not listed is filled with the part's "rest" letter. The left one of a pair is mirrored, and a
-# box that is a pixel narrower on slim arms leaves out a column in the middle.
+# C the light around it and the repulsors, T a boot thruster, I the rim of the reactor, B its dim corners and . a hole.
+# A face that is not listed is filled with the part's "rest" letter. The left one of a pair is mirrored. A box that is a
+# pixel narrower on slim arms has its own drawing in "<face>_slim", or else leaves out a column in the middle.
 REACTOR = {"front": [".III.", "IBCBI", "ICECI", "IBCBI", ".III."], "top": [".III."], "bottom": [".III."],
            "right": [".", "I", "I", "I", "."], "left": [".", "I", "I", "I", "."],
            "back": [".III.", "IIIII", "IIIII", "IIIII", ".III."], "rest": "I"}
@@ -454,7 +461,8 @@ TEXELS = {
     "m2_sleeve": {
         **{face: ["RRRR"] * 3 + ["GGGG", "RRRR", "RRRR", "RRRR", "KKKK", "JJJJ"] + ["KKKK"] * 3
            for face in ("front", "back", "right", "left")},
-        "top": "R", "bottom": ["KKKK", "KCCK", "KCCK", "KKKK"], "rest": "K"},
+        "top": "R", "bottom": ["KKKK", "KCCK", "KCCK", "KKKK"], "bottom_slim": ["KKK", "KCC", "KCC", "KKK"],
+        "rest": "K"},
     "m2_cap": {"front": ["RR++", "RRRR"], "back": ["++RR", "RRRR"], "right": ["RRRRR", "RRRRR"],
                "top": ["RR++", "RR++", "RR++", "RR++", "RR++"], "left": "r", "rest": "K"},
     "m2_capside": {"front": ["RR", "RR", "GG"], "back": ["RR", "RR", "GG"], "right": ["+++++", "RRRRR", "GGGGG"],
@@ -500,7 +508,7 @@ TEXELS = {
         "left": ["RRRR"] * 4 + ["rRRr", "KKKK", "GGGG", "GGGG", "GGGG", "gggg", "KKKK", "KKKK"],
         "back": ["RRRRRRRR"] * 2 + ["RRKKKKRR"] * 4 + ["RRRKKRRR", "rrrKKrrr", "GRRKKRRG", "GRRKKRRG", "KKKKKKKK", "KKKKKKKK"],
         "top": "R", "rest": "K"},
-    "m3_breast": {"front": ["R+++", "RRRR", "RRRR", "RRRR", "rrrr"], "right": ["R", "R", "R", "R", "r"], "top": "+",
+    "m3_breast": {"front": ["R+++", "RRRR", "RRRR", "RRRR", "rrrr"], "right": ["RR", "RR", "RR", "RR", "rr"], "top": "+",
                   "bottom": "r", "back": "K", "rest": "r"},
     "m3_collar": {"top": "K", "bottom": "K", "rest": "r"},
     "m3_belly": {"front": ["RR++RR", "rRRRRr"], "bottom": "r", "back": "K", "rest": "R"},
@@ -509,7 +517,8 @@ TEXELS = {
     "m3_flap": {"back": ["R++", "RRR", "RRR", "RRR", "RRR", "GGG"], "top": "R", "front": "K", "bottom": "g", "rest": "r"},
     "m3_sleeve": {
         **{face: ["RRRR"] * 4 + ["GGGG"] * 3 + ["KKKK", "JJJJ"] + ["KKKK"] * 3 for face in ("front", "back", "right", "left")},
-        "top": "R", "bottom": ["KKKK", "KCCK", "KCCK", "KKKK"], "rest": "K"},
+        "top": "R", "bottom": ["KKKK", "KCCK", "KCCK", "KKKK"], "bottom_slim": ["KKK", "KCC", "KCC", "KKK"],
+        "rest": "K"},
     "m3_pauldron": {
         "front": ["R++R", "RRRR", "RRRR", "rrrr"], "back": ["RRRR", "RRRR", "RRRR", "rrrr"],
         "right": ["RR++RR", "RRRRRR", "RRRRRR", "rrrrrr"], "top": ["RRRR", "+RRR", "+RRR", "+RRR", "+RRR", "RRRR"],
@@ -554,8 +563,15 @@ def drawn_key(cube, face, i, j):
     if isinstance(drawn, str):
         letter = drawn
     else:
-        cols, row = cube.faces()[face][3], drawn[j]
-        letter = row[i if i < cols // 2 else i + len(row) - cols]
+        cols, rows = cube.faces()[face][3:]
+        width = cols
+        if cube.slim and f"{face}_slim" in faces:
+            drawn = faces[f"{face}_slim"]
+        elif cube.slim and face not in ("right", "left"):
+            width = cols + 1
+        if [len(row) for row in drawn] != [width] * rows:
+            raise ValueError(f"{cube.part} {face}: expected {rows} rows of {width} letters, got {drawn}")
+        letter = drawn[j][i if i < cols // 2 else i + width - cols]
     return None if letter == "." else TEXEL_KEYS.get(letter, letter)
 
 
@@ -567,10 +583,15 @@ PALETTES = {
 }
 # Paint channel -> the letter whose colour / HEADROOM is its default tint.
 CHANNELS = {"primary": "R", "secondary": "G", "glow": "E"}
-OPENABLE = {"mark_1": False, "mark_2": True, "mark_3": True}
+# (mark, piece) -> the letter of the lights on that piece, whose colour is the default glow tint there. The chest has one
+# tint for the reactor and the palms. The Mark III helmet is not here: it is approved, and keeps its texels and its tint.
+GLOW_LETTERS = {("mark_1", "chestplate"): "E", ("mark_2", "helmet"): "E", ("mark_2", "chestplate"): "C",
+                ("mark_2", "boots"): "T", ("mark_3", "chestplate"): "C", ("mark_3", "boots"): "T"}
 
 
-def default_tint(mark, channel):
+def default_tint(mark, channel, piece=None):
+    if channel == "glow" and (mark, piece) in GLOW_LETTERS:
+        return hexc(PALETTES[mark][GLOW_LETTERS[mark, piece]])[:3]
     key = CHANNELS[channel]
     return tuple(min(255, int(round(v / HEADROOM))) for v in hexc(PALETTES[mark][key])[:3])
 
@@ -589,10 +610,11 @@ def apply_tint(texel, tint):
 
 
 def paint(mark, slots):
-    """One texture per layer. A glow texel is also drawn on detail, so the glow layer always sits on a solid plate."""
+    """One texture per layer. A glow texel is also drawn on detail, so the glow layer always sits on a solid plate.
+    It is white, so any paint gives its full colour."""
     images = {layer: Image.new("RGBA", (TEX_SIZE, TEX_SIZE), (0, 0, 0, 0)) for layer in LAYERS}
-    glow_tint = default_tint(mark, "glow")
-    for cubes in slots.values():
+    for slot, cubes in slots.items():
+        piece = slot.removesuffix("_slim")
         for c in cubes:
             rects = c.uv_rects()
             for face, (_, _, _, cols, rows) in c.faces().items():
@@ -603,8 +625,13 @@ def paint(mark, slots):
                         if key is None:
                             continue
                         if key in GLOW_KEYS:
-                            col = hexc(PALETTES[mark][key])
-                            images["glow"].putpixel(at, to_texel(col, glow_tint))
+                            tint = default_tint(mark, "glow", piece)
+                            if (mark, piece) in GLOW_LETTERS:
+                                col, texel = tint + (255,), (255, 255, 255, 255)
+                            else:
+                                col = hexc(PALETTES[mark][key])
+                                texel = to_texel(col, tint)
+                            images["glow"].putpixel(at, texel)
                             images["detail"].putpixel(at, col)
                         elif key[0] == "detail":
                             images["detail"].putpixel(at, hexc(key[1]))
@@ -662,13 +689,7 @@ def layer_ids(mark, piece):
 
 
 def clean_old(mark):
-    """Drops this Mark's files from before the four-layer split, and from when an open helmet had its own texture."""
-    tex_dir = os.path.join(ASSETS, "textures", "entity", "suit")
-    old = [f"{mark}.png", f"{mark}_open.png"] + [f"{mark}_open_{layer}.png" for layer in LAYERS]
-    for name in old:
-        path = os.path.join(tex_dir, name)
-        if os.path.exists(path):
-            os.remove(path)
+    """Drops render layers of this Mark that are no longer written."""
     rl_dir = os.path.join(ASSETS, "palladium", "render_layers", "suit")
     wanted = {f"{mark}_{piece}_{layer}.json" for piece in SLOT_OF for layer in LAYERS}
     if os.path.isdir(rl_dir):
@@ -701,7 +722,7 @@ def write_suit(mark):
                 data["light_emission"] = 15
             if layer != "detail":
                 data["tint"] = {"type": "stark_fusion:suit_paint", "channel": layer,
-                                "default": tint_hex(default_tint(mark, layer))}
+                                "default": tint_hex(default_tint(mark, layer, piece))}
             if (mark, piece) in OVERRIDES:
                 data["overrides"] = OVERRIDES[mark, piece]
             write_json(os.path.join(ASSETS, "palladium", "render_layers", "suit", f"{name}_{layer}.json"), data)
@@ -717,14 +738,13 @@ def patch_suit_set(mark, layers):
     for piece, ids in layers.items():
         comps = data["slots"].setdefault(piece, {}).setdefault("components", {})
         comps["palladium:render_layers"] = {SLOT_OF[piece]: ids}
-        if piece == "helmet" and OPENABLE[mark]:
+        if piece == "helmet" and mark in OPEN_TICKS:
             comps["palladium:openable"] = {
                 "animation": "palladium:toggle_helmet",
-                "opening_sound": "minecraft:block.piston.contract",
-                "closing_sound": "minecraft:block.piston.extend",
+                "opening_sound": "stark_fusion:suit.helmet_open",
+                "closing_sound": "stark_fusion:suit.helmet_close",
+                "time": OPEN_TICKS[mark],
             }
-            if mark in OPEN_TICKS:
-                comps["palladium:openable"]["time"] = OPEN_TICKS[mark]
     write_json(path, data)
 
 
@@ -764,14 +784,22 @@ def player_texel(part, face, i, j):
 def preview_textures(mark, slots, paint_override):
     """(plates, glow): the generated layers put together the way the game draws them."""
     layers = paint(mark, slots)
-    for channel in CHANNELS:
+    for channel in ("primary", "secondary"):
         tint = paint_override.get(channel, default_tint(mark, channel))
         img = layers[channel]
         img.putdata([apply_tint(px, tint) if px[3] else px for px in img.getdata()])
+    glow = layers["glow"].load()
+    for c, piece in {id(c): (c, slot.removesuffix("_slim")) for slot, cubes in slots.items() for c in cubes}.values():
+        tint = paint_override.get("glow", default_tint(mark, "glow", piece))
+        for face, (u, v) in c.uv_rects().items():
+            _, _, _, cols, rows = c.faces()[face]
+            for at in ((u + i, v + j) for i in range(cols) for j in range(rows)):
+                if glow[at][3]:
+                    glow[at] = apply_tint(glow[at], tint)
     plates = layers["primary"]
     plates.alpha_composite(layers["secondary"])
     plates.alpha_composite(layers["detail"])
-    return plates.load(), layers["glow"].load()
+    return plates.load(), glow
 
 
 def preview_faces(cubes, textures, opened, pose=None):
@@ -899,7 +927,7 @@ def suit_sheet(built, scale=12):
         wide = {"pose": pose, "width": 32, "scale": scale * 0.75}
         rows.append([show(m, yaw, **wide) for m in marks for yaw in ((35, 90) if name != "arms_out" else (0, 180))])
     rows.append([show(m, yaw, slim=True, scale=scale * 0.75) for m in marks for yaw in (0, 35)])
-    rows.append([show(m, 35, opened=1, scale=scale * 0.75) for m in marks if OPENABLE[m]])
+    rows.append([show(m, 35, opened=1, scale=scale * 0.75) for m in marks if m in OPEN_TICKS])
     rows.append([show(m, yaw, scale=px / 41) for px in (32, 64, 128) for m in marks for yaw in (0, 35)])
     return sheet(rows)
 
@@ -911,11 +939,11 @@ def preview(out_dir, built, paint_override):
     for mark, slots in built.items():
         textures = preview_textures(mark, slots, paint_override)
         cubes = worn(slots)
-        tiles = [render(cubes, textures, yaw, opened) for yaw, opened in views if OPENABLE[mark] or not opened]
+        tiles = [render(cubes, textures, yaw, opened) for yaw, opened in views if mark in OPEN_TICKS or not opened]
         sheet([tiles]).save(os.path.join(out_dir, f"{mark}_preview{suffix}.png"))
     suit_sheet(built).save(os.path.join(out_dir, "drakter-ark.png"))
     for mark, slots in built.items():
-        if OPENABLE[mark]:
+        if mark in OPEN_TICKS:
             helmet_sheet(mark, slots, paint_override, BLUE).save(os.path.join(out_dir, f"{mark}_hjelm-ark{suffix}.png"))
 
 
