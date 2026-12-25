@@ -20,15 +20,14 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.TransmuteRecipe;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
-import net.starkfusion.component.SFDataComponents;
-import net.starkfusion.component.SuitModules;
 import net.starkfusion.logic.FabricatorMatcher;
 
 /**
  * {@code stark_fusion:fabricating}: counted ingredients, a total energy cost in FE and a time in ticks. When
  * {@code keep_components_from} points at an ingredient, the result inherits that stack's component changes (mounted
- * reactor, charge, paint), the way vanilla {@code crafting_transmute} does, and always its modules, also when they are
- * the defaults of that suit. The module capacity is the result's own.
+ * reactor, charge, paint, modules), the way vanilla {@code crafting_transmute} does. Only changes are inherited, so a
+ * suit whose modules are still its Mark's defaults gives the defaults of the new Mark. The module capacity is the
+ * result's own, and no recipe may lower it: inherited modules are not trimmed.
  */
 public class FabricatingRecipe implements Recipe<FabricatorInput> {
     public static final MapCodec<FabricatingRecipe> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
@@ -122,14 +121,7 @@ public class FabricatingRecipe implements Recipe<FabricatorInput> {
             int source = keepComponentsFrom.get();
             for (int slot = 0; slot < take.length; slot++) {
                 if (take[slot][source] > 0) {
-                    ItemStack original = input.getItem(slot);
-                    ItemStack made = TransmuteRecipe.createWithOriginalComponents(result, original);
-                    // Only changes are copied above, so an untouched suit would swap its own modules for the new defaults.
-                    SuitModules modules = original.get(SFDataComponents.SUIT_MODULES.get());
-                    if (modules != null) {
-                        made.set(SFDataComponents.SUIT_MODULES.get(), modules);
-                    }
-                    return made;
+                    return TransmuteRecipe.createWithOriginalComponents(result, input.getItem(slot));
                 }
             }
         }

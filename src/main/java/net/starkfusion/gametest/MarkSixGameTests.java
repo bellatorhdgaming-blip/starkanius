@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -30,6 +31,7 @@ import net.starkfusion.component.ArcReactorData;
 import net.starkfusion.component.SFDataComponents;
 import net.starkfusion.component.SuitBattery;
 import net.starkfusion.component.SuitModules;
+import net.starkfusion.component.SuitPaint;
 import net.starkfusion.item.SFItems;
 import net.starkfusion.logic.ReactorTier;
 import net.starkfusion.logic.SuitModule;
@@ -56,6 +58,7 @@ public final class MarkSixGameTests {
             StarkFusion.id("mark_six"), new TestEnvironmentDefinition.AllOf(List.of()));
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(environment, EMPTY_STRUCTURE, 20, 0, true);
         GameTestSupport.add(event, data, "mark_six_from_mark_three_keeps_modules", MarkSixGameTests::markSixFromMarkThreeKeepsModules);
+        GameTestSupport.add(event, data, "mark_two_from_mark_one", MarkSixGameTests::markTwoFromMarkOne);
         GameTestSupport.add(event, data, "mark_six_recipes_match_the_design", MarkSixGameTests::markSixRecipesMatchTheDesign);
         GameTestSupport.add(event, data, "fresh_mark_six_has_laser", MarkSixGameTests::freshMarkSixHasLaser);
         GameTestSupport.add(event, data, "mark_six_does_not_ice", MarkSixGameTests::markSixDoesNotIce);
@@ -88,14 +91,26 @@ public final class MarkSixGameTests {
         return fabricator.getItem(FabricatorBlockEntity.OUTPUT_SLOT);
     }
 
-    /** An untouched Mark III has only its prototype's modules, and they follow along like chosen ones. */
+    /** An untouched Mark III gives a Mark VI as it leaves the factory. Modules the owner chose follow along. */
     private static void markSixFromMarkThreeKeepsModules(GameTestHelper helper) {
         ItemStack untouched = new ItemStack(piece(helper, "mark_3", "chestplate"));
-        SuitModules own = untouched.get(SFDataComponents.SUIT_MODULES.get());
         ItemStack result = fabricate(helper, untouched.copy());
         check(helper, result.is(piece(helper, "mark_6", "chestplate")), "should give a Mark VI chestplate, got " + result);
-        check(helper, own.equals(result.get(SFDataComponents.SUIT_MODULES.get())) && !own.modules().contains(SuitModule.LASER),
-            "an untouched Mark III keeps " + own + " and gets no laser, got " + result.get(SFDataComponents.SUIT_MODULES.get()));
+        checkModules(helper, result, SuitModule.REPULSOR, SuitModule.UNIBEAM, SuitModule.LASER);
+
+        // A mounted reactor, a charge and new paint do not make the modules chosen.
+        ItemStack used = untouched.copy();
+        ArcReactorData worn = new ArcReactorData(ReactorTier.T2_PALLADIUM, 77);
+        SuitBattery charge = new SuitBattery(5_000L, 300L);
+        SuitPaint paint = new SuitPaint(OptionalInt.of(0x3C44AA), OptionalInt.empty(), OptionalInt.of(0x80C71F));
+        used.set(SFDataComponents.ARC_REACTOR.get(), worn);
+        used.set(SFDataComponents.SUIT_BATTERY.get(), charge);
+        used.set(SFDataComponents.SUIT_PAINT.get(), paint);
+        ItemStack usedResult = fabricate(helper, used);
+        checkModules(helper, usedResult, SuitModule.REPULSOR, SuitModule.UNIBEAM, SuitModule.LASER);
+        check(helper, worn.equals(usedResult.get(SFDataComponents.ARC_REACTOR.get()))
+            && charge.equals(usedResult.get(SFDataComponents.SUIT_BATTERY.get()))
+            && paint.equals(usedResult.get(SFDataComponents.SUIT_PAINT.get())), "reactor, charge and paint follow along");
 
         ItemStack changed = untouched.copy();
         SuitModules chosen = new SuitModules(List.of(SuitModule.FLAMETHROWER));
@@ -110,18 +125,35 @@ public final class MarkSixGameTests {
         check(helper, helmet.is(piece(helper, "mark_6", "helmet")) && !helmet.has(SFDataComponents.SUIT_MODULES.get()),
             "a helmet has no modules to inherit, got " + helmet);
 
-        // Mark I to II: the budget is the new chassis' own, also when the modules are the old one's.
+        // A chestplate the owner emptied stays empty.
+        ItemStack emptied = untouched.copy();
+        emptied.set(SFDataComponents.SUIT_MODULES.get(), SuitModules.EMPTY);
+        checkModules(helper, fabricate(helper, emptied));
+        helper.succeed();
+    }
+
+    private static void markTwoFromMarkOne(GameTestHelper helper) {
         FabricatingRecipe toMarkTwo = recipe(helper, "mark_2_chestplate");
         ItemStack markOne = new ItemStack(piece(helper, "mark_1", "chestplate"));
-        List<ItemStack> slots = new ArrayList<>(Collections.nCopies(
-            FabricatorInput.SLOTS, ItemStack.EMPTY));
-        slots.set(0, markOne);
-        slots.set(1, new ItemStack(SFItems.PALLADIUM_INGOT.get(), 4));
-        ItemStack markTwo = toMarkTwo.assemble(new FabricatorInput(slots));
-        check(helper, markOne.get(SFDataComponents.SUIT_MODULES.get()).equals(markTwo.get(SFDataComponents.SUIT_MODULES.get())),
-            "Mark I modules follow along, got " + markTwo.get(SFDataComponents.SUIT_MODULES.get()));
+        checkModules(helper, toMarkTwo(toMarkTwo, markOne), SuitModule.REPULSOR, SuitModule.UNIBEAM);
+
+        markOne.set(SFDataComponents.SUIT_MODULES.get(), new SuitModules(List.of(SuitModule.ARMOR_PLATING)));
+        ItemStack markTwo = toMarkTwo(toMarkTwo, markOne);
+        checkModules(helper, markTwo, SuitModule.ARMOR_PLATING);
         check(helper, markTwo.get(SFDataComponents.MODULE_CAPACITY.get()) == 5, "but the capacity is Mark II's");
         helper.succeed();
+    }
+
+    private static ItemStack toMarkTwo(FabricatingRecipe recipe, ItemStack markOne) {
+        List<ItemStack> slots = new ArrayList<>(Collections.nCopies(FabricatorInput.SLOTS, ItemStack.EMPTY));
+        slots.set(0, markOne);
+        slots.set(1, new ItemStack(SFItems.PALLADIUM_INGOT.get(), 4));
+        return recipe.assemble(new FabricatorInput(slots));
+    }
+
+    private static void checkModules(GameTestHelper helper, ItemStack chest, SuitModule... expected) {
+        SuitModules modules = chest.get(SFDataComponents.SUIT_MODULES.get());
+        check(helper, new SuitModules(List.of(expected)).equals(modules), chest + " should have " + List.of(expected) + ", got " + modules);
     }
 
     private static FabricatingRecipe recipe(GameTestHelper helper, String name) {

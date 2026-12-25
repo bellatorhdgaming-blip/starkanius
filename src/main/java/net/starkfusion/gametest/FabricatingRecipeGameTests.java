@@ -13,12 +13,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.starkfusion.StarkFusion;
+import net.starkfusion.component.SFDataComponents;
+import net.starkfusion.logic.ModuleBudget;
 import net.starkfusion.recipe.FabricatingRecipe;
 import net.starkfusion.recipe.FabricatorInput;
 
@@ -42,6 +46,7 @@ public final class FabricatingRecipeGameTests {
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(environment, EMPTY_STRUCTURE, 20, 0, true);
         GameTestSupport.add(event, data, "fabricating_json_decodes", FabricatingRecipeGameTests::jsonDecodes);
         GameTestSupport.add(event, data, "fabricating_assembles_with_components", FabricatingRecipeGameTests::assemblesWithComponents);
+        GameTestSupport.add(event, data, "upgrades_never_shrink_the_module_budget", FabricatingRecipeGameTests::upgradesNeverShrinkTheModuleBudget);
     }
 
     private static FabricatingRecipe decode(GameTestHelper helper) {
@@ -78,6 +83,36 @@ public final class FabricatingRecipeGameTests {
         helper.assertTrue(result.has(DataComponents.CUSTOM_NAME), "the custom name should be inherited from ingredient 0");
         slots.set(7, new ItemStack(Items.DIRT));
         helper.assertTrue(!recipe.matches(new FabricatorInput(slots), helper.getLevel()), "an unrelated item in the grid should not match");
+        helper.succeed();
+    }
+
+    /**
+     * Inherited modules are neither trimmed nor refunded, so no recipe may give a chassis with less room than the one it
+     * keeps the components of. Then modules that fit before always fit after.
+     */
+    private static void upgradesNeverShrinkTheModuleBudget(GameTestHelper helper) {
+        int upgrades = 0;
+        for (RecipeHolder<?> holder : helper.getLevel().getServer().getRecipeManager().getRecipes()) {
+            if (!(holder.value() instanceof FabricatingRecipe recipe) || recipe.keepComponentsFrom().isEmpty()) {
+                continue;
+            }
+            ItemStack made = recipe.result().create();
+            for (Holder<Item> source : recipe.ingredients().get(recipe.keepComponentsFrom().get()).ingredient().items().toList()) {
+                ItemStack old = new ItemStack(source);
+                if (!old.has(SFDataComponents.SUIT_MODULES.get())) {
+                    continue;
+                }
+                Integer before = old.get(SFDataComponents.MODULE_CAPACITY.get());
+                Integer after = made.get(SFDataComponents.MODULE_CAPACITY.get());
+                helper.assertTrue(before != null && after != null && after >= before,
+                    holder.id() + " takes the module capacity from " + before + " to " + after);
+                helper.assertTrue(made.has(SFDataComponents.SUIT_MODULES.get())
+                    && ModuleBudget.used(made.get(SFDataComponents.SUIT_MODULES.get()).modules()) <= after,
+                    holder.id() + " gives default modules over the budget");
+                upgrades++;
+            }
+        }
+        helper.assertTrue(upgrades >= 3, "Mark I to II, II to III and III to VI should be checked, got " + upgrades);
         helper.succeed();
     }
 }
