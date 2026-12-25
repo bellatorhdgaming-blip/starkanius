@@ -1,6 +1,6 @@
 # Nye funksjoner: House Party Protocol, påkledning og mer
 
-Forslag fra Claude og GPT 25.12.2026, etter ønske fra Fredrik. Ikke bygget. Tall er startverdier.
+Forslag fra Claude og GPT 25.12.2026, etter ønske fra Fredrik. **Fredrik 25.12.2026: «jeg liker alt». Alle fem pakkene er med.** Ikke bygget ennå. Tall er startverdier.
 Grunnlag: `nye-funksjoner-svar-fra-gpt.md` (25 ideer), `paakledning-utkast.md` og `paakledning-svar-fra-gpt.md`.
 
 ## Det modden mangler mest
@@ -62,6 +62,40 @@ Hver generasjon tas på på sin egen måte, og hvert nivå er raskere og friere.
 
 - **Hammer-droner:** du bygger en sender som starter bølger av droner. Aldri angrep du ikke har bedt om.
 - **Iron Monger:** boss. Kan slås ved å lokke ham til verkstedreaktoren og trykke på bypass, slik som i filmen.
+
+## Pakke 6: Flere ideer (runde 2)
+
+Fredrik ba om flere. Hele GPT-svaret: `flere-ideer-svar-fra-gpt.md`. Claudes egne er merket (C).
+
+**Små ting som merkes mye. Bygges underveis:**
+- **Superheltlanding:** stup og brems i siste liten, så lander du på ett kne med støv og trykkbølge.
+- **Luftbrems og fritt fall:** bråstopp med håndflatene, eller slå av motorene og tenn dem rett over bakken.
+- **Kondensstriper** i toppfart. Palladium har ferdig støtte for haler etter spilleren.
+- **JARVIS-humor:** sjeldne kommentarer når du krasjer, blir truffet av DUM-E eller flyr for høyt.
+- **Beregnet rekkevidde:** JARVIS sier fra når du må snu for å komme hjem.
+- **«Proof That Tony Stark Has a Heart»:** den gamle hulereaktoren i glassboks, med navneplate.
+- **Merker etter kamp (C):** drakten får riper og sot når den er slitt, og blir blank igjen når den repareres.
+- **Navn på drakten (C):** gi drakten et navn, som vises i monteren og sies av JARVIS.
+
+**Nyttig i vanlig Minecraft:**
+- **Presisjonssveving:** lås høyden og flytt deg én blokk om gangen mens du bygger. GPTs og min favoritt.
+- **Nether-navigasjon:** JARVIS regner om koordinater og viser hvor portalen bør stå.
+- **«Hvor la jeg den?»:** JARVIS markerer hvilken kiste i verkstedet som har gjenstanden.
+- **Wither- og drageanalyse:** helsen din vises gjennom Wither-effekten, og End-krystallene som er igjen, markeres.
+- **Reaktorhjerte (C):** en T3-reaktor i brystet gir et siste støt når du er nær døden, på lang nedkjøling.
+
+**Med venner:**
+- **Redningsgrep:** grip en venn som faller, og fly dem i sikkerhet. Vennen må ha sagt ja til å bli grepet.
+- **Overlad drakten (C):** gi en venn strøm rett inn i batteriet med lyn. Fra Thor og Iron Man i Avengers: lyn lader også din egen drakt, men sliter på den.
+- **Felles siktemerker:** marker et mål som alle i laget ser i hjelmen.
+- **Stark Expo (C):** en scene med lys og fyrverkeri der du viser frem drakter.
+
+**Verkstedet:**
+- **Verkstedet våkner:** lys, skjermer og robotarmer starter når du går inn.
+- **Flygetest på én prosent:** velg motorkraft på en testplattform. For høyt, og du havner i veggen.
+- **Hologrambord (C):** se drakten du bygger som roterende hologram før du lager den.
+
+**Til slutt, hvis alt annet er ferdig:** flyringer, gruvelykt og formasjonsflyging. GPT ville kuttet disse for at modden skal bli ferdig, og jeg er enig i at de kommer sist.
 
 ## Vurdering av GPTs liste
 

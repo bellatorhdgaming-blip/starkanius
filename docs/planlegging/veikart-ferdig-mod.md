@@ -22,20 +22,26 @@ Fredrik 25.12.2026: Claude og GPT bygger hele modden ferdig uten å stoppe for g
 
 ## Rekkefølge
 
+Oppdatert 25.12.2026 etter at Fredrik godkjente alt i `nye-funksjoner.md`.
+
 | Nr. | Del | Status |
 |---|---|---|
-| 1 | Plan 2b: hele Mark III, så Mark I og II | Hjelmen ferdig |
-| 2 | Lyder med fri lisens | |
-| 3 | Plan 2, oppgave 8 og 9: Mark VI og Mark V | |
-| 4 | Plan 2: helhetlig gjennomgang og fikse-runde | |
-| 5 | Plan 3a: draktoverføring, akselerator, T3, Mark VII | |
-| 6 | Plan 3b: verkstedreaktor | |
-| 7 | Plan 3c: Mark XLII, Hulkbuster, Veronica | |
-| 8 | Plan 4: T4, nanitter, Mark L og LXXXV | |
-| 9 | Plan 5: Vision, hjelper, byggemodus | |
-| 10 | Tutorial: håndbok i spillet og en guide i `docs/` | |
-| 11 | Former på blokkene, flapper og dyseflammer | |
-| 12 | Sluttgjennomgang | |
+| 1 | Plan 2b: Mark I–III i ny form | Ferdig, ikke sett i spillet |
+| 2 | Lyder koblet til det som finnes | Ferdig, ikke hørt i spillet |
+| 3 | Plan 2, oppgave 8 og 9: Mark VI, og Mark V med koffert som folder seg ut | |
+| 4 | Plan 2c: monteringsplattform, HUD-oppstart, superheltlanding, presisjonssveving og små detaljer | |
+| 5 | Plan 2: helhetlig gjennomgang og fikse-runde | |
+| 6 | Plan 3a: draktstativ og trygg overføring, akselerator, T3, Mark VII | |
+| 7 | Plan 3b: verkstedreaktor, verkstedet våkner, DUM-E | |
+| 8 | Plan 3c: Mark XLII, Hulkbuster, Veronica | |
+| 9 | Plan 3d: Hall of Armor, House Party, vaktmodus, Clean Slate, landingsbro | |
+| 10 | Plan 3e: War Machine, Hydro, Stealth, Heartbreaker, Igor, Rescue, redningsgrep | |
+| 11 | Plan 3f: Hammer-droner og Iron Monger | |
+| 12 | Plan 4: T4, nanitter, Mark L og LXXXV | |
+| 13 | Plan 5: Vision, hjelper, byggemodus | |
+| 14 | FRIDAY, fjernstyring, Stark Expo og resten av pakke 6 | |
+| 15 | Tutorial: håndbok i spillet og en guide i `docs/` | |
+| 16 | Sluttgjennomgang | |
 
 ## Tutorial
 
