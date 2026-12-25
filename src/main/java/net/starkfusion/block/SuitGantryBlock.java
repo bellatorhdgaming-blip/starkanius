@@ -163,9 +163,6 @@ public class SuitGantryBlock extends BaseEntityBlock {
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
-        if (level.restoringBlockSnapshots) {
-            return; // A refused placement: the game takes the parts away itself, and nothing should drop.
-        }
         BlockPos middle = middle(pos, state);
         if (state.getValue(PART) != MIDDLE) {
             if (isPart(level.getBlockState(middle), MIDDLE)) {

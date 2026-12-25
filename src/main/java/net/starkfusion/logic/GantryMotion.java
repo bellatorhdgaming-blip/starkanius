@@ -11,7 +11,12 @@ package net.starkfusion.logic;
 public record GantryMotion(long startTime, int raiseTicks, int plateTicks, boolean puttingOn, long stopTime, float raisedFrom) {
     public static final int FOLD_TICKS = 12;
 
-    /** 90 ticks in all, or 50 with {@code quick}: a Mark VI. */
+    /** The Mark VI was built for the arms. */
+    public static boolean isQuick(String mark) {
+        return mark.equals("mark_6");
+    }
+
+    /** 90 ticks in all, or 50 with {@code quick}. */
     public static GantryMotion begin(long now, boolean quick, boolean puttingOn, float raisedFrom) {
         int raise = quick ? 10 : 20;
         int plates = quick ? 40 : 70;

@@ -11,7 +11,7 @@
   "block.stark_fusion.suit_gantry.holds_suit": "There is already a suit in the platform",
   "block.stark_fusion.suit_gantry.incomplete": "The suit is not complete: %s of 4 pieces",
   "block.stark_fusion.suit_gantry.no_inventory_room": "You have no room for the armor you are wearing",
-  "block.stark_fusion.suit_gantry.no_power": "Not enough power: needs %s FE, has %s FE. Sneak and use to take the suit out by hand",
+  "block.stark_fusion.suit_gantry.no_power": "Not enough power: needs %s FE, has %s FE. Sneak and use with an empty hand to take the suit out",
   "block.stark_fusion.suit_gantry.no_room": "The platform needs 3×3 free blocks",
   "block.stark_fusion.suit_gantry.no_room_above": "The arms need 3 free blocks above the whole platform",
   "block.stark_fusion.suit_gantry.other_mark": "The platform already holds parts of another Mark",

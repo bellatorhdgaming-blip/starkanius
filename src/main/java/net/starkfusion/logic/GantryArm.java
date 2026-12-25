@@ -21,18 +21,18 @@ public record GantryArm(float lift, float upper, float fore, float tool) {
     private static final float FOLDED_HEIGHT = 3.25F;
     /** How far the tool draws back on its way from one group to the next. */
     private static final float DRAW_BACK = 3.0F;
+    private static final float[] LANDINGS = SuitUpTimeline.BOTTOM_UP.landings();
     /** Where the tool is when a group of {@link SuitUpTimeline#BOTTOM_UP} locks: radius, and height above the platform. */
     private static final float[][] TARGETS = {{5.5F, 3}, {5.5F, 9}, {9, 18}, {9, 16}, {6, 26}, {6, 26}};
 
     /** {@code raised} from 0 (folded in the floor) to 1; {@code position} as in {@link SuitUpTimeline}. */
     public static GantryArm pose(float raised, float position) {
-        float[] landings = SuitUpTimeline.BOTTOM_UP.landings();
         int next = 0;
-        while (next < landings.length - 1 && position > landings[next]) {
+        while (next < LANDINGS.length - 1 && position > LANDINGS[next]) {
             next++;
         }
-        float start = next == 0 ? 0.0F : landings[next - 1];
-        float way = Math.clamp((position - start) / (landings[next] - start), 0.0F, 1.0F);
+        float start = next == 0 ? 0.0F : LANDINGS[next - 1];
+        float way = Math.clamp((position - start) / (LANDINGS[next] - start), 0.0F, 1.0F);
         float smooth = way * way * (3.0F - 2.0F * way);
         float[] from = TARGETS[Math.max(0, next - 1)];
         float[] to = TARGETS[next];

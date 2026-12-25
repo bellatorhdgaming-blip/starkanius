@@ -6,6 +6,7 @@ import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -207,13 +208,15 @@ public final class SuitUpGameTests {
         checkBusyFor(helper, player, "Mark V", 50, helper::succeed);
     }
 
+    private static final Map<String, Integer> BY_HAND = Map.of("mark_1", 120, "mark_2", 100, "mark_3", 100, "mark_5", 60, "mark_6", 60);
+
     private static void suitByHandTakesLonger(GameTestHelper helper) {
         List<String> marks = SuitStyles.MARKS.stream().toList();
         Runnable done = countdown(helper, marks.size());
         for (String mark : marks) {
             Player player = wearer(helper, mark);
             check(helper, !SuitUp.isSuitedUp(player), mark + " is not ready before the server has seen it");
-            checkBusyFor(helper, player, mark, mark.equals("mark_1") ? 120 : 60, done);
+            checkBusyFor(helper, player, mark, BY_HAND.get(mark), done);
         }
         // Help with a Mark I has to stand close, and be there when it starts.
         Player helped = wearer(helper, "mark_1");
@@ -323,10 +326,10 @@ public final class SuitUpGameTests {
                 check(helper, !SuitUp.isSuitedUp(player), "not ready with a helmet nobody has seen");
             } else if (tick == 31) {
                 check(helper, state(player).startTime() == helper.getLevel().getGameTime(), "the new helmet starts a new suit-up");
-            } else if (tick == 89) {
+            } else if (tick == 129) {
                 check(helper, SuitUp.isActive(player), "still going on");
-            } else if (tick == 92) {
-                check(helper, SuitUp.isSuitedUp(player), "ready 60 ticks after the change");
+            } else if (tick == 132) {
+                check(helper, SuitUp.isSuitedUp(player), "ready 100 ticks after the change");
                 player.setItemSlot(EquipmentSlot.FEET, piece("mark_3", 3));
                 check(helper, !SuitUp.isSuitedUp(player), "also a ready suit is not ready with other boots");
                 SuitUp.tick(player);
@@ -338,7 +341,7 @@ public final class SuitUpGameTests {
 
     private static void damageAndPowerDoNotStartOver(GameTestHelper helper) {
         Player player = wearer(helper, "mark_3");
-        checkBusyFor(helper, player, "Mark III", 60, helper::succeed);
+        checkBusyFor(helper, player, "Mark III", 100, helper::succeed);
         helper.onEachTick(() -> {
             ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
             helmet.setDamageValue(helmet.getDamageValue() + 1);

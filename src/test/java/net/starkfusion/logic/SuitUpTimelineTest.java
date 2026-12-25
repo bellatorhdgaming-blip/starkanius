@@ -100,12 +100,35 @@ class SuitUpTimelineTest {
     }
 
     @Test
-    void theRightEquipmentIsFasterThanByHand() {
-        assertEquals(60, SuitUpMethod.MANUAL.ticksOn(false, true));
-        assertEquals(120, SuitUpMethod.MANUAL.ticksOn(true, true));
-        assertEquals(60, SuitUpMethod.MANUAL.ticksOn(true, false));
-        assertEquals(50, SuitUpMethod.SUITCASE.ticksOn(false, true));
+    void everyMethodTakesItsTime() {
+        assertEquals(120, SuitUpMethod.MANUAL.ticksOn("mark_1", true));
+        assertEquals(60, SuitUpMethod.MANUAL.ticksOn("mark_1", false));
+        assertEquals(100, SuitUpMethod.MANUAL.ticksOn("mark_2", true));
+        assertEquals(100, SuitUpMethod.MANUAL.ticksOn("mark_3", true));
+        assertEquals(60, SuitUpMethod.MANUAL.ticksOn("mark_5", true));
+        assertEquals(60, SuitUpMethod.MANUAL.ticksOn("mark_6", true));
+        assertEquals(50, SuitUpMethod.SUITCASE.ticksOn("mark_5", true));
         assertEquals(40, SuitUpMethod.SUITCASE.ticks(false));
+        assertEquals(90, SuitUpMethod.GANTRY.ticksOn("mark_2", true));
+        assertEquals(90, SuitUpMethod.GANTRY.ticksOn("mark_3", true));
+        assertEquals(50, SuitUpMethod.GANTRY.ticksOn("mark_6", true));
+    }
+
+    @Test
+    void theRightEquipmentIsFasterThanByHandForEveryMark() {
+        for (String mark : new String[] {"mark_1", "mark_2", "mark_3", "mark_5", "mark_6"}) {
+            assertTrue(SuitUpMethod.MANUAL.fits(mark), mark);
+            int byHand = SuitUpMethod.MANUAL.ticksOn(mark, false);
+            int equipment = 0;
+            for (SuitUpMethod method : SuitUpMethod.values()) {
+                if (method != SuitUpMethod.MANUAL && method.fits(mark)) {
+                    equipment++;
+                    assertTrue(method.ticksOn(mark, true) < byHand,
+                        mark + ": " + method + " takes " + method.ticksOn(mark, true) + " ticks and by hand it takes " + byHand);
+                }
+            }
+            assertEquals(mark.equals("mark_1") ? 0 : 1, equipment, "ways besides by hand for " + mark);
+        }
     }
 
     /** The clacks are played by the server and the plates are moved by the render layers; here they meet. */

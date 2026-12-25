@@ -4,9 +4,11 @@ import com.mojang.authlib.GameProfile;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
@@ -53,6 +55,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -137,7 +140,12 @@ public final class GantryGameTests {
         GameTestSupport.add(event, data, "gantry_lets_go_after_the_pieces_moved", GantryGameTests::letsGoAfterThePiecesMoved);
         GameTestSupport.add(event, data, "gantry_logout_and_portal", GantryGameTests::logoutAndPortal);
         GameTestSupport.add(event, data, "gantry_serves_one_at_a_time", GantryGameTests::servesOneAtATime);
-        GameTestSupport.add(event, data, "gantry_death_in_the_tick_of_the_move", GantryGameTests::deathInTheTickOfTheMove);
+        GameTestSupport.add(event, slow, "gantry_nothing_moves_after_the_last_moment", GantryGameTests::nothingMovesAfterTheLastMoment);
+        GameTestSupport.add(event, data, "gantry_a_forgotten_session_is_over", GantryGameTests::aForgottenSessionIsOver);
+        GameTestSupport.add(event, data, "gantry_stops_only_its_own_removal", GantryGameTests::stopsOnlyItsOwnRemoval);
+        GameTestSupport.add(event, data, "gantry_a_broken_platform_moves_nothing", GantryGameTests::aBrokenPlatformMovesNothing);
+        GameTestSupport.add(event, data, "gantry_real_clicks_in_creative", GantryGameTests::realClicksInCreative);
+        GameTestSupport.add(event, data, "gantry_gives_back_past_an_offhand_item", GantryGameTests::givesBackPastAnOffhandItem);
         GameTestSupport.add(event, data, "gantry_breaks_while_it_works", GantryGameTests::breaksWhileItWorks);
         GameTestSupport.add(event, data, "gantry_takes_pieces_by_hand", GantryGameTests::takesPiecesByHand);
         GameTestSupport.add(event, data, "gantry_gives_the_suit_back_without_power", GantryGameTests::givesTheSuitBackWithoutPower);
@@ -332,6 +340,11 @@ public final class GantryGameTests {
 
     /** Runs {@code after} once a tick, after the suit-up of these players has ticked, with the ticks since now. */
     private static void follow(GameTestHelper helper, IntConsumer after, Player... players) {
+        follow(helper, after, () -> { }, players);
+    }
+
+    /** {@code before} runs right before the suit-up of the players ticks. */
+    private static void follow(GameTestHelper helper, IntConsumer after, Runnable before, Player... players) {
         long start = helper.getLevel().getGameTime();
         long[] last = {start};
         // The game does not like a new one from inside another, so there is one for the whole test.
@@ -343,6 +356,7 @@ public final class GantryGameTests {
             long now = helper.getLevel().getGameTime();
             if (now > last[0]) {
                 last[0] = now;
+                before.run();
                 for (Player player : players) {
                     SuitUp.tick(player);
                 }
@@ -422,6 +436,9 @@ public final class GantryGameTests {
     /** What a protection mod does: the game places everything and then takes it back. */
     private static void refusedPlacementLeavesNothing(GameTestHelper helper) {
         clear(helper);
+        BlockState floor = helper.getBlockState(CENTER.north().below());
+        helper.setBlock(CENTER.north().below(), Blocks.DIRT);
+        helper.setBlock(CENTER.north(), Blocks.SHORT_GRASS);
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         BlockPlaceContext context = placing(helper, player);
         int[] refused = {0};
@@ -441,6 +458,9 @@ public final class GantryGameTests {
         check(helper, refused[0] == 1, "all nine in one event, got " + refused[0]);
         check(helper, parts(helper) == 0, "no part is left, got " + parts(helper));
         check(helper, onGround(helper).isEmpty() && player.getMainHandItem().getCount() == 2, "and no item was made, got " + onGround(helper));
+        check(helper, helper.getBlockState(CENTER.north()).is(Blocks.SHORT_GRASS), "what it stood on is back");
+        helper.setBlock(CENTER.north().below(), floor);
+        clear(helper);
         helper.succeed();
     }
 
@@ -553,6 +573,17 @@ public final class GantryGameTests {
         SuitGantryBlockEntity gantry = gantryWith(helper, "mark_3");
         helper.getLevel().setBlock(helper.absolutePos(CENTER.east()), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         check(helper, parts(helper) == 8, "nothing yet");
+        Set<Long> ticks = new HashSet<>();
+        for (int x = 0; x < 9; x += 3) {
+            for (int z = 0; z < 9; z += 3) {
+                for (long tick = 0; tick < 20; tick++) {
+                    if (SuitGantryBlockEntity.looksForMissingParts(tick, new BlockPos(x, 64, z))) {
+                        ticks.add(tick);
+                    }
+                }
+            }
+        }
+        check(helper, ticks.size() == 9, "platforms side by side look at different times, got " + ticks);
         helper.runAfterDelay(25, () -> {
             check(helper, parts(helper) == 0, "it falls apart by itself, left " + parts(helper));
             check(helper, count(onGround(helper), SFBlocks.SUIT_GANTRY_ITEM.get()) == 1, "with one platform item, got " + onGround(helper));
@@ -886,23 +917,196 @@ public final class GantryGameTests {
         }, first, second, dressed);
     }
 
-    private static void deathInTheTickOfTheMove(GameTestHelper helper) {
+    /** The player's own tick moves the pieces, so the platform has not seen what happened just before it. */
+    private static void nothingMovesAfterTheLastMoment(GameTestHelper helper) {
+        List<Trouble> last = List.of(
+            new Trouble("is left alone", player -> { }),
+            new Trouble("steps onto an outer part", player -> player.setPos(player.position().add(1.0, 0.0, 0.0))),
+            new Trouble("flies", player -> player.getAbilities().flying = true),
+            new Trouble("jumps", player -> player.setLastClientInput(JUMPING)),
+            new Trouble("rides", player -> check(helper, player.startRiding(
+                helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PIG, CENTER.above()), true, false), "rides")),
+            new Trouble("dies", player -> player.setHealth(0.0F)));
+        nextLastMoment(helper, last, 0);
+    }
+
+    private static void nextLastMoment(GameTestHelper helper, List<Trouble> troubles, int index) {
+        clear(helper);
+        if (index == troubles.size()) {
+            helper.succeed();
+            return;
+        }
+        Trouble trouble = troubles.get(index);
         SuitGantryBlockEntity gantry = gantry(helper);
-        ServerPlayer player = wear(serverPlayer(helper), "mark_3");
+        ServerPlayer player = wear(serverPlayer(helper), "mark_6");
+        use(helper, player);
+        long[] ends = {gantry.motion().endTime()};
+        follow(helper, tick -> {
+            long now = helper.getLevel().getGameTime();
+            if (now == ends[0] - 1) {
+                check(helper, SuitUp.isComingOff(player, SuitUpMethod.GANTRY), "one tick left, " + trouble.name());
+            } else if (now == ends[0]) {
+                // The platform may tick before the tests do, so its session is as it was one tick ago.
+                boolean moves = index == 0;
+                check(helper, holds(gantry, "mark_6") == moves && wears(player, "mark_6") == !moves, "the suit moves only for one who stays, " + trouble.name());
+                checkEachPieceOnce(helper, "mark_6", gantry, trouble.name(), player);
+                check(helper, gantry.storedEnergy() == (moves ? FULL - COST : FULL), "paid only when it moves, " + trouble.name());
+            } else if (now == ends[0] + 3) {
+                check(helper, !gantry.isBusy(), "free again, " + trouble.name());
+                Entity vehicle = player.getVehicle();
+                player.stopRiding();
+                if (vehicle != null) {
+                    vehicle.discard();
+                }
+                nextLastMoment(helper, troubles, index + 1);
+            }
+        }, () -> {
+            if (helper.getLevel().getGameTime() == ends[0]) {
+                trouble.happens().accept(player);
+            }
+        }, player);
+    }
+
+    /** Teleported far away, but not so far that the platform is unloaded: nothing ticks it until the player is back. */
+    private static void aForgottenSessionIsOver(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        SuitGantryBlockEntity gantry = gantryWith(helper, "mark_3");
+        ServerPlayer player = serverPlayer(helper);
+        ServerPlayer other = serverPlayer(helper);
         use(helper, player);
         follow(helper, tick -> {
-            if (tick == 89) {
-                check(helper, SuitUp.isActive(player), "one tick left");
-                player.setHealth(0.0F);
-                player.die(helper.getLevel().damageSources().generic());
+            if (tick == 5) {
+                level.removeBlockEntity(gantry.getBlockPos()); // Not ticked, but still there and as it was.
+            } else if (tick == 40) {
+                gantry.clearRemoved();
+                level.setBlockEntity(gantry);
+                stand(helper, player).setPos(top(helper));
+            } else if (tick == 43) {
+                check(helper, !gantry.isBusy() && holds(gantry, "mark_3") && !wears(player, "mark_3"), "nobody is dressed by an old click");
+                check(helper, gantry.storedEnergy() == FULL, "and nothing is paid");
+                use(helper, player);
+                check(helper, gantry.isBusy(), "a new click works");
+                level.removeBlockEntity(gantry.getBlockPos());
+            } else if (tick == 60) {
+                gantry.clearRemoved();
+                level.setBlockEntity(gantry);
+                use(helper, other);
+                check(helper, gantry.isBusy(), "it is not kept from the next one either");
+            } else if (tick == 81) {
+                check(helper, wears(other, "mark_3") && !wears(player, "mark_3"), "who gets the suit");
+                clear(helper);
+                helper.succeed();
             }
-            checkEachPieceOnce(helper, "mark_3", gantry, "tick " + tick, player);
-            if (tick == 91) {
-                check(helper, isEmpty(gantry) && !gantry.isBusy(), "nothing went into the platform");
+        }, player, other);
+    }
+
+    private static void stopsOnlyItsOwnRemoval(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        SuitGantryBlockEntity old = gantry(helper);
+        ServerPlayer player = wear(serverPlayer(helper), "mark_6");
+        use(helper, player);
+        follow(helper, tick -> {
+            if (tick == 15) {
+                check(helper, SuitUp.isComingOff(player, SuitUpMethod.GANTRY), "it comes off");
+                level.removeBlockEntity(old.getBlockPos());
+                SuitUp.finish(player);
+                // A new platform on the same spot; the old one lives on as one that is not ticked does.
+                level.setBlockEntity(new SuitGantryBlockEntity(old.getBlockPos(), old.getBlockState()));
+                helper.getBlockEntity(CENTER, SuitGantryBlockEntity.class).setStoredEnergy(FULL);
+                stand(helper, player);
+                use(helper, player);
+            } else if (tick == 30) {
+                check(helper, SuitUp.isComingOff(player, SuitUpMethod.GANTRY), "it comes off again");
+                old.stop();
+                check(helper, SuitUp.isComingOff(player, SuitUpMethod.GANTRY), "the old platform has no say in that");
+            } else if (tick == 66) {
+                check(helper, holds(helper.getBlockEntity(CENTER, SuitGantryBlockEntity.class), "mark_6"), "and the new one finishes");
                 clear(helper);
                 helper.succeed();
             }
         }, player);
+    }
+
+    /** A part disappears without the others being told, between two of the checks the platform makes now and then. */
+    private static void aBrokenPlatformMovesNothing(GameTestHelper helper) {
+        breakPart(helper);
+        SuitGantryBlockEntity broken = gantryWith(helper, "mark_6");
+        breakPart(helper);
+        ServerPlayer player = serverPlayer(helper);
+        use(helper, player);
+        check(helper, !broken.isBusy() && parts(helper) == 0, "a use finds out, and it falls apart");
+        checkEachPieceOnce(helper, "mark_6", broken, "fallen apart", player);
+        clear(helper);
+
+        SuitGantryBlockEntity on = gantryWith(helper, "mark_6");
+        use(helper, player);
+        SuitGantryBlockEntity[] off = {null};
+        ServerPlayer dressed = wear(serverPlayer(helper), "mark_6");
+        long[] ends = {0L};
+        follow(helper, tick -> {
+            if (tick == 9) {
+                breakPart(helper);
+            } else if (tick == 10) {
+                check(helper, !wears(player, "mark_6"), "it does not dress anybody");
+                checkEachPieceOnce(helper, "mark_6", on, "going on", player);
+                clear(helper);
+                off[0] = gantry(helper);
+                use(helper, dressed);
+                ends[0] = off[0].motion().endTime();
+            } else if (helper.getLevel().getGameTime() == ends[0] - 1) {
+                check(helper, SuitUp.isComingOff(dressed, SuitUpMethod.GANTRY), "one tick left");
+            } else if (helper.getLevel().getGameTime() == ends[0]) {
+                check(helper, wears(dressed, "mark_6") && isEmpty(off[0]), "nor undresses anybody");
+                clear(helper);
+                helper.succeed();
+            }
+        }, () -> {
+            if (helper.getLevel().getGameTime() == ends[0]) {
+                breakPart(helper);
+            }
+        }, player, dressed);
+    }
+
+    private static void breakPart(GameTestHelper helper) {
+        helper.getLevel().setBlock(helper.absolutePos(CENTER.offset(1, 0, 1)), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    /** A click the way the server gets it. */
+    private static InteractionResult click(GameTestHelper helper, ServerPlayer player) {
+        BlockPos pos = helper.absolutePos(CENTER);
+        return player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+            new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+    }
+
+    /** In creative the game gives back what a click used up. */
+    private static void realClicksInCreative(GameTestHelper helper) {
+        SuitGantryBlockEntity gantry = gantry(helper);
+        ServerPlayer player = serverPlayer(helper, GameType.CREATIVE, new ArrayList<>());
+        for (int i = 0; i < ARMOR.length; i++) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, piece("mark_3", i));
+            check(helper, click(helper, player).consumesAction(), "the platform takes piece " + i);
+            check(helper, player.getMainHandItem().isEmpty(), "it is not in the hand as well, " + i);
+            check(helper, count(gantry.suit(), item("mark_3", i)) + carried(player, item("mark_3", i)) == 1, "piece " + i + " once");
+        }
+        player.setShiftKeyDown(true);
+        click(helper, player);
+        player.setShiftKeyDown(false);
+        check(helper, isEmpty(gantry), "and out again");
+        checkEachPieceOnce(helper, "mark_3", gantry, "after real clicks", player);
+        clear(helper);
+        helper.succeed();
+    }
+
+    private static void givesBackPastAnOffhandItem(GameTestHelper helper) {
+        SuitGantryBlockEntity gantry = gantryWith(helper, "mark_3");
+        ServerPlayer player = serverPlayer(helper);
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD));
+        player.setShiftKeyDown(true);
+        click(helper, player);
+        check(helper, isEmpty(gantry) && player.getOffhandItem().is(Items.SHIELD), "a shield is not in the way");
+        checkEachPieceOnce(helper, "mark_3", gantry, "with a shield", player);
+        clear(helper);
+        helper.succeed();
     }
 
     private static void breaksWhileItWorks(GameTestHelper helper) {
@@ -1120,9 +1324,19 @@ public final class GantryGameTests {
         }
         BlockState floor = helper.getBlockState(CENTER.below());
         helper.setBlock(CENTER.below(), Blocks.HOPPER);
+        // Another hopper under a barrel, to see that there was time enough.
+        BlockPos control = CENTER.offset(3, 0, 0);
+        BlockState controlFloor = helper.getBlockState(control.below());
+        BlockState controlAir = helper.getBlockState(control);
+        helper.setBlock(control.below(), Blocks.HOPPER);
+        helper.setBlock(control, Blocks.BARREL);
+        helper.getBlockEntity(control, BarrelBlockEntity.class).setItem(0, new ItemStack(Items.DIRT));
         helper.runAfterDelay(20, () -> {
-            check(helper, holds(gantry, "mark_3"), "a hopper takes nothing");
+            check(helper, helper.getBlockEntity(control, BarrelBlockEntity.class).isEmpty(), "a hopper works this fast");
+            check(helper, holds(gantry, "mark_3"), "and takes nothing from the platform");
             helper.setBlock(CENTER.below(), floor);
+            helper.setBlock(control, controlAir);
+            helper.setBlock(control.below(), controlFloor);
             clear(helper);
             helper.succeed();
         });
@@ -1163,6 +1377,7 @@ public final class GantryGameTests {
                 checkComponents(helper, loaded[0].suit(), "mark_3", "on disk");
                 check(helper, loaded[0].motion() == null, "nobody is worked on after a restart");
             } else if (tick == 30) {
+                SuitGantryBlockEntity.serverTick(level, gantry.getBlockPos(), gantry.getBlockState(), gantry);
                 check(helper, holds(loaded[0], "mark_3") && !wears(player, "mark_3"), "the old one does not give the suit to anybody");
                 stand(helper, player);
                 use(helper, player);

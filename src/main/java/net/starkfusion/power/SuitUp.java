@@ -47,11 +47,11 @@ public final class SuitUp {
 
     /** Starts to put on the full suit the player wears, in place of whatever went on. False without a full suit. */
     public static boolean start(Player player, SuitUpMethod method) {
-        SuitSet suit = wornSet(player);
-        if (suit == null || !canChange(player)) {
+        String mark = wornMark(player);
+        if (mark == null || !canChange(player)) {
             return false;
         }
-        return start(player, method, method.ticksOn(isMarkOne(suit), isMarkOne(suit) && !hasHelper(player)));
+        return start(player, method, method.ticksOn(mark, mark.equals("mark_1") && !hasHelper(player)));
     }
 
     /** Like {@link #start(Player, SuitUpMethod)}, in the time something else has set for it. */
@@ -82,9 +82,9 @@ public final class SuitUp {
         return state != null && state.method() == method && !state.puttingOn() && player.getData(SFAttachments.WORN_SUIT).isWornBy(player);
     }
 
-    /** Calls off a suit that is coming off by {@code method}: it stays on, and is ready. */
-    public static void cancelOff(Player player, SuitUpMethod method) {
-        if (isComingOff(player, method)) {
+    /** Calls off a suit that began to come off by {@code method} at {@code startTime}: it stays on, and is ready. */
+    public static void cancelOff(Player player, SuitUpMethod method, long startTime) {
+        if (isComingOff(player, method) && player.getData(SFAttachments.SUIT_UP).startTime() == startTime) {
             player.removeData(SFAttachments.SUIT_UP);
         }
     }
@@ -147,7 +147,7 @@ public final class SuitUp {
             player.removeData(SFAttachments.SUIT_UP);
             return;
         }
-        SuitUpTimeline timeline = isMark(wornSet(player), "mark_5") ? SuitUpTimeline.UNFOLD : SuitUpTimeline.BOTTOM_UP;
+        SuitUpTimeline timeline = "mark_5".equals(wornMark(player)) ? SuitUpTimeline.UNFOLD : SuitUpTimeline.BOTTOM_UP;
         if (now > state.startTime() && timeline.landsBetween(state.position(now - 1, 0.0F), state.position(now, 0.0F))) {
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SFSounds.SUIT_ATTACH.get(),
                 SoundSource.PLAYERS, 0.8F, 0.9F + player.getRandom().nextFloat() * 0.2F);
@@ -211,14 +211,6 @@ public final class SuitUp {
             }
         }
         return null;
-    }
-
-    private static boolean isMarkOne(SuitSet suit) {
-        return isMark(suit, "mark_1");
-    }
-
-    private static boolean isMark(@Nullable SuitSet suit, String mark) {
-        return suit != null && StarkFusion.id(mark).equals(PalladiumRegistries.SUIT_SET.getKey(suit));
     }
 
     @SubscribeEvent

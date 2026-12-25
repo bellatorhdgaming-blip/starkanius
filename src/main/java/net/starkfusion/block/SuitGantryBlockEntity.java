@@ -2,7 +2,6 @@ package net.starkfusion.block;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,6 +16,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.TriState;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
@@ -38,6 +38,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
 import net.starkfusion.SFSounds;
@@ -64,9 +65,6 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
     public static final int CAPACITY = 100_000;
     /** FE to put a suit on or take one off. */
     public static final int COST = 20_000;
-    /** The Marks that were built for it. The Mark I is bolted on by hand, and the Mark V has its case. */
-    private static final Set<String> MARKS = Set.of("mark_2", "mark_3", "mark_6");
-    private static final String QUICK_MARK = "mark_6";
     private static final List<EquipmentSlot> SLOTS =
         List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
     /** Walking for this long means that the player wants to go. */
@@ -74,6 +72,8 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
     private static final double MAX_DRIFT = 0.8;
     private static final int FREE_BLOCKS_ABOVE = 3;
     private static final int WHOLE_CHECK_TICKS = 20;
+    /** A session that has not been worked on for this long is over: its player went so far away that nothing ticks here. */
+    private static final int FORGOTTEN_TICKS = 5;
 
     /** The player who is worked on. The very object: another one with the same name, after a login or a respawn, is not it. */
     private static final class Session {
@@ -81,11 +81,18 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
         /** What is coming off, or {@code null} when a suit goes on. */
         private final @Nullable WornSuit comingOff;
         private boolean platesMove;
+        private long platesMoveSince;
+        private long lastWork;
         private int walked;
 
-        private Session(Player player, @Nullable WornSuit comingOff) {
+        private Session(Player player, @Nullable WornSuit comingOff, long now) {
             this.player = player;
             this.comingOff = comingOff;
+            lastWork = now;
+        }
+
+        private boolean isForgotten(long now) {
+            return now - lastWork > FORGOTTEN_TICKS;
         }
 
         /** Whether the pieces have changed owner. Coming off, the session is over by then. */
@@ -161,11 +168,12 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
         if (mark == null || equippable == null || player.isSpectator()) {
             return;
         }
+        stopIfForgotten();
         int index = SLOTS.indexOf(equippable.slot());
         String stored = storedMark();
         if (session != null) {
             tell(player, "busy");
-        } else if (!MARKS.contains(mark) || index < 0) {
+        } else if (!SuitUpMethod.GANTRY.fits(mark) || index < 0) {
             tell(player, "wrong_mark");
         } else if (stored != null && !stored.equals(mark)) {
             tell(player, "other_mark");
@@ -192,6 +200,7 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
         if (level == null || level.isClientSide() || player.isSpectator() || !player.isAlive()) {
             return;
         }
+        stopIfForgotten();
         if (session != null) {
             tell(player, "busy");
             return;
@@ -207,16 +216,16 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
             } else if (suit.stream().anyMatch(ItemStack::isEmpty)) {
                 tell(player, "incomplete", 4 - suit.stream().filter(ItemStack::isEmpty).count());
             } else if (canStart(player) && canPutOn(player)) {
-                begin(player, null, QUICK_MARK.equals(storedMark()));
+                begin(player, null, GantryMotion.isQuick(storedMark()));
             }
-        } else if (!MARKS.contains(worn)) {
+        } else if (!SuitUpMethod.GANTRY.fits(worn)) {
             tell(player, "wrong_mark");
         } else if (!isEmpty()) {
             tell(player, "holds_suit");
         } else if (!SuitUp.isSuitedUp(player)) {
             tell(player, "wait");
         } else if (canStart(player) && canTakeOff(player)) {
-            begin(player, WornSuit.of(player), QUICK_MARK.equals(worn));
+            begin(player, WornSuit.of(player), GantryMotion.isQuick(worn));
         }
     }
 
@@ -269,6 +278,10 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
             tell(player, "step_on");
             return false;
         }
+        if (!SuitGantryBlock.isWhole(level, worldPosition)) {
+            level.destroyBlock(worldPosition, true);
+            return false;
+        }
         for (BlockPos pos : BlockPos.betweenClosed(worldPosition.offset(-1, 1, -1), worldPosition.offset(1, FREE_BLOCKS_ABOVE, 1))) {
             if (!level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) {
                 tell(player, "no_room_above");
@@ -308,7 +321,7 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
 
     private void begin(Player player, @Nullable WornSuit comingOff, boolean quick) {
         long now = level.getGameTime();
-        session = new Session(player, comingOff);
+        session = new Session(player, comingOff, now);
         motion = GantryMotion.begin(now, quick, comingOff == null, motion == null ? 0.0F : motion.raised(now, 0.0F));
         Vec3 spot = spot(worldPosition);
         player.teleportTo(spot.x, spot.y, spot.z);
@@ -316,8 +329,16 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
         sync();
     }
 
+    /** Not in the same tick for all platforms. */
+    public static boolean looksForMissingParts(long now, BlockPos pos) {
+        return Math.floorMod(now + pos.getX() * 7L + pos.getZ() * 11L + pos.getY(), WHOLE_CHECK_TICKS) == 0;
+    }
+
     public static void serverTick(ServerLevel level, BlockPos pos, BlockState state, SuitGantryBlockEntity gantry) {
-        if (level.getGameTime() % WHOLE_CHECK_TICKS == 0 && !SuitGantryBlock.isWhole(level, pos)) {
+        if (gantry.isRemoved()) {
+            return;
+        }
+        if (looksForMissingParts(level.getGameTime(), pos) && !SuitGantryBlock.isWhole(level, pos)) {
             level.destroyBlock(pos, true);
             return;
         }
@@ -328,6 +349,12 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
 
     private void work(Session session, GantryMotion motion, long now) {
         Player player = session.player;
+        stopIfForgotten();
+        if (this.session == null) {
+            return;
+        }
+        session.lastWork = now;
+        session.walked = walks(player) ? session.walked + 1 : 0;
         if (!stays(session)) {
             if (!session.hasMoved()) {
                 tell(player, "cancelled");
@@ -335,7 +362,7 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
             stop();
         } else if (session.comingOff == null) {
             if (!session.platesMove && now >= motion.platesTime()) {
-                if (!putSuitOn(player, motion.plateTicks())) {
+                if (!SuitGantryBlock.isWhole(level, worldPosition) || !putSuitOn(player, motion.plateTicks())) {
                     stop();
                     return;
                 }
@@ -348,6 +375,7 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
             stop();
         } else if (!session.platesMove && now >= motion.platesTime()) {
             session.platesMove = SuitUp.startOff(player, SuitUpMethod.GANTRY, motion.plateTicks());
+            session.platesMoveSince = now;
             if (!session.platesMove) {
                 stop();
             }
@@ -365,13 +393,21 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
             || Math.abs(player.getY() - spot.y) > MAX_DRIFT) {
             return false;
         }
+        return session.walked < WALK_TICKS && !(player instanceof ServerPlayer serverPlayer && serverPlayer.getLastClientInput().jump());
+    }
+
+    private static boolean walks(Player player) {
         if (!(player instanceof ServerPlayer serverPlayer)) {
-            return true;
+            return false;
         }
         Input input = serverPlayer.getLastClientInput();
-        boolean walks = input.forward() != input.backward() || input.left() != input.right();
-        session.walked = walks ? session.walked + 1 : 0;
-        return !input.jump() && session.walked < WALK_TICKS;
+        return input.forward() != input.backward() || input.left() != input.right();
+    }
+
+    private void stopIfForgotten() {
+        if (session != null && level != null && session.isForgotten(level.getGameTime())) {
+            stop();
+        }
     }
 
     /** The one step from the platform to the player. False, with nothing changed, when it is not possible any more. */
@@ -407,7 +443,7 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
 
     private boolean takeOff(Player player) {
         if (session == null || session.player != player || session.comingOff == null || !session.comingOff.isWornBy(player)
-            || !canTakeOff(player)) {
+            || session.isForgotten(level.getGameTime()) || !stays(session) || !SuitGantryBlock.isWhole(level, worldPosition) || !canTakeOff(player)) {
             return false;
         }
         SuitPowerBuffer.flush(player);
@@ -428,7 +464,7 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
             return;
         }
         if (session.comingOff != null) {
-            SuitUp.cancelOff(session.player, SuitUpMethod.GANTRY);
+            SuitUp.cancelOff(session.player, SuitUpMethod.GANTRY, session.platesMoveSince);
         }
         session = null;
         if (motion != null && level != null) {
@@ -528,6 +564,16 @@ public class SuitGantryBlockEntity extends BlockEntity implements RunningMachine
     @EventBusSubscriber(modid = StarkFusion.MOD_ID)
     public static final class Events {
         private Events() {
+        }
+
+        /** Sneaking with something in the other hand would skip the platform, and it gives the suit back to an empty hand. */
+        @SubscribeEvent
+        public static void onClick(PlayerInteractEvent.RightClickBlock event) {
+            Player player = event.getEntity();
+            if (event.getHand() == InteractionHand.MAIN_HAND && player.isSecondaryUseActive() && player.getMainHandItem().isEmpty()
+                && event.getLevel().getBlockState(event.getPos()).getBlock() instanceof SuitGantryBlock) {
+                event.setUseBlock(TriState.TRUE);
+            }
         }
 
         /** A hit calls it off, as long as the pieces have not moved. */
