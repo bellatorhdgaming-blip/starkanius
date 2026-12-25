@@ -8,7 +8,7 @@
   "tint": {
     "type": "stark_fusion:suit_paint",
     "channel": "primary",
-    "default": "#22716B"
+    "default": "#C4271E"
   },
   "overrides": {
     "head.visor": {

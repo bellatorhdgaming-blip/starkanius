@@ -3,6 +3,7 @@
 
 Everything is generated into a temporary copy, so the tests never touch the checked-in resources.
 """
+import hashlib
 import json
 import math
 import os
@@ -36,6 +37,23 @@ BAKED_VISOR_REST = [(-0.0296, 24.3420, -4.2929), (0.2235, 24.2882, -5.2588), (0.
 BAKED_VISOR_OPEN = [(-0.0296, 33.3429, -3.6580), (0.2235, 34.3088, -3.7118), (0.8020, 33.3429, 0.2546),
                     (1.0552, 34.3088, 0.2008), (1.8600, 32.8253, -4.0596), (2.1132, 33.7912, -4.1134),
                     (2.6917, 32.8253, -0.1470), (2.9448, 33.7912, -0.2008)]
+# The helmet the owner approved, commit 4a520af: SHA-256 of its model and render layers (as sorted JSON) and of the rows
+# it has in each texture. To see a difference: git diff 4a520af -- <file>.
+APPROVED_HELMET_ROWS = (0, 32, 128, 48)
+APPROVED_HELMET = {
+    "model": "792f3c1a29290ab21e913687599e7586dd91e56c2871105600520278ade16e9e",
+    "primary render layer": "00a5173562aa8a73f3edb04ec3c293f697010f8ae83dc40b053c3ce783815cfe",
+    "primary texture": "dd7dda5469c126e089c594f3ae472ae29d166ff784d571f6700fd26946aeeb4a",
+    "secondary render layer": "046ed260eb2b37adbecde7262565e78e7dc3af52354953fadb4aa01cbf095951",
+    "secondary texture": "0fb5c51a3596f773481fa483b2d80ad43ea0f1d3e3d18ded60346dff92ed3ff5",
+    "detail render layer": "7bec87a7e21d3e7ae038a5ca564751ccec67dfb7b783b3723e1dfc18f523bb8d",
+    "detail texture": "093e9885608c35297e3cd82fd9a75c622d07e274396a59918c3180c34adcff39",
+    "glow render layer": "6b3c59b4c2b09a544fe7a6cace588a05ebf148da3599acb328efb8c70e96f32b",
+    "glow texture": "a2bf219dbf36b2dc3358f19255246ef0a3bfad8115c07066d8eaad5ca7e1fdc9",
+}
+# The colours each suit starts with, as tints: primary, secondary, glow.
+DEFAULT_TINTS = {"mark_1": ("#797874", "#797874", "#86E9FF"), "mark_2": ("#D9DFE9", "#A4ADBB", "#E9FFFF"),
+                 "mark_3": ("#C4271E", "#F1B838", "#FBFFFF")}
 # The player's own parts, which the armor has to cover: bone -> (from, to).
 PLAYER_ARM = {False: ((-8, 12, -2), (-4, 24, 2)), True: ((-7, 12, -2), (-4, 24, 2))}
 
@@ -410,6 +428,121 @@ class GenSuitsTest(unittest.TestCase):
                     differ = sum(p != q for p, q in zip(shapes[a], shapes[b]))
                     share = differ / sum(p or q for p, q in zip(shapes[a], shapes[b]))
                     self.assertGreaterEqual(share, 0.05, f"{a}/{b} from {yaw}")
+
+    def test_mark_3_helmet_is_the_approved_one(self):
+        def digest(data):
+            return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+        layers = os.path.join(self.assets, "palladium", "render_layers", "suit")
+        found = {"model": digest(self.model("mark_3_helmet"))}
+        for layer in gen.LAYERS:
+            found[layer + " render layer"] = digest(read_json(os.path.join(layers, f"mark_3_helmet_{layer}.json")))
+            img = Image.open(os.path.join(self.assets, "textures", "entity", "suit", f"mark_3_{layer}.png"))
+            found[layer + " texture"] = hashlib.sha256(img.convert("RGBA").crop(APPROVED_HELMET_ROWS).tobytes()).hexdigest()
+        self.assertEqual(APPROVED_HELMET, found)
+
+    def test_default_colours(self):
+        folder = os.path.join(self.assets, "palladium", "render_layers", "suit")
+        for mark, tints in DEFAULT_TINTS.items():
+            for piece in PIECES:
+                for channel, tint in zip(("primary", "secondary", "glow"), tints):
+                    data = read_json(os.path.join(folder, f"{mark}_{piece}_{channel}.json"))
+                    self.assertEqual(tint, data["tint"]["default"], f"{mark}_{piece}_{channel}")
+
+    def front_layers(self, mark, part):
+        """How many texels each layer has on the front of a part."""
+        count = dict.fromkeys(gen.LAYERS, 0)
+        for c in self.suit(mark):
+            if c.part != part:
+                continue
+            (u, v), (_, _, _, cols, rows) = c.uv_rects()["front"], c.faces()["front"]
+            for layer in gen.LAYERS:
+                img = Image.open(os.path.join(self.assets, "textures", "entity", "suit", f"{mark}_{layer}.png"))
+                alpha = img.convert("RGBA").crop((u, v, u + cols, v + rows)).getchannel("A")
+                count[layer] += sum(a > 0 for a in alpha.getdata())
+        return count
+
+    def test_mark_3_wears_red_and_gold(self):
+        """Red outer plates, gold upper arms and thighs, and dark undersuit in the gaps."""
+        for part in ("m3_breast", "m3_belly", "m3_pauldron", "m3_gauntlet", "m3_knee", "m3_shin", "m3_boot"):
+            count = self.front_layers("mark_3", part)
+            self.assertEqual(0, count["secondary"], part)
+            self.assertGreater(count["primary"], count["detail"], part)
+        for part in ("m3_bicep", "m3_thigh"):
+            count = self.front_layers("mark_3", part)
+            self.assertGreater(count["secondary"], 0, part)
+            self.assertEqual(0, count["primary"], part)
+        for part in ("m3_torso", "m3_sleeve", "m3_leg"):
+            self.assertGreater(self.front_layers("mark_3", part)["detail"], 0, part)
+
+    def test_mark_3_chest_is_raised_in_the_middle(self):
+        for c in self.suit("mark_3"):
+            if c.part == "m3_breast":
+                front = sorted(corners(c, 0), key=lambda q: q[2])[:2]
+                self.assertLess(max(abs(x) for x, _, _ in front), 1, "the edge in the middle is furthest forward")
+
+    def test_reactor_is_a_round_pale_light_in_a_dark_rim(self):
+        for mark in REDESIGNED:
+            chest = [c for c in self.suit(mark) if c.part.endswith("_reactor")]
+            self.assertEqual(1, len(chest), mark)
+            box = chest[0].box()
+            self.assertAlmostEqual(0, box[0] + box[3], msg=f"{mark}: in the middle")
+            self.assertEqual(chest[0].size[0], chest[0].size[1], mark)
+            self.assertFalse(any(chest[0].rotation), mark)
+            for y in (box[1], box[4]):
+                self.assertTrue(16 <= y <= 23.5, mark)
+            plates, glow = gen.preview_textures(mark, self.built[mark], {})
+            u, v = chest[0].uv_rects()["front"]
+            n = chest[0].size[0]
+            back_u, back_v = chest[0].uv_rects()["back"]
+            for i in range(n):
+                for j in range(n):
+                    at = u + i, v + j
+                    edge = (i in (0, n - 1)) + (j in (0, n - 1))
+                    if edge == 2:
+                        self.assertEqual(0, plates[at][3], f"{mark}: the corners are cut")
+                        self.assertEqual(0, plates[back_u + i, back_v + j][3], f"{mark}: right through")
+                    elif edge:
+                        self.assertLess(max(plates[at][:3]), 100, f"{mark}: dark rim")
+                        self.assertEqual(0, glow[at][3], mark)
+                    else:
+                        red, green, blue, alpha = plates[at]
+                        self.assertEqual(255, alpha, mark)
+                        self.assertTrue(red < green <= blue, f"{mark}: pale blue-white")
+                        self.assertGreater(green, 180, mark)
+            self.assertTrue(glow[u + n // 2, v + n // 2][3], f"{mark}: lit in the middle")
+
+    def test_nothing_sticks_out_of_the_helmets(self):
+        """No crest, horns, wings or beak on a helmet, and nothing on the back that reaches above the shoulders."""
+        for mark in REDESIGNED:
+            points = [q for c in self.helmet(mark) for q in corners(c, 0)]
+            self.assertLessEqual(max(y for _, y, _ in points), 33, mark)
+            self.assertLessEqual(max(abs(x) for x, _, _ in points), 5.25, mark)
+            self.assertGreaterEqual(min(z for _, _, z in points), -6.1, mark)
+            self.assertLessEqual(max(z for _, _, z in points), 4.5, mark)
+            for c in self.suit(mark):
+                if c.bone in ("body", "right_flap", "left_flap"):
+                    self.assertLessEqual(max(y for _, y, _ in corners(c, 0)), 24.4, c.part)
+
+    def test_mark_2_is_bare_silver_with_its_own_face(self):
+        for color in (gen.PALETTES["mark_2"]["R"], gen.PALETTES["mark_2"]["G"]):
+            rgb = gen.hexc(color)[:3]
+            self.assertLess(max(rgb) - min(rgb), 25, "bare metal has hardly any hue")
+        for key in gen.GLOW_KEYS:
+            red, green, blue, _ = gen.hexc(gen.PALETTES["mark_2"][key])
+            self.assertTrue(red < green <= blue, "no green light")
+        faces = [{(c.origin, c.size) for c in self.mask(mark)} for mark in MASKED]
+        self.assertFalse(faces[0] & faces[1])
+
+    def test_mark_1_is_uneven_and_has_a_flamethrower(self):
+        flamer = [c for c in self.suit("mark_1") if c.part == "m1_flamer"]
+        self.assertEqual([("right_arm", (2, 7, 3))], [(c.bone, c.size) for c in flamer])
+        plates = {side: sorted(c.size for c in self.suit("mark_1") if c.bone == side) for side in ("right_arm", "left_arm")}
+        self.assertNotEqual(plates["right_arm"], plates["left_arm"])
+
+        def width(mark):
+            return max(abs(x) for c in self.suit(mark) if c.bone.endswith("_arm") for x, _, _ in corners(c, 0))
+        self.assertGreater(width("mark_1"), width("mark_3"))
+        self.assertGreater(width("mark_3"), width("mark_2"))
 
     def test_the_first_design_is_gone(self):
         for name in ("box_geometry", "style_modern", "style_mark1", "STYLES", "OPEN_TEXTURE"):

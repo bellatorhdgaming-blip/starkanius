@@ -13,10 +13,10 @@ before (within rounding). `--tint primary=#3C44AA` renders the previews with tha
 Every suit is a list of boxes on the player's bones (Bedrock geometry, which Palladium loads as model layers).
 Each box is painted from TEXELS, face by face. The texture stays at 1 texel per model unit, the same density as vanilla armor.
 
-The redesigned suits are Stark Fusion's own designs, each with a codename, a silhouette and colours of its own:
-  mark_1 "Kjele"   a walking boiler of riveted iron: pot lid, chimney, a firebox off to one side, no two arms alike.
-  mark_2 "Falk"    a light flyer in slate and white: beaked mask, swept fins, wing flaps and a flat light slot.
-  mark_3 "Vokter"  a knight's harness in petrol and bone, louvred visor, and a tall amber lantern slit in the chest.
+The suits follow the films' design language, adapted to Minecraft:
+  mark_1  crude and bulky: dull iron plates, welded, riveted and uneven, with a flamethrower on the right arm.
+  mark_2  the prototype: smooth bare silver with light panel lines, small round shoulders and slim cuffs.
+  mark_3  red and gold: a chest that rises towards the reactor, gold upper arms and thighs, red outer plates.
 They slant plates by rotating a box, and paint their plates with the
 three neutral steps of RAMP instead of a shaded key colour. A part that moves is a bone of its own (SUB_BONES), turned
 by a MoLang expression in the render layers (OVERRIDES).
@@ -215,34 +215,39 @@ def slim_arms(cubes):
     return result
 
 
+def reactor(cubes, bottom, front, part):
+    """The arc reactor: a round light in a dark rim, always in the middle of the chest."""
+    cubes.append(Cube("body", (-2.5, bottom, front), (5, 5, 1), 0.0, part))
+
+
 def mark1_geometry():
-    """Kjele: a boiler with legs. The right arm carries a burner under a big shoulder, the left a small bolted shield."""
+    """Iron plates bent and welded around a man. No two sides alike, and the fuel tank hangs on the back."""
     hel, ch, lg, bt = [], [], [], []
     hel.append(Cube("head", (-4, 24, -4), (8, 8, 8), 0.5, "m1_shell"))
-    hel.append(Cube("head", (-5, 31.1, -5), (10, 1, 10), 0.0, "m1_brim"))
-    hel.append(Cube("head", (-3, 32.05, -3), (6, 2, 6), 0.0, "m1_lid"))
-    hel.append(Cube("head", (-3.5, 24.3, -5.1), (7, 6, 1), 0.0, "m1_face", pivot=(0, 24.3, -4.6), rotation=(5, 0, 0)))
-    pair(hel, "head", (-5.3, 26.5, -1), (1, 2, 2), 0.0, "m1_bolt")
+    hel.append(Cube("head", (-3.4, 31.8, -3.6), (7, 1, 7), 0.0, "m1_top"))
+    hel.append(Cube("head", (-3.5, 24.2, -5.1), (7, 6, 1), 0.0, "m1_face", pivot=(0, 24.2, -4.6), rotation=(5, 0, 0)))
+    hel.append(Cube("head", (-4, 29.4, -6), (8, 2, 2), 0.0, "m1_brow", rotation=(0, 0, 1.5)))
+    hel.append(Cube("head", (-5.2, 25.6, -2), (1, 4, 4), 0.0, "m1_patch"))
+    hel.append(Cube("head", (4.2, 26.5, -1.4), (1, 2, 2), 0.0, "m1_bolt"))
 
     ch.append(Cube("body", (-4, 12, -2), (8, 12, 4), 0.25, "m1_torso"))
-    ch.append(Cube("body", (-3.5, 16, -3.9), (7, 7, 2), 0.0, "m1_boiler"))
-    ch.append(Cube("body", (-0.7, 17, -4.7), (4, 4, 1), 0.0, "m1_firebox"))
-    ch.append(Cube("body", (-3, 13.2, -3.1), (6, 3, 1), 0.0, "m1_belly", rotation=(-8, 0, 0)))
-    ch.append(Cube("body", (-3, 14, 2.1), (6, 8, 3), 0.0, "m1_tank"))
-    ch.append(Cube("body", (0.6, 15, 4.9), (2, 13, 2), 0.0, "m1_chimney", rotation=(-4, 0, 0)))
-    pair(ch, "right_arm", (-8, 12, -2), (4, 12, 4), 0.25, "m1_sleeve")
+    ch.append(Cube("body", (-4, 16.6, -3.8), (8, 7, 2), 0.0, "m1_plate"))
+    reactor(ch, 17.4, -4.4, "m1_reactor")
+    ch.append(Cube("body", (-3.5, 13.4, -3.3), (7, 3, 1), 0.0, "m1_belly", rotation=(-6, 0, 2)))
+    ch.append(Cube("body", (-3.5, 14, 2.1), (7, 9, 3), 0.0, "m1_tank"))
+    pair(ch, "right_arm", (-8, 12, -2), (4, 12, 4), 0.2, "m1_sleeve")
     ch.append(Cube("right_arm", (-9.9, 20.2, -3), (5, 5, 6), 0.0, "m1_bigshoulder", rotation=(0, 0, -10)))
-    ch.append(Cube("left_arm", (4.8, 21.2, -2.5), (4, 3, 5), 0.0, "m1_shoulder", rotation=(0, 0, 5)))
+    ch.append(Cube("left_arm", (4.7, 20.6, -3), (5, 4, 6), 0.0, "m1_shoulder", rotation=(0, 0, 5)))
     pair(ch, "right_arm", (-8.8, 12.2, -2.6), (5, 5, 5), 0.1, "m1_gauntlet")
-    ch.append(Cube("right_arm", (-10.6, 11, -1.5), (2, 7, 3), 0.0, "m1_burner"))
-    ch.append(Cube("left_arm", (8.8, 12.4, -2), (1, 6, 4), 0.0, "m1_shield"))
+    ch.append(Cube("right_arm", (-10.6, 11, -1.5), (2, 7, 3), 0.0, "m1_flamer"))
+    ch.append(Cube("left_arm", (8.6, 13.2, -1.5), (1, 3, 3), 0.0, "m1_weld"))
 
     lg.append(Cube("body", (-4, 12, -2), (8, 3, 4), 0.35, "m1_waist"))
     pair(lg, "right_leg", (-3.9, 0, -2), (4, 12, 4), 0.2, "m1_leg")
     pair(lg, "right_leg", (-4, 7.6, -3), (4, 4, 1), 0.0, "m1_thigh", rotation=(3, 0, 0))
     pair(lg, "right_leg", (-4.8, 6.6, -2.1), (1, 5, 4), 0.0, "m1_hip")
-    lg.append(Cube("right_leg", (-4, 4.6, -3.9), (4, 3, 2), 0.0, "m1_bigknee"))
-    lg.append(Cube("left_leg", (0.5, 5, -3.1), (3, 2, 1), 0.0, "m1_knee"))
+    lg.append(Cube("right_leg", (-4, 4.8, -3.6), (4, 3, 2), 0.0, "m1_bigknee"))
+    lg.append(Cube("left_leg", (0.5, 5.2, -3.1), (3, 2, 1), 0.0, "m1_knee"))
     pair(bt, "right_leg", (-3.9, 0, -2), (4, 5, 4), 0.45, "m1_boot")
     pair(bt, "right_leg", (-4.1, -0.4, -4.3), (4, 3, 2), 0.0, "m1_toe")
     pair(bt, "right_leg", (-4.9, 0.4, -1.5), (1, 3, 3), 0.0, "m1_clamp")
@@ -250,62 +255,60 @@ def mark1_geometry():
 
 
 def mark2_geometry():
-    """Falk: a narrow keel of a chest, wings folded on the back, and cuffs that flare forward like cowlings."""
+    """The sleek one: the same build as Mark III with thinner plates that lie close to the body."""
     hel, ch, lg, bt = [], [], [], []
     hel.append(Cube("head", (-4, 24, -4), (8, 8, 8), 0.5, "m2_shell"))
-    pair(hel, "head", (-5.3, 27, -2), (1, 3, 8), 0.0, "m2_fin", pivot=(-4.8, 28, -2), rotation=(35, 0, 0))
-    pair(hel, "visor", (-3.2, 28.9, -5.3), (3, 2, 1), 0.0, "m2_brow", pivot=(0, 28.9, -5.3), rotation=(0, 8, 10))
+    pair(hel, "head", (-4.9, 26, -1.5), (1, 3, 3), 0.0, "m2_ear")
+    pair(hel, "visor", (-3, 28.9, -5.3), (3, 3, 1), 0.0, "m2_brow", pivot=(0, 28.9, -5.3), rotation=(0, 8, 0))
     hel.append(Cube("visor", (-3, 27.4, -4.65), (6, 2, 1), 0.0, "m2_eyes"))
-    pair(hel, "visor", (-3.1, 23.6, -5.2), (3, 4, 1), 0.0, "m2_cheek", pivot=(0, 25, -5.2), rotation=(0, 7, 0))
-    hel.append(Cube("visor", (-1, 23.4, -5.8), (2, 8, 1), 0.0, "m2_beak"))
+    hel.append(Cube("visor", (-1, 27.2, -5.35), (2, 2, 1), 0.0, "m2_bridge"))
+    pair(hel, "visor", (-3, 24.2, -5.2), (3, 4, 1), 0.0, "m2_cheek", pivot=(0, 28.2, -5.2), rotation=(0, 8, 0))
+    hel.append(Cube("visor", (-2, 23.2, -5.3), (4, 2, 1), 0.0, "m2_chin"))
 
     ch.append(Cube("body", (-4, 12, -2), (8, 12, 4), 0.25, "m2_torso"))
-    pair(ch, "body", (-4, 17.5, -3.6), (4, 5, 2), 0.0, "m2_breast", pivot=(0, 20, -3.6), rotation=(0, 20, 0))
-    ch.append(Cube("body", (-1, 19.4, -4.1), (2, 4, 1), 0.0, "m2_keel"))
-    ch.append(Cube("body", (-2, 16.3, -4.2), (4, 3, 1), 0.0, "m2_core"))
-    pair(ch, "body", (-3.3, 13.4, -2.8), (3, 2, 1), 0.0, "m2_rib", rotation=(0, 8, -14))
-    ch.append(Cube("body", (-2, 16, 2.1), (4, 6, 2), 0.0, "m2_pack"))
-    pair(ch, "right_flap", (-5, 13.6, 2.5), (3, 8, 1), 0.0, "m2_wing", pivot=(-2, 22, 2.5), rotation=(8, -6, 6))
-    pair(ch, "right_arm", (-8, 12, -2), (4, 12, 4), 0.25, "m2_sleeve")
-    pair(ch, "right_arm", (-8.4, 22.7, -2.5), (4, 2, 5), 0.0, "m2_cap", rotation=(0, 0, -8))
-    pair(ch, "right_arm", (-9.1, 19.8, -2.4), (2, 3, 5), 0.0, "m2_capside", rotation=(0, 0, -14))
-    pair(ch, "right_arm", (-8.4, 12.6, -2.6), (4, 4, 5), 0.1, "m2_cuff", rotation=(8, 0, 0))
-    pair(ch, "right_arm", (-9, 13, 0), (1, 6, 2), 0.0, "m2_vane", rotation=(-12, 0, 0))
+    pair(ch, "body", (-4, 18, -2.9), (4, 5, 2), 0.0, "m2_breast", pivot=(0, 20, -2.9), rotation=(0, 8, 0))
+    reactor(ch, 17.1, -3.5, "m2_reactor")
+    ch.append(Cube("body", (-3, 15.6, -2.7), (6, 2, 1), 0.0, "m2_belly"))
+    ch.append(Cube("body", (-2, 13.5, -2.6), (4, 2, 1), 0.0, "m2_belly2"))
+    pair(ch, "right_flap", (-3.8, 15.8, 1.9), (3, 6, 1), 0.0, "m2_flap", pivot=(-0.8, 21.8, 1.9), rotation=(5, 0, 0))
+    pair(ch, "right_arm", (-8, 12, -2), (4, 12, 4), 0.2, "m2_sleeve")
+    pair(ch, "right_arm", (-8.4, 22.6, -2.5), (4, 2, 5), 0.0, "m2_cap", rotation=(0, 0, -6))
+    pair(ch, "right_arm", (-8.9, 20.2, -2.5), (2, 3, 5), 0.0, "m2_capside", rotation=(0, 0, 12))
+    pair(ch, "right_arm", (-8.4, 12.4, -2.5), (4, 4, 5), 0.0, "m2_cuff", rotation=(4, 0, 0))
 
     lg.append(Cube("body", (-4, 12, -2), (8, 3, 4), 0.35, "m2_waist"))
     pair(lg, "right_leg", (-3.9, 0, -2), (4, 12, 4), 0.2, "m2_leg")
-    pair(lg, "right_leg", (-3.4, 8, -2.7), (3, 3, 1), 0.0, "m2_thigh", rotation=(6, 0, 0))
-    pair(lg, "right_leg", (-4.5, 8.6, -1.5), (1, 3, 3), 0.0, "m2_hip")
-    pair(lg, "right_leg", (-2.9, 5.2, -2.9), (2, 2, 1), 0.0, "m2_knee")
+    pair(lg, "right_leg", (-3.5, 7.6, -2.6), (3, 4, 1), 0.0, "m2_thigh", rotation=(3, 0, 0))
+    pair(lg, "right_leg", (-2.9, 5.4, -2.7), (2, 2, 1), 0.0, "m2_knee")
     pair(bt, "right_leg", (-3.9, 0, -2), (4, 5, 4), 0.45, "m2_boot")
-    pair(bt, "right_leg", (-3.4, -0.4, -4.3), (3, 2, 2), 0.0, "m2_toe")
-    pair(bt, "right_leg", (-2.9, 1.4, 2.2), (2, 5, 1), 0.0, "m2_heel", pivot=(-1.9, 1.4, 2.2), rotation=(-12, 0, 0))
+    pair(bt, "right_leg", (-3.9, -0.4, -3.4), (4, 2, 1), 0.0, "m2_toe")
+    pair(bt, "right_leg", (-2.9, 1.6, 1.8), (2, 3, 1), 0.0, "m2_heel", rotation=(-5, 0, 0))
     return {"helmet": hel, "chestplate": ch, "leggings": lg, "boots": bt, "chestplate_slim": slim_arms(ch)}
 
 
 def mark3_geometry():
-    """Vokter: breastplates that meet in a ridge around the lantern, layered shoulders, bone-edged gauntlets."""
+    """The strong one: breastplates that meet in a raised centre, broad shoulders, heavy gauntlets and boots."""
     ch, lg, bt = [], [], []
     ch.append(Cube("body", (-4, 12, -2), (8, 12, 4), 0.25, "m3_torso"))
     pair(ch, "body", (-4, 18, -3.3), (4, 5, 2), 0.0, "m3_breast", pivot=(0, 20, -3.3), rotation=(0, 12, 0))
-    ch.append(Cube("body", (-1.5, 17.4, -4.1), (3, 5, 1), 0.0, "m3_core"))
+    reactor(ch, 17.1, -4.0, "m3_reactor")
     ch.append(Cube("body", (-3, 22.4, -2.9), (6, 1, 6), 0.1, "m3_collar"))
     ch.append(Cube("body", (-3, 15.7, -2.95), (6, 2, 1), 0.0, "m3_belly", rotation=(-6, 0, 0)))
     ch.append(Cube("body", (-2, 13.5, -2.8), (4, 2, 1), 0.0, "m3_belly2", rotation=(-6, 0, 0)))
     ch.append(Cube("body", (-1, 13.4, 2.0), (2, 9, 1), 0.0, "m3_spine"))
     pair(ch, "right_flap", (-4.1, 16.4, 2.3), (3, 6, 1), 0.0, "m3_flap", pivot=(-1.1, 22, 2.3), rotation=(5, 8, 0))
-    pair(ch, "right_arm", (-8, 12, -2), (4, 12, 4), 0.25, "m3_sleeve")
+    pair(ch, "right_arm", (-8, 12, -2), (4, 12, 4), 0.2, "m3_sleeve")
     pair(ch, "right_arm", (-8.9, 20.7, -3), (4, 4, 6), 0.0, "m3_pauldron", pivot=(-6.9, 23, 0), rotation=(0, 0, -12))
-    pair(ch, "right_arm", (-8.7, 18.8, -2.5), (4, 2, 5), 0.0, "m3_lame", pivot=(-5, 20, 0), rotation=(0, 0, -8))
-    pair(ch, "right_arm", (-8.8, 12.2, -2.5), (5, 5, 5), 0.0, "m3_gauntlet")
-    pair(ch, "right_arm", (-9.3, 13, -1.5), (1, 5, 3), 0.0, "m3_blade", rotation=(0, 0, 5))
+    pair(ch, "right_arm", (-8.55, 17.4, -2), (4, 3, 4), 0.3, "m3_bicep")
+    pair(ch, "right_arm", (-8.9, 12.1, -2.5), (5, 4, 5), 0.0, "m3_gauntlet")
+    pair(ch, "right_arm", (-9.3, 12.8, -1.5), (1, 4, 3), 0.0, "m3_vambrace", rotation=(0, 0, -3))
 
     lg.append(Cube("body", (-4, 12, -2), (8, 3, 4), 0.35, "m3_waist"))
-    lg.append(Cube("body", (-1, 12.4, -3), (2, 1, 1), 0.0, "m3_buckle"))
+    lg.append(Cube("body", (-1, 12.2, -2.9), (2, 1, 1), 0.0, "m3_buckle"))
     pair(lg, "right_leg", (-3.9, 0, -2), (4, 12, 4), 0.2, "m3_leg")
-    pair(lg, "right_leg", (-3.5, 7.4, -2.8), (3, 4, 1), 0.0, "m3_thigh", rotation=(4, 0, 0))
-    pair(lg, "right_leg", (-4.6, 7.2, -1.5), (1, 4, 3), 0.0, "m3_hip", rotation=(0, 0, 5))
-    pair(lg, "right_leg", (-3.5, 4.9, -3.2), (3, 3, 1), 0.0, "m3_knee", rotation=(-8, 0, 0))
+    pair(lg, "right_leg", (-3.5, 7.6, -2.8), (3, 4, 1), 0.0, "m3_thigh", rotation=(4, 0, 0))
+    pair(lg, "right_leg", (-4.6, 7.4, -1.5), (1, 4, 3), 0.0, "m3_hip", rotation=(0, 0, -3))
+    pair(lg, "right_leg", (-3.5, 4.9, -3.3), (3, 3, 1), 0.0, "m3_knee", rotation=(-8, 0, 0))
     pair(bt, "right_leg", (-3.9, 0, -2), (4, 5, 4), 0.45, "m3_boot")
     pair(bt, "right_leg", (-3.4, 1.6, -3), (3, 3, 1), 0.0, "m3_shin", rotation=(-5, 0, 0))
     pair(bt, "right_leg", (-3.9, -0.4, -3.9), (4, 2, 2), 0.0, "m3_toe")
@@ -316,19 +319,29 @@ def mark3_geometry():
 GEOMETRY = {"mark_1": mark1_geometry, "mark_2": mark2_geometry, "mark_3": mark3_geometry}
 
 
-def pack_suit(slots):
-    unique = {id(c): c for cubes in slots.values() for c in cubes}
-    pack(list(unique.values()))
+# Texture rows kept for a helmet of its own. The Mark III helmet is approved, so it keeps the place it had then too.
+HELMET_ROWS = {"mark_3": (32, 48)}
 
 
-def pack(cubes, y=0):
-    """Shelf-packs boxes into a TEX_SIZE square texture from row `y`, and returns the first free row."""
+def pack_suit(mark, slots):
+    unique = {id(c): c for piece, cubes in slots.items() for c in cubes if not (piece == "helmet" and mark in HELMET_ROWS)}
+    if mark in HELMET_ROWS:
+        first, end = HELMET_ROWS[mark]
+        if pack(slots["helmet"], first) != end:
+            raise SystemExit("the helmet does not fit its rows")
+    pack(list(unique.values()), taken=HELMET_ROWS.get(mark))
+
+
+def pack(cubes, y=0, taken=None):
+    """Shelf-packs boxes into a TEX_SIZE square texture from row `y`, past the `taken` rows, and returns the first free row."""
     cubes = sorted(cubes, key=lambda c: -c.uv_size()[1])
     x = shelf = 0
     for c in cubes:
         w, h = c.uv_size()
         if x + w > TEX_SIZE:
             x, y, shelf = 0, y + shelf, 0
+        if taken and x == 0 and y < taken[1] and y + h > taken[0]:
+            y = taken[1]
         if y + h > TEX_SIZE:
             raise SystemExit("suit texture overflow")
         c.uv = (x, y)
@@ -343,189 +356,190 @@ def pack(cubes, y=0):
 TEXEL_KEYS = {
     "+": ("primary", "light"), "R": ("primary", "mid"), "r": ("primary", "shadow"),
     "*": ("secondary", "light"), "G": ("secondary", "mid"), "g": ("secondary", "shadow"),
-    "K": ("detail", "#1c2027"), "J": ("detail", "#393e49"), "U": ("detail", "#925032"),
+    "K": ("detail", "#242832"), "J": ("detail", "#393e49"), "U": ("detail", "#925032"),
+    "I": ("detail", "#31465a"), "B": ("detail", "#86c2d8"),
 }
-# The redesigned suits drawn face by face, as each face is seen from outside. E is an eye, C the core, T a thruster and
-# . a hole. A face that is not listed is filled with the part's "rest" letter. The left one of a pair is mirrored, and a
+# The redesigned suits drawn face by face, as each face is seen from outside. E is an eye or the middle of the reactor,
+# C the light around it and the repulsors, T a boot thruster, I the rim of the reactor, B its dim corners and . a hole. A face that is not listed is filled with the part's "rest" letter. The left one of a pair is mirrored, and a
 # box that is a pixel narrower on slim arms leaves out a column in the middle.
+REACTOR = {"front": [".III.", "IBCBI", "ICECI", "IBCBI", ".III."], "top": [".III."], "bottom": [".III."],
+           "right": [".", "I", "I", "I", "."], "left": [".", "I", "I", "I", "."],
+           "back": [".III.", "IIIII", "IIIII", "IIIII", ".III."], "rest": "I"}
 TEXELS = {
+    "m1_reactor": {**REACTOR, "front": [".III.", "IBEBI", "IECEI", "IBEBI", ".III."]},
+    "m2_reactor": REACTOR, "m3_reactor": REACTOR,
     "m1_shell": {
-        "front": ["RRRRRRRR"] + ["RRRRRRRR"] * 6 + ["rrrrrrrr"],
+        "front": ["RRRRRRRR"] * 7 + ["rrrrrrrr"],
         "right": ["RRRRRRRR", "+RRRrRR+", "RRRRrRRR", "RRRRrRRR", "RRRRrRRR", "+RRRrRR+", "RRRRrRRU", "rrrrrrUU"],
         "left": ["RRRRRRRR", "+RRrRRR+", "RRRrRRRR", "RRRrRRRR", "RRRrRRRR", "+RRrRRR+", "RRRrRRRR", "rrrrrrrr"],
         "back": ["RRRRRRRR", "+RR++RR+", "RRRrrRRR", "RRRrrRRR", "RRRrrRRR", "+RR++RR+", "RRRrrRRR", "UUrrrrrr"], "rest": "r"},
-    "m1_brim": {"front": ["R+RR+RR+RR"], "back": ["R+RR+RR+RR"], "right": ["R+RR+RR+RR"], "left": ["R+RR+RR+RR"],
-                "bottom": "r", "rest": "R"},
-    "m1_lid": {"front": ["RRRRRR", "rrrrrr"], "back": ["RRRRRR", "rrrUUr"], "right": ["RRRRRR", "rrrrrr"],
-               "left": ["RRRRRR", "rrrrrr"], "top": ["RRRRRR", "RrrrrR", "RrGGrR", "RrGGrR", "RrrrrR", "RRRRRR"], "rest": "R"},
-    "m1_face": {"front": ["R+RRR+R", "KKKKKKK", "RRRRRRR", "RrKrKrR", "RrKrKrR", "+rKrKrU"], "top": "R", "back": "K",
-                "right": ["R", "K", "R", "R", "R", "R"], "left": ["R", "K", "R", "R", "R", "R"], "rest": "r"},
-    "m1_bolt": {"right": ["+R", "Rr"], "left": ["+R", "Rr"], "rest": "r"},
+    "m1_top": {"front": ["RRRRRRR"], "back": ["RRRRRRR"], "right": ["RRRRRRR"], "left": ["RRRRRRR"],
+               "top": ["+RRrRR+", "RRRrRRR", "RRRrRRR", "RRRrRRR", "RRRrRRR", "RRRrRRR", "+RRrRR+"], "rest": "r"},
+    "m1_face": {"front": ["RRRRRRR", "RKKRKKR", "+RRRRR+", "RRRRRRR", "RRKKKRR", "+RRRRU+"], "top": "R", "back": "K",
+                "right": ["R", "R", "R", "R", "R", "r"], "left": ["R", "R", "R", "R", "R", "r"], "rest": "r"},
+    "m1_brow": {"front": ["+RR++RR+", "rrrrrrrr"], "back": "K", "bottom": "r", "rest": "R"},
+    "m1_patch": {"right": ["+RR+", "RRRR", "RRRR", "+RU+"], "top": "R", "rest": "r"},
+    "m1_bolt": {"left": ["+R", "Rr"], "rest": "r"},
     "m1_torso": {
-        "front": ["RRRRRRRR"] + ["KKKKKKKK"] * 7 + ["KJKKKKJK", "KKKKKKKK"] * 2,
-        "back": ["RRRRRRRR"] + ["KKKKKKKK"] * 7 + ["KJKKKKJK", "KKKKKKKK"] * 2, "top": "R", "rest": "K"},
-    "m1_boiler": {
-        "front": ["+RRRRR+", "RRRRRRR", "RRRRRRR", "RRRRRRR", "RRRRRRR", "RRRRRRR", "+RRUUR+"], "top": "R",
-        "right": ["RR", "RR", "GG", "RR", "RR", "GG", "Rr"], "left": ["RR", "RR", "GG", "RR", "RR", "GG", "rR"], "rest": "r"},
-    "m1_firebox": {"front": ["JJJJ", "JTCJ", "JCTJ", "JJJJ"], "rest": "J"},
-    "m1_belly": {"front": ["RRRRRR", "R+RR+R", "rrrrrr"], "top": "R", "back": "K", "rest": "r"},
+        "front": ["RRRRRRRR"] + ["KKKKKKKK"] * 6 + ["rrrrrrrr"] + ["KKKKKKKK"] * 4,
+        "right": ["RRRR", "RRRR", "RRRR", "rrrr", "RRRR", "RRRR", "RRRR", "rrrr"] + ["KKKK"] * 4,
+        "left": ["RRRR", "RRRR", "RRRR", "rrrr", "RRRR", "RRRR", "RRRR", "rrrr"] + ["KKKK"] * 4,
+        "back": ["RRRRRRRR"] * 7 + ["rrrrrrrr"] + ["KKKKKKKK"] * 4, "top": "R", "rest": "K"},
+    "m1_plate": {
+        "front": ["+RRRRRR+", "RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRRU", "+rrrrrU+"], "top": "R",
+        "right": ["RR", "R+", "RR", "RR", "RR", "R+", "rr"], "left": ["RR", "+R", "RR", "RR", "RR", "+R", "rr"], "rest": "r"},
+    "m1_belly": {"front": ["RRRrRRR", "+RRrRR+", "rrrrrrr"], "top": "R", "back": "K", "rest": "r"},
     "m1_tank": {
-        "back": ["RRRRRR", "GGGGGG", "RRRRRR", "R++RRR", "R++RRR", "RRRRRR", "GGGGGG", "rrrUUr"],
-        "right": ["RRR", "GGG", "RRR", "RRR", "RRR", "RRR", "GGG", "rrr"],
-        "left": ["RRR", "GGG", "RRR", "RRR", "RRR", "RRR", "GGG", "rrr"], "top": "R", "rest": "r"},
-    "m1_chimney": {
-        **{face: ["GG", "KK"] + ["RR"] * 4 + ["GG"] + ["RR"] * 5 + ["rr"] for face in ("front", "back", "right", "left")},
-        "top": "K", "rest": "r"},
+        "back": ["RRRrRRR", "GGGgGGG", "RRRrRRR", "R+RrR+R", "RRRrRRR", "RRRrRRR", "GGGgGGG", "RRRrRRR", "rrrrUUr"],
+        "right": ["RRR", "GGG", "RRR", "RRR", "RRR", "RRR", "GGG", "RRR", "rrr"],
+        "left": ["RRR", "GGG", "RRR", "RRR", "RRR", "RRR", "GGG", "RRR", "rrr"], "top": "R", "rest": "r"},
     "m1_sleeve": {
-        **{face: ["RRRR"] + ["KKKK"] * 3 + ["JJJJ", "KKKK", "JJJJ"] + ["KKKK"] * 5 for face in ("front", "back", "right", "left")},
-        "top": "R", "rest": "K"},
+        **{face: ["RRRR"] * 5 + ["KKKK", "JJJJ", "KKKK"] + ["KKKK"] * 4 for face in ("front", "back", "right", "left")},
+        "top": "R", "bottom": ["JJJJ", "JKKJ", "JKKJ", "JJJJ"], "rest": "K"},
     "m1_bigshoulder": {
-        "front": ["RRRRR", "+RRR+", "RRRRR", "+RRR+", "GGGGG"], "back": ["RRRRR", "+RRR+", "RRRRR", "+RRR+", "GGGGG"],
-        "right": ["RRRRRR", "+RRRR+", "RRRRRR", "+RRUU+", "GGGGGG"], "top": ["RRRRR", "RRRRR", "RrrrR", "RrrrR", "RRRRR", "RRRRR"],
-        "left": "r", "rest": "K"},
+        "front": ["RRRRR", "+RRR+", "RRRRR", "+RRR+", "rrrrr"], "back": ["RRRRR", "+RRR+", "RRRRR", "+RRR+", "rrrrr"],
+        "right": ["RRRRRR", "+RrRR+", "RRrRRR", "+RrUU+", "rrrrrr"],
+        "top": ["+RRR+", "RRRRR", "rrrrr", "RRRRR", "RRRRR", "+RRR+"], "left": "r", "rest": "K"},
     "m1_shoulder": {
-        "front": ["RRRR", "R+RR", "rrrr"], "back": ["RRRR", "RR+R", "rUUr"], "left": ["RRRRR", "+RRR+", "rrrrr"],
-        "top": "R", "right": "r", "rest": "K"},
+        "front": ["RRRRR", "+RRR+", "RRRRR", "rrrrr"], "back": ["RRRRR", "+RRR+", "RRRRR", "rUUrr"],
+        "left": ["RRRRRR", "+RRRR+", "RRRRRR", "rrrrrr"], "top": "R", "right": "r", "rest": "K"},
     "m1_gauntlet": {
         "front": ["RRRRr", "+RR+r", "RRRRr", "RRRRr", "rrrrr"], "back": ["rRRRR", "r+RR+", "rRRRR", "rRRRR", "rrrrr"],
         "right": ["RRRRR", "+RRR+", "RRRRR", "RRRRR", "rrrrr"], "left": "r", "top": "R", "rest": "K"},
-    "m1_burner": {
-        **{face: ["GGG", "RRR", "RRR", "GGG", "RRR", "rrr", "KKK"] for face in ("right", "left")},
-        **{face: ["GG", "RR", "RR", "GG", "RR", "rr", "KK"] for face in ("front", "back")},
-        "bottom": ["KK", "TT", "KK"], "rest": "R"},
-    "m1_shield": {"left": ["GGGG", "+RR+", "RRRR", "RRRR", "+RR+", "rUUr"], "top": "G", "rest": "r"},
+    "m1_flamer": {
+        **{face: ["ggg", "GGG", "GGG", "ggg", "GGG", "JJJ", "KKK"] for face in ("right", "left")},
+        **{face: ["gg", "G*", "G*", "gg", "GG", "JJ", "KK"] for face in ("front", "back")},
+        "bottom": ["KK", "UU", "KK"], "rest": "G"},
+    "m1_weld": {"left": ["+R+", "RRR", "+U+"], "top": "R", "rest": "r"},
     "m1_waist": {
-        "front": ["GGGGGGGG", "RRRrrRRR", "rrrrrrrr"], "back": ["GGGGGGGG", "RRRrrRRR", "rrrrrrrr"],
+        "front": ["GGGJJGGG", "RRRrrRRR", "rrrrrrrr"], "back": ["GGGGGGGG", "RRRrrRRR", "rrrrrrrr"],
         "right": ["GGGG", "RRRR", "rrrr"], "left": ["GGGG", "RRRR", "rrrr"], "rest": "K"},
     "m1_leg": {
         **{face: ["RRRR", "RRRR", "+RR+", "RRRR", "rrrr", "KKKK", "JJJJ", "KKKK"] + ["RRRR"] * 4 for face in ("front", "back", "right")},
         "left": ["rrrr"] * 5 + ["KKKK", "JJJJ", "KKKK"] + ["rrrr"] * 4, "rest": "K"},
     "m1_thigh": {"front": ["RRRR", "+RR+", "RRRR", "rrrr"], "top": "R", "back": "K", "rest": "r"},
     "m1_hip": {"right": ["RRRR", "+RR+", "RRRR", "+RR+", "rrrU"], "top": "R", "rest": "r"},
-    "m1_bigknee": {"front": ["GGGG", "G**G", "gggg"], "top": "G", "back": "K", "rest": "g"},
+    "m1_bigknee": {"front": ["RRRR", "R++R", "rrrr"], "top": "R", "back": "K", "rest": "r"},
     "m1_knee": {"front": ["+R+", "rrr"], "top": "R", "back": "K", "rest": "r"},
     "m1_boot": {
-        "front": ["RRRR", "RRRR", "RRRR", "RRRR", "KKKK"], "back": ["GGGG", "RRRR", "+RR+", "RUUR", "KKKK"],
-        "right": ["GGGG", "RRRR", "RRRR", "RRRU", "KKKK"], "left": ["gggg", "rrrr", "rrrr", "rrrr", "KKKK"], "rest": "K"},
+        "front": ["RRRR", "RRRR", "RRRR", "RRRR", "KKKK"], "back": ["RRRR", "rrrr", "+RR+", "RUUR", "KKKK"],
+        "right": ["RRRR", "rrrr", "RRRR", "RRRU", "KKKK"], "left": ["rrrr", "rrrr", "rrrr", "rrrr", "KKKK"], "rest": "K"},
     "m1_toe": {"front": ["R++R", "RRRR", "rUrr"], "top": ["RRRR", "RRRR"], "right": ["RR", "RR", "rr"],
                "left": ["rr", "rr", "rr"], "rest": "K"},
     "m1_clamp": {"right": ["RRR", "R+R", "rrr"], "top": "R", "rest": "r"},
 
     "m2_shell": {
-        "front": ["RRRGGRRR", "RRRRRRRR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "RrRRRRrR"],
-        "top": ["RRRRRRRR", "RRRRRRRR"] + ["RRRGGRRR"] * 6,
-        "right": ["RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "rrRRRRRR", "RRRRRRRR", "rrRRRRRR", "RRRRRRrr", "RRRRRRRR"],
-        "left": ["RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRrr", "RRRRRRRR", "RRRRRRrr", "rrRRRRRR", "RRRRRRRR"],
-        "back": ["R++++++R", "RRRRRRRR", "RrRRRRrR", "RrRRRRrR", "RrRRRRrR", "RRRRRRRR", "RRRRRRRR", "KKKKKKKK"], "rest": "K"},
-    "m2_fin": {"right": ["GGGGGGGG", "RGGGGGGG", "RRRRGGGG"], "top": "*", "left": "g", "rest": "g"},
-    "m2_brow": {"front": ["*GG", "GGG"], "top": "G", "bottom": "g", "back": "K", "rest": "g"},
-    "m2_eyes": {"front": ["KEEEEK", "KKKKKK"], "rest": "K"},
-    "m2_cheek": {"front": ["RRR", "RRr", "RrR", "rRR"], "back": "K", "top": "R", "rest": "r"},
-    "m2_beak": {"front": ["**", "GG", "GG", "**", "GG", "GG", "GG", "gg"], "top": "G", "back": "K", "bottom": "g", "rest": "g"},
+        "front": ["RRR++RRR", "RRR++RRR", "RG....GR", "RG....GR", "RG....GR", "RG....GR", "RG....GR", "RGRRRRGR"],
+        "top": ["RRR++RRR"] * 8,
+        "right": ["RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "GGRRRRRR", "RRGRRRRR", "RRGRRRRR", "RRGRRRRR"],
+        "left": ["RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRGG", "RRRRRGRR", "RRRRRGRR", "RRRRRGRR"],
+        "back": ["RRR++RRR", "RRR++RRR", "RRR++RRR", "RRRRRRRR", "GGGGGGGG", "RRRRRRRR", "RRRRRRRR", "KKKKKKKK"], "rest": "K"},
+    "m2_ear": {"right": ["GGG", "GgG", "GGG"], "top": "+", "rest": "G"},
+    "m2_brow": {"front": ["GG*", "GG*", "GGG"], "top": "G", "bottom": "g", "back": "K", "rest": "G"},
+    "m2_eyes": {"front": ["EEKKEE", "KKKKKK"], "rest": "K"},
+    "m2_bridge": {"front": ["GG", "**"], "back": "K", "rest": "g"},
+    "m2_cheek": {"front": ["*G*", "GG*", "GGG", "GGG"], "back": "K", "top": "G", "bottom": "g", "rest": "G"},
+    "m2_chin": {"front": ["gggg", "GGGG"], "back": "K", "bottom": "g", "rest": "G"},
     "m2_torso": {
-        "front": ["RRRRRRRR"] + ["KKKKKKKK"] * 5 + ["KJJKKJJK", "KKKKKKKK"] * 3,
-        "back": ["RRRRRRRR"] + ["KKKKKKKK"] * 5 + ["KJJKKJJK", "KKKKKKKK"] * 3,
-        "right": ["RRRR", "KKKK", "KKKK", "RRRR", "rrrr", "KKKK"] + ["JJJJ", "KKKK"] * 3, "left": ["RRRR", "KKKK", "KKKK", "RRRR", "rrrr", "KKKK"] + ["JJJJ", "KKKK"] * 3,
-        "top": "R", "rest": "K"},
-    "m2_breast": {"front": ["GGGG", "RRGG", "RRRR", "rRRR", "KrRR"], "right": ["G", "R", "R", "r", "K"], "top": "G",
-                  "bottom": "r", "back": "K", "rest": "r"},
-    "m2_keel": {"front": ["**", "GG", "GG", "gg"], "top": "G", "back": "K", "rest": "g"},
-    "m2_core": {"front": ["JJJJ", "TCCT", "JJJJ"], "rest": "J"},
-    "m2_rib": {"front": ["RRR", "rrr"], "top": "R", "back": "K", "rest": "r"},
-    "m2_pack": {"back": ["GGGG", "RRRR", "RKKR", "RRRR", "RKKR", "rrrr"], "top": "G", "bottom": ["KTTK", "KTTK"],
-                "right": ["GG", "RR", "RR", "RR", "RR", "rr"], "left": ["GG", "RR", "RR", "RR", "RR", "rr"], "rest": "K"},
-    "m2_wing": {"back": ["GGG", "GGR", "GRR", "GRR", "GRR", "GRr", "GGr", "gGG"], "right": ["G"] * 7 + ["g"], "top": "G",
-                "front": "r", "rest": "r"},
+        "front": ["RRRRRRRR"] * 6 + ["GKKKKKKG"] + ["RKKKKKKR", "RKKKKKKR", "RKKKKKKR"] + ["KKKKKKKK"] * 2,
+        "back": ["RRRRRRRR", "RRRGGRRR", "RRRGGRRR", "RRRGGRRR", "RRRGGRRR", "RRRGGRRR", "RRRGGRRR", "GGGGGGGG", "RRRGGRRR",
+                 "RRRGGRRR", "KKKKKKKK", "KKKKKKKK"],
+        "right": ["RRRR"] * 6 + ["GGGG", "RRRR", "RRRR", "RRRR", "KKKK", "KKKK"],
+        "left": ["RRRR"] * 6 + ["GGGG", "RRRR", "RRRR", "RRRR", "KKKK", "KKKK"], "top": "R", "rest": "K"},
+    "m2_breast": {"front": ["++++", "RRRR", "RRRR", "RRRR", "GGGG"], "right": ["RR"] * 4 + ["GG"], "top": "+",
+                  "bottom": "g", "back": "K", "rest": "R"},
+    "m2_belly": {"front": ["RRRRRR", "GRRRRG"], "top": "+", "bottom": "g", "back": "K", "rest": "R"},
+    "m2_belly2": {"front": ["RRRR", "GRRG"], "top": "+", "bottom": "g", "back": "K", "rest": "R"},
+    "m2_flap": {"back": ["R++", "RRR", "RRR", "RRR", "RRR", "GGG"], "top": "+", "bottom": "g", "front": "K", "rest": "G"},
     "m2_sleeve": {
-        **{face: ["RRRR"] + ["KKKK"] * 3 + ["RRRR", "rrrr", "JJJJ", "KKKK"] + ["KKKK"] * 4 for face in ("front", "back", "right", "left")},
-        "top": "R", "bottom": ["KKKK", "KTTK", "KTTK", "KKKK"], "rest": "K"},
-    "m2_cap": {"front": ["*GGG", "RRRr"], "back": ["GGG*", "rRRR"], "right": ["GGGGG", "RRRRR"],
-               "top": ["GGGR", "GGRR", "GGRR", "GGRR", "GGGR"], "left": "r", "rest": "K"},
-    "m2_capside": {"front": ["RR", "RR", "GG"], "back": ["RR", "RR", "GG"], "right": ["RRRRR", "RrRrR", "GGGGG"],
-                   "top": "R", "rest": "r"},
+        **{face: ["RRRR"] * 3 + ["GGGG", "RRRR", "RRRR", "RRRR", "KKKK", "JJJJ"] + ["KKKK"] * 3
+           for face in ("front", "back", "right", "left")},
+        "top": "R", "bottom": ["KKKK", "KCCK", "KCCK", "KKKK"], "rest": "K"},
+    "m2_cap": {"front": ["RR++", "RRRR"], "back": ["++RR", "RRRR"], "right": ["RRRRR", "RRRRR"],
+               "top": ["RR++", "RR++", "RR++", "RR++", "RR++"], "left": "r", "rest": "K"},
+    "m2_capside": {"front": ["RR", "RR", "GG"], "back": ["RR", "RR", "GG"], "right": ["+++++", "RRRRR", "GGGGG"],
+                   "top": "+", "rest": "r"},
     "m2_cuff": {
-        "front": ["GGGG", "RRRr", "RRRr", "rrrr"], "back": ["GGGG", "rRRR", "rRRR", "rrrr"],
-        "right": ["GGGGG", "RRRRR", "RRRRR", "rrrrr"], "left": "r", "top": "g", "rest": "K"},
-    "m2_vane": {"right": ["GG", "GG", "GG", "RG", "RG", "RR"], "top": "*", "rest": "g"},
+        "front": ["++++", "RRRR", "RRRR", "GGGG"], "back": ["++++", "RRRR", "RRRR", "GGGG"],
+        "right": ["+++++", "RRRRR", "RRGRR", "GGGGG"], "left": ["RRRRR", "RRRRR", "RRRRR", "GGGGG"], "top": "G", "rest": "K"},
     "m2_waist": {
-        "front": ["JJJJJJJJ", "RRRGGRRR", "KrRRRRrK"], "back": ["JJJJJJJJ", "RRRRRRRR", "KrRRRRrK"],
-        "right": ["JJJJ", "RRRR", "rrrr"], "left": ["JJJJ", "RRRR", "rrrr"], "rest": "K"},
+        "front": ["KKKKKKKK", "RRRGGRRR", "GRRGGRRG"], "back": ["KKKKKKKK", "RRRGGRRR", "GRRGGRRG"],
+        "right": ["KKKK", "RRRR", "GGGG"], "left": ["KKKK", "RRRR", "GGGG"], "rest": "K"},
     "m2_leg": {
-        "front": ["RRRR", "KRRK", "KRRK", "KRRK", "KKKK", "JJJJ", "KKKK"] + ["RRRR"] * 5,
-        "back": ["RRRR", "RRRR", "rRRr", "KKKK", "JJJJ", "KKKK", "JJJJ"] + ["RRRR"] * 5,
-        "right": ["RRRR", "RRRR", "RRRR", "rrrr", "KKKK", "JJJJ", "KKKK"] + ["RRRR"] * 5,
-        "left": ["rrrr"] * 4 + ["KKKK", "JJJJ", "KKKK"] + ["rrrr"] * 5, "rest": "K"},
-    "m2_thigh": {"front": ["GGG", "RRR", "rRr"], "top": "G", "bottom": "r", "back": "K", "rest": "r"},
-    "m2_hip": {"right": ["RRR", "R*R", "RRR"], "top": "R", "rest": "r"},
-    "m2_knee": {"front": ["**", "GG"], "top": "G", "back": "K", "rest": "g"},
+        "front": ["RRRR"] * 5 + ["KKKK", "KKKK"] + ["RRRR"] * 5,
+        "back": ["RRRR"] * 4 + ["GGGG", "KKKK", "KKKK"] + ["RRRR"] * 5,
+        "right": ["RRRR", "RRRR", "RRGR", "RRGR", "RRGR", "KKKK", "KKKK"] + ["RRRR"] * 5,
+        "left": ["RRRR"] * 5 + ["KKKK", "KKKK"] + ["RRRR"] * 5, "rest": "K"},
+    "m2_thigh": {"front": ["+++", "RRR", "RRR", "GGG"], "top": "+", "bottom": "g", "back": "K", "rest": "R"},
+    "m2_knee": {"front": ["++", "RR"], "top": "+", "bottom": "r", "back": "K", "rest": "G"},
     "m2_boot": {
-        "front": ["GRRG", "RRRR", "RrrR", "RRRR", "KKKK"], "back": ["RRRR", "RRRR", "RRRR", "RRRR", "KKKK"],
-        "right": ["RRGG", "RRRG", "RRRR", "rRRR", "KKKK"], "left": ["rrrr", "rrrr", "rrrr", "rrrr", "KKKK"],
+        "front": ["++++", "RRRR", "RRRR", "RRRR", "KKKK"], "back": ["++++", "RRRR", "RRRR", "GGGG", "KKKK"],
+        "right": ["++++", "RRRR", "RRRR", "GGGG", "KKKK"], "left": ["++++", "RRRR", "RRRR", "GGGG", "KKKK"],
         "bottom": ["KKKK", "KTTK", "KTTK", "KKKK"], "rest": "K"},
-    "m2_toe": {"front": ["GGG", "KKK"], "top": ["RRR", "GGG"], "right": ["RG", "KK"], "left": ["GR", "KK"], "rest": "K"},
-    "m2_heel": {"back": ["GG", "GG", "RR", "RR", "rr"], "top": "G", "front": "r", "bottom": "K", "rest": "g"},
+    "m2_toe": {"front": ["RRRR", "KKKK"], "top": "+", "right": ["R", "K"], "left": ["R", "K"], "rest": "K"},
+    "m2_heel": {"back": ["RR", "RR", "GG"], "top": "+", "front": "r", "bottom": "g", "rest": "G"},
 
     "m3_shell": {
-        "front": ["RRrGGrRR", "RRRRRRRR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "RrRRRRrR"],
-        "top": ["RRrGGrRR"] * 7 + ["RRr**rRR"],
+        "front": ["RRr++rRR", "RRRRRRRR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "Rr....rR", "RrRRRRrR"],
+        "top": ["RRrRRrRR"] * 7 + ["RRr++rRR"],
         "right": ["RRR+++RR", "RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "rrRRRRRR", "RRRRRRRR", "RRRrRRRR", "RRRrRRRR"],
         "left": ["RR+++RRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRRR", "RRRRRRrr", "RRRRRRRR", "RRRRrRRR", "RRRRrRRR"],
-        "back": ["RRrGGrRR", "RRrGGrRR", "RRrggrRR", "RRRRRRRR", "rrrrrrrr", "RRRRRRRR", "RRRRRRRR", "KKKKKKKK"],
+        "back": ["RRrRRrRR", "RRrRRrRR", "RRrRRrRR", "RRRRRRRR", "rrrrrrrr", "RRRRRRRR", "RRRRRRRR", "KKKKKKKK"],
         "rest": "K",
     },
     "m3_ear": {"right": ["rrr", "r*r", "rrr"], "left": ["rrr", "r*r", "rrr"], "rest": "r"},
     "m3_brow": {"front": ["G****G", "GGGGGG"], "top": ["GGGGGG"], "bottom": ["gggggg"], "back": "K", "rest": "G"},
     "m3_eyes": {"front": ["EEKKEE", "KKKKKK"], "rest": "K"},
-    "m3_center": {"front": [".**.", "g**g", "g**g", "gGGg", "gGGg"], "top": [".GG."], "back": "K",
-                  "right": [".", "G", "g", "G", "g"], "left": [".", "G", "g", "G", "g"], "rest": "g"},
-    "m3_cheek": {"front": ["GG", "GG", "gg", "KK"], "back": "K", "bottom": "g", "rest": "G"},
-    "m3_chin": {"front": ["K**K", "gGGg"], "back": "K", "bottom": "g", "rest": "G"},
+    "m3_center": {"front": [".GG.", "G**G", "GGGG", "gggg", "GGGG"], "top": [".GG."], "back": "K",
+                  "right": [".", "G", "G", "g", "G"], "left": [".", "G", "G", "g", "G"], "rest": "g"},
+    "m3_cheek": {"front": ["**", "GG", "GG", "gg"], "back": "K", "bottom": "g", "rest": "G"},
+    "m3_chin": {"front": ["GGGG", "gGGg"], "back": "K", "bottom": "g", "rest": "G"},
     "m3_torso": {
-        "front": ["RRRRRRRR"] * 2 + ["KKKKKKKK"] * 4 + ["KKKKKKKK", "KJKKKKJK", "KKKKKKKK", "KJKKKKJK", "KKKKKKKK", "KKKKKKKK"],
-        "right": ["RRRR", "RRRR", "rRRr", "KKKK", "JJJJ", "KKKK", "JJJJ", "RRRR", "RRRR", "rRRr", "KKKK", "KKKK"],
-        "back": ["rRRRRRRr"] + ["KKKKKKKK"] * 6 + ["KJJKKJJK", "KKKKKKKK", "KJJKKJJK", "KKKKKKKK", "KKKKKKKK"],
+        "front": ["RRRRRRRR"] * 2 + ["KKKKKKKK"] * 5 + ["GKKKKKKG"] * 3 + ["KKKKKKKK"] * 2,
+        "right": ["RRRR"] * 4 + ["rRRr", "KKKK", "GGGG", "GGGG", "GGGG", "gggg", "KKKK", "KKKK"],
+        "left": ["RRRR"] * 4 + ["rRRr", "KKKK", "GGGG", "GGGG", "GGGG", "gggg", "KKKK", "KKKK"],
+        "back": ["RRRRRRRR"] * 2 + ["RRKKKKRR"] * 4 + ["RRRKKRRR", "rrrKKrrr", "GRRKKRRG", "GRRKKRRG", "KKKKKKKK", "KKKKKKKK"],
         "top": "R", "rest": "K"},
-    "m3_breast": {"front": ["R+++", "RRRR", "RRRR", "RRRr", "GGGg"], "right": ["R", "R", "R", "r", "g"], "top": "+",
+    "m3_breast": {"front": ["R+++", "RRRR", "RRRR", "RRRR", "rrrr"], "right": ["R", "R", "R", "R", "r"], "top": "+",
                   "bottom": "r", "back": "K", "rest": "r"},
-    "m3_core": {"front": ["gGg", "KTK", "KCK", "KTK", "gGg"], "top": "G", "back": "K", "bottom": "g", "rest": "g"},
-    "m3_collar": {"top": "K", "bottom": "K", "rest": "g"},
+    "m3_collar": {"top": "K", "bottom": "K", "rest": "r"},
     "m3_belly": {"front": ["RR++RR", "rRRRRr"], "bottom": "r", "back": "K", "rest": "R"},
     "m3_belly2": {"front": ["RRRR", "rRRr"], "bottom": "r", "back": "K", "rest": "R"},
-    "m3_spine": {"back": ["GG", "gg", "GG", "gg", "GG", "gg", "GG", "gg", "GG"], "top": "G", "rest": "g"},
-    "m3_flap": {"back": ["R+R", "RRR", "RrR", "RrR", "RRR", "GGG"], "top": "R", "front": "K", "bottom": "g", "rest": "r"},
+    "m3_spine": {"back": ["rr"] * 9, "top": "r", "rest": "r"},
+    "m3_flap": {"back": ["R++", "RRR", "RRR", "RRR", "RRR", "GGG"], "top": "R", "front": "K", "bottom": "g", "rest": "r"},
     "m3_sleeve": {
-        "front": ["RRRR"] + ["KKKK"] * 4 + ["KRRK", "KJJK", "KKKK", "KJJK"] + ["KKKK"] * 3,
-        "back": ["RRRR"] + ["KKKK"] * 4 + ["KRRK", "KJJK", "KKKK", "KJJK"] + ["KKKK"] * 3,
-        "right": ["RRRR"] + ["KKKK"] * 4 + ["RRRR", "JJJJ", "KKKK", "JJJJ"] + ["KKKK"] * 3,
-        "top": "R", "bottom": ["KKKK", "KTTK", "KTTK", "KKKK"], "rest": "K"},
+        **{face: ["RRRR"] * 4 + ["GGGG"] * 3 + ["KKKK", "JJJJ"] + ["KKKK"] * 3 for face in ("front", "back", "right", "left")},
+        "top": "R", "bottom": ["KKKK", "KCCK", "KCCK", "KKKK"], "rest": "K"},
     "m3_pauldron": {
-        "front": ["R++R", "RRRR", "RRRr", "GGGg"], "back": ["RRRR", "RRRR", "rRRR", "gGGG"],
-        "right": ["RR++RR", "RRRRRR", "RRRRRR", "GGGGGG"], "top": ["RRRR", "+RRR", "+RRR", "+RRR", "+RRR", "RRRR"],
+        "front": ["R++R", "RRRR", "RRRR", "rrrr"], "back": ["RRRR", "RRRR", "RRRR", "rrrr"],
+        "right": ["RR++RR", "RRRRRR", "RRRRRR", "rrrrrr"], "top": ["RRRR", "+RRR", "+RRR", "+RRR", "+RRR", "RRRR"],
         "left": "r", "rest": "K"},
-    "m3_lame": {"front": ["RRRR", "rRRr"], "back": ["RRRR", "rRRr"], "right": ["RRRRR", "rrrrr"], "left": "r", "rest": "K"},
+    "m3_bicep": {
+        "front": ["G**G", "GGGG", "gggg"], "back": ["GGGG", "GGGG", "gggg"], "right": ["G**G", "GGGG", "gggg"],
+        "left": "G", "top": "g", "bottom": "g", "rest": "G"},
     "m3_gauntlet": {
-        "front": ["GGGGg", "RRRRr", "R++Rr", "RRRRr", "rrrrr"], "back": ["gGGGG", "rRRRR", "rRRRR", "rRRRR", "rrrrr"],
-        "right": ["GGGGG", "RRRRR", "RRRRR", "RRRRR", "rrrrr"], "left": ["ggggg", "rRRRr", "rRRRr", "rRRRr", "rrrrr"],
-        "top": "g", "rest": "K"},
-    "m3_blade": {"right": ["G*G", "GGG", "GGG", "gGg", "gGg"], "top": "*", "rest": "g"},
+        "front": ["R++Rr", "RRRRr", "RRRRr", "rrrrr"], "back": ["rRRRR", "rRRRR", "rRRRR", "rrrrr"],
+        "right": ["RRRRR", "RRRRR", "RRRRR", "rrrrr"], "left": ["rrrrr", "rRRRr", "rRRRr", "rrrrr"],
+        "top": "r", "rest": "K"},
+    "m3_vambrace": {"right": ["+++", "RRR", "RRR", "rGr"], "top": "+", "rest": "r"},
     "m3_waist": {
-        "front": ["JJJJJJJJ", "RRRKKRRR", "rRrKKrRr"], "back": ["JJJJJJJJ", "RRRrrRRR", "rRRrrRRr"],
-        "right": ["JJJJ", "RRRR", "rRRr"], "left": ["JJJJ", "RRRR", "rRRr"], "rest": "K"},
+        "front": ["KKKKKKKK", "RRRRRRRR", "rRRrrRRr"], "back": ["KKKKKKKK", "RRRrrRRR", "rRRrrRRr"],
+        "right": ["KKKK", "RRRR", "rRRr"], "left": ["KKKK", "RRRR", "rRRr"], "rest": "K"},
     "m3_buckle": {"front": ["GG"], "top": "*", "rest": "g"},
     "m3_leg": {
-        "front": ["RRRR"] * 5 + ["KKKK", "JJJJ", "KKKK"] + ["RRRR"] * 4,
-        "back": ["RRRR", "RRRR", "RRRR", "rRRr", "KKKK", "JJJJ", "KKKK", "JJJJ"] + ["RRRR"] * 4,
-        "right": ["RRRR", "RRRR", "RRRR", "RRRR", "rrrr", "KKKK", "JJJJ", "KKKK"] + ["RRRR"] * 4,
-        "left": ["rrrr"] * 5 + ["KKKK", "JJJJ", "KKKK"] + ["rrrr"] * 4, "rest": "K"},
-    "m3_thigh": {"front": ["R++", "RRR", "RRR", "GGG"], "top": "+", "bottom": "g", "back": "K", "rest": "r"},
-    "m3_hip": {"right": ["R+R", "RRR", "RRR", "GGG"], "top": "+", "bottom": "g", "rest": "r"},
-    "m3_knee": {"front": ["G*G", "GGG", "gGg"], "top": "*", "back": "K", "rest": "g"},
+        "front": ["GGGG"] * 5 + ["KKKK", "KKKK", "KKKK"] + ["RRRR"] * 4,
+        "back": ["GGGG"] * 4 + ["gggg", "KKKK", "JJJJ", "KKKK"] + ["RRRR"] * 4,
+        "right": ["GGGG"] * 4 + ["gggg", "KKKK", "JJJJ", "KKKK"] + ["RRRR"] * 4,
+        "left": ["gggg"] * 5 + ["KKKK", "JJJJ", "KKKK"] + ["rrrr"] * 4, "rest": "K"},
+    "m3_thigh": {"front": ["G**", "GGG", "GGG", "ggg"], "top": "*", "bottom": "g", "back": "K", "rest": "g"},
+    "m3_hip": {"right": ["G*G", "GGG", "GGG", "ggg"], "top": "*", "bottom": "g", "rest": "g"},
+    "m3_knee": {"front": ["R+R", "RRR", "rRr"], "top": "+", "back": "K", "rest": "r"},
     "m3_boot": {
-        "front": ["RRRR", "RRRR", "RRRR", "RRRR", "KKKK"], "back": ["GGGG", "RRRR", "RrrR", "RRRR", "KKKK"],
-        "right": ["GGGG", "RRRR", "RRRR", "rRRR", "KKKK"], "left": ["gggg", "rrrr", "rrrr", "rrrr", "KKKK"],
+        "front": ["RRRR", "RRRR", "RRRR", "RRRR", "KKKK"], "back": ["RRRR", "RRRR", "RrrR", "RRRR", "KKKK"],
+        "right": ["RRRR", "RRRR", "RRRR", "rRRR", "KKKK"], "left": ["rrrr", "rrrr", "rrrr", "rrrr", "KKKK"],
         "top": "K", "bottom": ["KKKK", "KTTK", "KTTK", "KKKK"], "rest": "K"},
     "m3_shin": {"front": ["R+R", "RRR", "RRR"], "top": "+", "bottom": "r", "back": "K", "rest": "r"},
-    "m3_toe": {"front": ["GGGG", "KKKK"], "top": ["RRRR", "RRRR"], "right": ["RG", "KK"], "left": ["GR", "KK"],
+    "m3_toe": {"front": ["RRRR", "KKKK"], "top": ["RRRR", "++++"], "right": ["RR", "KK"], "left": ["rr", "KK"],
                "rest": "K"},
 }
 
@@ -547,9 +561,9 @@ def drawn_key(cube, face, i, j):
 
 # The colours each suit starts with: R primary, G secondary, and the lights E, C and T.
 PALETTES = {
-    "mark_1": {"R": "#6f6962", "G": "#b1842f", "E": "#ff9a3a", "C": "#ffe2a8", "T": "#ff8426"},
-    "mark_2": {"R": "#5a7894", "G": "#dbe2e8", "E": "#a8ffd2", "C": "#effff6", "T": "#6fe8ae"},
-    "mark_3": {"R": "#1f6660", "G": "#d9ccab", "E": "#ffbe45", "C": "#fff4d2", "T": "#f2a43c"},
+    "mark_1": {"R": "#6d6c68", "G": "#6d6c68", "E": "#79d2ff", "C": "#86e9ff", "T": "#79d2ff"},
+    "mark_2": {"R": "#c3c9d2", "G": "#949ca8", "E": "#d2f8ff", "C": "#bff3ff", "T": "#9fe9ff"},
+    "mark_3": {"R": "#b0231b", "G": "#d9a632", "E": "#e2fcff", "C": "#b3f1ff", "T": "#ffd27a"},
 }
 # Paint channel -> the letter whose colour / HEADROOM is its default tint.
 CHANNELS = {"primary": "R", "secondary": "G", "glow": "E"}
@@ -666,7 +680,7 @@ def clean_old(mark):
 def write_suit(mark):
     clean_old(mark)
     slots = GEOMETRY[mark]()
-    pack_suit(slots)
+    pack_suit(mark, slots)
     tex_dir = os.path.join(ASSETS, "textures", "entity", "suit")
     os.makedirs(tex_dir, exist_ok=True)
     for layer, img in paint(mark, slots).items():
@@ -680,7 +694,7 @@ def write_suit(mark):
             continue
         common = {"model_layer": model_ref(slots, name, piece), "shrink_player_parts": SHRINK[piece]}
         for layer in LAYERS:
-            data = {"type": "palladium:render_layer", **common, 
+            data = {"type": "palladium:render_layer", **common,
                     "texture": f"stark_fusion:textures/entity/suit/{mark}_{layer}.png"}
             if layer == "glow":
                 data["render_type"] = "palladium:glow"

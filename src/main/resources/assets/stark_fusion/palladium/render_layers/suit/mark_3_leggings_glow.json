@@ -11,6 +11,6 @@
   "tint": {
     "type": "stark_fusion:suit_paint",
     "channel": "glow",
-    "default": "#FFD34D"
+    "default": "#FBFFFF"
   }
 }
