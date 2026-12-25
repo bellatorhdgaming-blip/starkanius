@@ -54,3 +54,4 @@ T7 implementer=af2d906e1dfc2cec9 (opus)
 - 24.12: Fredrik valgte redesign før Mark VI/V. T7-bygger gjenopptatt (base be93ae9).
 Task 7: complete (commit 417979b, review clean, 71 JUnit / 103 GameTests). Minors deferred til siste fikse-runde: trakter kan fylle og tømme benken (vurder WorldlyContainer uten slots); fjernet modul kan forsvinne i creative med fullt inventar; shift-klikk på ting som ikke passer gjør ingenting; mangler test for ødelagt blokk med innhold; umalt kanal vises mørk i skjermen. T8/T9 må legge til `gui.stark_fusion.suit_workbench.style.<mark>` i begge språkfiler. Skjermen er ikke sett i klienten.
 - Rekkefølge endret av Fredrik 24.12.2026: redesign (plan 2b, `2026-12-24-stark-fusion-2b-draktredesign.md`) kommer før Task 8 og 9.
+Task 8 (Mark VI) startet 25.12, base e95a03d+docs. Task 9 (Mark V) utvides med koffertpåkledning, se docs/planlegging/nye-funksjoner.md pakke 1.
