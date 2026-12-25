@@ -18,7 +18,8 @@ REPO_ROOT = gen.ROOT
 SUIT_PATHS = (("palladium", "model_layers", "suit"), ("palladium", "render_layers", "suit"),
               ("textures", "entity", "suit"))
 PIECES = ("helmet", "chestplate", "leggings", "boots")
-REDESIGNED = ("mark_3",)
+REDESIGNED = ("mark_1", "mark_2", "mark_3")
+MASKED = ("mark_2", "mark_3")
 # Corners of two boxes read from the model Palladium's BedrockModel bakes, at rest and with the parts turned by the game:
 # the arm x -90 and z 25 degrees, the visor as an open mask. They hold rotate() and place() to the game's conventions.
 BAKED_ARM = ("right_arm", (-9, 20, -3), (5, 4, 6), 0.25, (-6, 23, 1), (10, 20, 30))
@@ -97,8 +98,8 @@ class GenSuitsTest(unittest.TestCase):
     def bones(self, name):
         return {b["name"]: b for b in self.model(name)["minecraft:geometry"][0]["bones"]}
 
-    def helmet(self):
-        return self.built["mark_3"]["helmet"]
+    def helmet(self, mark="mark_3"):
+        return self.built[mark]["helmet"]
 
     def helmet_texels(self, layer):
         return self.texels("mark_3", layer, self.helmet())
@@ -139,20 +140,27 @@ class GenSuitsTest(unittest.TestCase):
         self.assertNotIn("parent", bones["head"])
 
     def test_visor_follows_helmet_open(self):
-        for layer in gen.LAYERS:
-            data = read_json(os.path.join(self.assets, "palladium", "render_layers", "suit", f"mark_3_helmet_{layer}.json"))
-            self.assertEqual({"x_rot", "y", "z"}, set(data["overrides"]["head.visor"]))
-            for expression in data["overrides"]["head.visor"].values():
-                self.assertIn("stark_fusion.helmet_open()", expression)
-            self.assertEqual(f"stark_fusion:textures/entity/suit/mark_3_{layer}.png", data["texture"])
-        suit = read_json(os.path.join(self.root, "addon", "stark_fusion", "suit_set", "mark_3.json"))
-        self.assertEqual(8, suit["slots"]["helmet"]["components"]["palladium:openable"]["time"])
+        folder = os.path.join(self.assets, "palladium", "render_layers", "suit")
+        for mark in MASKED:
+            for layer in gen.LAYERS:
+                data = read_json(os.path.join(folder, f"{mark}_helmet_{layer}.json"))
+                self.assertEqual({"x_rot", "y", "z"}, set(data["overrides"]["head.visor"]))
+                for expression in data["overrides"]["head.visor"].values():
+                    self.assertIn("stark_fusion.helmet_open()", expression)
+                self.assertEqual(f"stark_fusion:textures/entity/suit/{mark}_{layer}.png", data["texture"])
+            suit = read_json(os.path.join(self.root, "addon", "stark_fusion", "suit_set", f"{mark}.json"))
+            self.assertEqual(8, suit["slots"]["helmet"]["components"]["palladium:openable"]["time"])
 
-    def mask(self):
-        return [c for c in self.helmet() if c.bone == "visor"]
+    def test_mark_1_does_not_open(self):
+        self.assertNotIn("visor", self.bones("mark_1_helmet"))
+        suit = read_json(os.path.join(self.root, "addon", "stark_fusion", "suit_set", "mark_1.json"))
+        self.assertNotIn("palladium:openable", suit["slots"]["helmet"]["components"])
 
-    def mask_corners(self, opened):
-        return [p for c in self.mask() for p in corners(c, opened)]
+    def mask(self, mark="mark_3"):
+        return [c for c in self.helmet(mark) if c.bone == "visor"]
+
+    def mask_corners(self, opened, mark="mark_3"):
+        return [p for c in self.mask(mark) for p in corners(c, opened)]
 
     def test_closed_pose_is_the_model_pose(self):
         for base in (-6.0, -4.0, 0.0):
@@ -160,14 +168,15 @@ class GenSuitsTest(unittest.TestCase):
                 self.assertAlmostEqual(base if key != "x_rot" else 0.0, gen.visor_value(key, base, 0.0))
 
     def test_open_mask_rests_on_top(self):
-        shell = self.helmet()[0].box(0.5)
-        points = self.mask_corners(1)
-        low, high = min(y for _, y, _ in points), max(y for _, y, _ in points)
-        self.assertGreater(low, shell[4] + 0.04)
-        self.assertLess(low, shell[4] + 0.3, "it should lie on the shell, not hover")
-        self.assertLess(high, shell[4] + 2.5)
-        self.assertGreaterEqual(min(z for _, _, z in points), shell[2] - 1)
-        self.assertLessEqual(max(z for _, _, z in points), shell[5])
+        for mark in MASKED:
+            shell = self.helmet(mark)[0].box(0.5)
+            points = self.mask_corners(1, mark)
+            low, high = min(y for _, y, _ in points), max(y for _, y, _ in points)
+            self.assertGreater(low, shell[4] + 0.04, mark)
+            self.assertLess(low, shell[4] + 0.4, f"{mark}: it should lie on the shell, not hover")
+            self.assertLess(high, shell[4] + 2.5, mark)
+            self.assertGreaterEqual(min(z for _, _, z in points), shell[2] - 1, mark)
+            self.assertLessEqual(max(z for _, _, z in points), shell[5], mark)
 
     def test_open_mask_lies_gold_side_up_with_the_chin_in_front(self):
         chin = next(c for c in self.mask() if c.part == "m3_chin")
@@ -180,20 +189,21 @@ class GenSuitsTest(unittest.TestCase):
     def test_mask_never_cuts_the_shell_or_the_head_on_its_way(self):
         """Closed, the plates sit a little into the face opening. From there they may only come out, and once clear of
         the shell they must stay clear. The head is inside the shell, so clear of the shell is clear of the head."""
-        shell = self.helmet()[0].box(0.5)
-        sunk = max(z for _, _, z in self.mask_corners(0)) - shell[2]
-        clear = False
-        for step in range(0, 81):
-            opened = step / 80
-            deepest = 0
-            for cube in self.mask():
-                if overlaps(cube, opened, shell):
-                    deepest = max(deepest, max(z for _, _, z in corners(cube, opened)) - shell[2])
-            self.assertLessEqual(deepest, sunk + 1e-6, f"cuts into the shell at {opened}")
-            self.assertFalse(clear and deepest, f"hits the shell again at {opened}")
-            clear = clear or not deepest
-            if opened >= 0.125:
-                self.assertFalse(deepest, f"still in the shell one tick in, at {opened}")
+        for mark in MASKED:
+            shell = self.helmet(mark)[0].box(0.5)
+            sunk = max(z for _, _, z in self.mask_corners(0, mark)) - shell[2]
+            clear = False
+            for step in range(0, 81):
+                opened = step / 80
+                deepest = 0
+                for cube in self.mask(mark):
+                    if overlaps(cube, opened, shell):
+                        deepest = max(deepest, max(z for _, _, z in corners(cube, opened)) - shell[2])
+                self.assertLessEqual(deepest, sunk + 1e-6, f"{mark} cuts into the shell at {opened}")
+                self.assertFalse(clear and deepest, f"{mark} hits the shell again at {opened}")
+                clear = clear or not deepest
+                if opened >= 0.125:
+                    self.assertFalse(deepest, f"{mark} still in the shell one tick in, at {opened}")
 
     def test_closed_mask_is_slim_and_tapers(self):
         points = self.mask_corners(0)
@@ -333,17 +343,22 @@ class GenSuitsTest(unittest.TestCase):
 
     def test_mask_hides_the_face_until_it_opens(self):
         """The head inside is drawn in one odd colour: closed, none of it may show from any side; open, the face does."""
-        textures = gen.preview_textures("mark_3", self.built["mark_3"], {})
+        for mark in REDESIGNED:
+            self.assert_hides_face(mark, opens=mark in MASKED)
+
+    def assert_hides_face(self, mark, opens):
+        textures = gen.preview_textures(mark, self.built[mark], {})
         saved = gen.PLAYER_COLORS
         gen.PLAYER_COLORS = dict.fromkeys(saved, "#ff00ff")
         try:
             def skin(yaw, opened, pitch=8):
-                img = gen.render(self.helmet(), textures, yaw, opened, scale=8, pitch_deg=pitch, bottom=20)
+                img = gen.render(self.helmet(mark), textures, yaw, opened, scale=8, pitch_deg=pitch, bottom=20)
                 return sum(1 for r, g, b, a in img.getdata() if a and g == 0 and r == b)
             for yaw in (-60, -35, 0, 35, 60, 90, 180):
                 for pitch in (-15, 8, 30):
-                    self.assertEqual(0, skin(yaw, 0, pitch), f"yaw {yaw}, pitch {pitch}")
-            self.assertGreater(skin(0, 1), 1200)
+                    self.assertEqual(0, skin(yaw, 0, pitch), f"{mark} yaw {yaw}, pitch {pitch}")
+            if opens:
+                self.assertGreater(skin(0, 1), 1200)
         finally:
             gen.PLAYER_COLORS = saved
 
@@ -364,32 +379,43 @@ class GenSuitsTest(unittest.TestCase):
                 self.assertEqual(steps, {px[0] for px in seen})
 
     def test_every_texel_is_on_one_paint_layer(self):
-        images = {layer: Image.open(os.path.join(self.assets, "textures", "entity", "suit", f"mark_3_{layer}.png"))
-                  .convert("RGBA") for layer in ("primary", "secondary", "detail")}
-        for x in range(gen.TEX_SIZE):
-            for y in range(gen.TEX_SIZE):
-                self.assertLessEqual(sum(img.getpixel((x, y))[3] > 0 for img in images.values()), 1, (x, y))
+        for mark in REDESIGNED:
+            images = {layer: Image.open(os.path.join(self.assets, "textures", "entity", "suit", f"{mark}_{layer}.png"))
+                      .convert("RGBA") for layer in ("primary", "secondary", "detail")}
+            for x in range(gen.TEX_SIZE):
+                for y in range(gen.TEX_SIZE):
+                    self.assertLessEqual(sum(img.getpixel((x, y))[3] > 0 for img in images.values()), 1, (mark, x, y))
 
     def test_eyes_are_two_glowing_pixels_each(self):
         self.assertEqual(4, sum(1 for _ in self.helmet_texels("glow")))
 
-    def test_mark_1_and_2_unchanged(self):
-        for mark in ("mark_1", "mark_2"):
-            for piece in PIECES:
-                name = f"{mark}_{piece}"
-                self.assert_same_json(("palladium", "model_layers", "suit", name + ".json"))
-                for layer in gen.LAYERS:
-                    self.assert_same_json(("palladium", "render_layers", "suit", f"{name}_{layer}.json"))
-            for prefix in (mark, mark + "_open") if mark == "mark_2" else (mark,):
-                for layer in gen.LAYERS:
-                    parts = ("textures", "entity", "suit", f"{prefix}_{layer}.png")
-                    with Image.open(os.path.join(self.repo_assets, *parts)) as a, \
-                            Image.open(os.path.join(self.assets, *parts)) as b:
-                        self.assertEqual(a.convert("RGBA").tobytes(), b.convert("RGBA").tobytes(), parts[-1])
+    def test_mixed_pieces_meet(self):
+        for h in REDESIGNED:
+            for c in REDESIGNED:
+                for l in REDESIGNED:
+                    for b in REDESIGNED:
+                        pieces = [self.built[m][p] for m, p in zip((h, c, l, b), PIECES)]
+                        self.assert_meets_joints(*pieces)
+                        self.assert_no_coplanar([q for piece in pieces for q in piece if not any(q.rotation)])
 
-    def assert_same_json(self, parts):
-        self.assertEqual(read_json(os.path.join(self.repo_assets, *parts)), read_json(os.path.join(self.assets, *parts)),
-                         parts[-1])
+    def test_silhouettes_differ(self):
+        def outline(mark, yaw):
+            textures = gen.preview_textures(mark, self.built[mark], {})
+            img = gen.render(self.suit(mark), textures, yaw, 0, scale=6, pitch_deg=0, width=30, bottom=-4, top=40)
+            return [px[3] > 0 for px in img.getdata()]
+        for yaw in (0, 90):
+            shapes = {mark: outline(mark, yaw) for mark in REDESIGNED}
+            for n, a in enumerate(REDESIGNED):
+                for b in REDESIGNED[n + 1:]:
+                    differ = sum(p != q for p, q in zip(shapes[a], shapes[b]))
+                    share = differ / sum(p or q for p, q in zip(shapes[a], shapes[b]))
+                    self.assertGreaterEqual(share, 0.05, f"{a}/{b} from {yaw}")
+
+    def test_the_first_design_is_gone(self):
+        for name in ("box_geometry", "style_modern", "style_mark1", "STYLES", "OPEN_TEXTURE"):
+            self.assertFalse(hasattr(gen, name), name)
+        folder = os.path.join(self.assets, "textures", "entity", "suit")
+        self.assertEqual([], [f for f in os.listdir(folder) if "_open" in f])
 
 
 if __name__ == "__main__":

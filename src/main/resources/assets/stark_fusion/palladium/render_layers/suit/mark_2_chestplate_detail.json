@@ -1,6 +1,9 @@
 {
   "type": "palladium:render_layer",
-  "model_layer": "stark_fusion:suit/mark_2_chestplate#main",
+  "model_layer": {
+    "wide": "stark_fusion:suit/mark_2_chestplate#main",
+    "slim": "stark_fusion:suit/mark_2_chestplate_slim#main"
+  },
   "shrink_player_parts": [
     "jacket",
     "left_sleeve",
