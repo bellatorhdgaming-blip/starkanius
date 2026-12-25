@@ -168,7 +168,8 @@
           "behaviour": "held",
           "conditions": {
             "type": "stark_fusion:has_suit_power",
-            "amount": 300
+            "amount": 300,
+            "percent": 5
           }
         }
       }

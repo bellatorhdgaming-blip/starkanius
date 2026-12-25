@@ -26,17 +26,31 @@ public record SuitHudStatus(int percent, State flight, State weapons) {
     public static final int NO_REACTOR = -1;
     /** Charge at and below which the HUD turns yellow, and JARVIS no longer calls everything ready. */
     public static final int YELLOW_PERCENT = 40;
-    /** The stored charge every weapon needs, as in the power JSON. */
-    private static final HasSuitPowerCondition WEAPON_POWER = new HasSuitPowerCondition(0, 5);
-    private static final List<HasModuleCondition> WEAPONS = List.of(
-        new HasModuleCondition(SuitModule.REPULSOR), new HasModuleCondition(SuitModule.UNIBEAM),
-        new HasModuleCondition(SuitModule.LASER), new HasModuleCondition(SuitModule.FLAMETHROWER));
+    /** The weapons JARVIS locks at low charge, and what they need, as in the power JSON. */
+    private static final List<Weapon> WEAPONS = List.of(new Weapon(SuitModule.REPULSOR, 2_000, 5),
+        new Weapon(SuitModule.UNIBEAM, 10_000, 5), new Weapon(SuitModule.LASER, 300, 5));
+    /** A Mark I weapon that knows nothing of JARVIS: it burns as long as there is power for it. */
+    private static final Weapon FLAMETHROWER = new Weapon(SuitModule.FLAMETHROWER, 150, 0);
+
+    private record Weapon(HasModuleCondition module, HasSuitPowerCondition power) {
+        Weapon(SuitModule module, int amount, int percent) {
+            this(new HasModuleCondition(module), new HasSuitPowerCondition(amount, percent));
+        }
+
+        boolean isIn(SuitModules installed) {
+            return installed.has(module.module());
+        }
+
+        boolean works(DataContext context) {
+            return module.test(context) && power.test(context);
+        }
+    }
 
     public enum State {
         /** The suit does not have it. */
         ABSENT,
         LOCKED,
-        /** Flight on the emergency reserve: only the glide. */
+        /** Only the simplest is left: the glide on the emergency reserve, or the flamethrower. */
         BACKUP,
         READY
     }
@@ -65,12 +79,21 @@ public record SuitHudStatus(int percent, State flight, State weapons) {
 
     private static State weapons(LivingEntity entity, boolean suitedUp) {
         SuitModules installed = entity.getItemBySlot(EquipmentSlot.CHEST).get(SFDataComponents.SUIT_MODULES.get());
-        if (installed == null || WEAPONS.stream().noneMatch(weapon -> installed.has(weapon.module()))) {
+        boolean hasLocked = installed != null && WEAPONS.stream().anyMatch(weapon -> weapon.isIn(installed));
+        if (!hasLocked && (installed == null || !FLAMETHROWER.isIn(installed))) {
             return State.ABSENT;
         }
+        if (!suitedUp) {
+            return State.LOCKED;
+        }
         DataContext context = DataContext.forEntity(entity);
-        boolean ready = suitedUp && WEAPON_POWER.test(context) && WEAPONS.stream().anyMatch(weapon -> weapon.test(context));
-        return ready ? State.READY : State.LOCKED;
+        if (WEAPONS.stream().anyMatch(weapon -> weapon.works(context))) {
+            return State.READY;
+        }
+        if (!FLAMETHROWER.works(context)) {
+            return State.LOCKED;
+        }
+        return hasLocked ? State.BACKUP : State.READY;
     }
 
     /** Whether everything the suit has works, with power to spare. */

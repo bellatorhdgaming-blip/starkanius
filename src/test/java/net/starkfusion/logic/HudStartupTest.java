@@ -10,15 +10,16 @@ import net.starkfusion.logic.HudStartup.Step;
 import org.junit.jupiter.api.Test;
 
 class HudStartupTest {
-    private static final Reading NOTHING = new Reading(false, false, false, false, false);
-    private static final Reading JOINED = new Reading(true, true, false, true, true);
-    private static final Reading GOING_ON = new Reading(true, true, true, false, false);
-    private static final Reading GOING_ON_OPEN = new Reading(true, false, true, false, false);
-    private static final Reading READY = new Reading(true, true, false, true, false);
-    private static final Reading OPEN = new Reading(true, false, false, true, false);
-    private static final Reading NO_HELMET = new Reading(false, false, false, false, false);
-    private static final Reading PARTIAL = new Reading(true, true, false, false, false);
-    private static final Reading PARTIAL_OPEN = new Reading(true, false, false, false, false);
+    private static final Reading NOTHING = new Reading(false, false, false, false, false, false);
+    private static final Reading JOINED = new Reading(true, true, false, true, true, false);
+    private static final Reading GOING_ON = new Reading(true, true, true, false, false, false);
+    private static final Reading COMING_OFF = new Reading(true, true, true, false, false, true);
+    private static final Reading GOING_ON_OPEN = new Reading(true, false, true, false, false, false);
+    private static final Reading READY = new Reading(true, true, false, true, false, false);
+    private static final Reading OPEN = new Reading(true, false, false, true, false, false);
+    private static final Reading NO_HELMET = new Reading(false, false, false, false, false, false);
+    private static final Reading PARTIAL = new Reading(true, true, false, false, false, false);
+    private static final Reading PARTIAL_OPEN = new Reading(true, false, false, false, false, false);
 
     private final HudStartup hud = new HudStartup();
 
@@ -156,14 +157,14 @@ class HudStartupTest {
 
     @Test
     void joiningWithTheMaskOpenWaitsForIt() {
-        run(new Reading(true, false, false, true, true), 5);
+        run(new Reading(true, false, false, true, true, false), 5);
         assertDark("mask open");
         assertEquals(5, run(READY, 60).size());
     }
 
     @Test
     void joiningWhileASuitGoesOnStillGetsTheSequence() {
-        run(new Reading(true, true, true, false, true), 5);
+        run(new Reading(true, true, true, false, true, false), 5);
         assertDark("on its way");
         assertEquals(5, run(READY, 60).size());
     }
@@ -201,6 +202,16 @@ class HudStartupTest {
         run(GOING_ON, 20);
         assertEquals(Map.of(), run(PARTIAL, 60));
         assertFinished("no sequence");
+    }
+
+    @Test
+    void aSuitThatWasRefusedToComeOffIsShownFinishedAtOnce() {
+        run(JOINED, 3);
+        assertEquals(Map.of(), run(COMING_OFF, 40));
+        assertDark("on its way off");
+        assertEquals(Map.of(), run(READY, 1));
+        assertFinished("it never came off");
+        assertEquals(Map.of(), run(READY, 60));
     }
 
     @Test

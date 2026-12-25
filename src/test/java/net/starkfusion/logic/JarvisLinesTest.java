@@ -73,6 +73,59 @@ class JarvisLinesTest {
     }
 
     @Test
+    void onlyTheLowestPowerLineOfADropIsShown() {
+        lines.add("icing", false);
+        lines.addPower("40", false);
+        lines.addPower("20", false);
+        lines.addPower("15", true);
+        lines.addPower("13", true);
+        assertEquals("13", lines.tick(0L, false));
+        assertEquals("icing", lines.tick(SHOWN, false), "the others are no news about power");
+        assertNull(lines.tick(2 * SHOWN, false));
+    }
+
+    @Test
+    void aPowerLineThatIsPushedAsideDoesNotReturn() {
+        lines.addPower("40", false);
+        assertEquals("40", lines.tick(0L, false));
+        lines.addPower("15", true);
+        assertEquals("15", lines.tick(50L, false));
+        assertNull(lines.tick(50L + SHOWN, false));
+    }
+
+    @Test
+    void aLaterPowerLineWaitsForTheOneOnScreen() {
+        lines.addPower("13", true);
+        assertEquals("13", lines.tick(0L, false));
+        lines.addPower("11", true);
+        assertNull(lines.tick(50L, false));
+        assertEquals("11", lines.tick(SHOWN, false));
+    }
+
+    @Test
+    void theClosingLineGoesBeforeOrdinaryLinesButNotUrgentOnes() {
+        lines.add("a", false);
+        lines.add("b", false);
+        lines.tick(0L, false);
+        lines.addNext("ready");
+        assertEquals("ready", lines.tick(50L, false), "at once");
+        assertEquals("a", lines.tick(50L + SHOWN, false), "and the one it pushed aside returns");
+        lines.add("low", true);
+        lines.addNext("ready");
+        assertEquals("low", lines.tick(100L + SHOWN, false));
+        assertEquals("ready", lines.tick(100L + 2 * SHOWN, false));
+    }
+
+    @Test
+    void theClosingLineFitsInAFullQueue() {
+        for (int i = 0; i < 20; i++) {
+            lines.add("line " + i, false);
+        }
+        lines.addNext("ready");
+        assertEquals("ready", lines.tick(0L, false));
+    }
+
+    @Test
     void aLineCanBeTakenBack() {
         lines.add("ready", false);
         lines.add("a", false);
@@ -101,6 +154,7 @@ class JarvisLinesTest {
                 default -> false;
             };
             assertEquals(urgent, alert.isUrgent(), alert.name());
+            assertEquals(alert != JarvisAlert.ICING && alert != JarvisAlert.TOXICITY_STAGE, alert.isPower(), alert.name());
         }
     }
 }

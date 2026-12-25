@@ -22,9 +22,10 @@ import net.starkfusion.power.SuitPowerTicker;
 
 /**
  * Client queue of JARVIS lines. Each line shows for {@link JarvisLines#DISPLAY_MILLIS} with its sound, one after
- * another, so a big drop that crosses several thresholds is still heard in order. Lines about too little power go first;
+ * another. A big drop that crosses several thresholds gives one line, the lowest. Lines about too little power go first;
  * the others wait while the HUD lights up ({@link JarvisHudStartup}). Advanced on the client tick, so it keeps moving
- * with the HUD hidden (F1); emptied when the JARVIS suit comes off. Drawn by {@link JarvisHudOverlay}.
+ * with the HUD hidden (F1); emptied when the JARVIS suit comes off and when the player respawns or changes
+ * dimension. Drawn by {@link JarvisHudOverlay}.
  */
 public final class JarvisMessages {
     /** One line and the sound it comes with. */
@@ -37,12 +38,17 @@ public final class JarvisMessages {
     }
 
     public static void receive(JarvisAlertPayload alert) {
-        LINES.add(new Line(text(alert), SFSounds.forAlert(alert.alert())), alert.alert().isUrgent());
+        Line line = new Line(text(alert), SFSounds.forAlert(alert.alert()));
+        if (alert.alert().isPower()) {
+            LINES.addPower(line, alert.alert().isUrgent());
+        } else {
+            LINES.add(line, alert.alert().isUrgent());
+        }
     }
 
-    /** Puts a line of the client's own last among the ordinary ones. */
-    static void say(Line line) {
-        LINES.add(line, false);
+    /** Shows a line of the client's own now, or right after the urgent ones. */
+    static void sayNext(Line line) {
+        LINES.addNext(line);
     }
 
     /** Drops a line that no longer holds. */
@@ -95,11 +101,18 @@ public final class JarvisMessages {
             clear();
         }
 
+        /** Respawn or another dimension: a new player, and what was said about the old one no longer holds. */
+        @SubscribeEvent
+        public static void onNewPlayer(ClientPlayerNetworkEvent.Clone event) {
+            clear();
+        }
+
         @SubscribeEvent
         public static void onClientTick(ClientTickEvent.Post event) {
             Minecraft mc = Minecraft.getInstance();
             JarvisHudStartup.tick(mc);
             tick(mc);
+            JarvisHudOverlay.tick(mc);
         }
     }
 }

@@ -30,6 +30,7 @@
   "hud.stark_fusion.jarvis.no_reactor": "Ingen reaktor",
   "hud.stark_fusion.jarvis.power": "Strøm %s %%",
   "hud.stark_fusion.jarvis.weapons.absent": "Ingen våpen",
+  "hud.stark_fusion.jarvis.weapons.backup": "Bare flammekaster",
   "hud.stark_fusion.jarvis.weapons.locked": "Våpen låst",
   "hud.stark_fusion.jarvis.weapons.ready": "Våpen klare",
   "item.stark_fusion.arc_reactor_mk1": "Arc-reaktor Mk I",

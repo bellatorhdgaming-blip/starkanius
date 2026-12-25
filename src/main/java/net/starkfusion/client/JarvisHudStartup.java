@@ -8,6 +8,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.starkfusion.SFConfig;
 import net.starkfusion.SFSounds;
 import net.starkfusion.attachment.SFAttachments;
+import net.starkfusion.attachment.SuitUpState;
 import net.starkfusion.logic.HudStartup;
 import net.starkfusion.logic.HudStartup.Reading;
 import net.starkfusion.logic.HudStartup.Step;
@@ -46,9 +47,10 @@ final class JarvisHudStartup {
         }
         boolean helmetOn = SuitPowerTicker.chestBattery(player) != null && JarvisAlerts.hasJarvis(player)
             && SuitHudStatus.hasMask(player);
+        SuitUpState suitUp = player.getExistingDataOrNull(SFAttachments.SUIT_UP);
         Step step = HUD.tick(new Reading(helmetOn, helmetOn && SuitHudStatus.isMaskClosed(player),
-                player.getExistingDataOrNull(SFAttachments.SUIT_UP) != null, SuitUp.isSuitedUp(player),
-                player.tickCount <= JOIN_TICKS),
+                suitUp != null, SuitUp.isSuitedUp(player),
+                player.tickCount <= JOIN_TICKS, suitUp != null && !suitUp.puttingOn()),
             SFConfig.shortSuitUp() ? HudStartup.SHORT_DURATION : HudStartup.DURATION);
         if (closingLine != null && !HUD.shows(Step.FRAME)) {
             JarvisMessages.takeBack(closingLine);
@@ -56,7 +58,7 @@ final class JarvisHudStartup {
         }
         if (step == Step.MESSAGE) {
             closingLine = new JarvisMessages.Line(closingText(SuitHudStatus.of(player)), SFSounds.JARVIS_NOTICE.get());
-            JarvisMessages.say(closingLine);
+            JarvisMessages.sayNext(closingLine);
         } else if (step != null && !mc.options.hideGui) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.8F, 0.08F));
         }

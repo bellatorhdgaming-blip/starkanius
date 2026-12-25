@@ -1,18 +1,24 @@
 package net.starkfusion.client;
 
+import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.starkfusion.StarkFusion;
 import net.starkfusion.attachment.SFAttachments;
+import net.starkfusion.logic.HudLayout;
 import net.starkfusion.logic.HudStartup;
 import net.starkfusion.logic.HudStartup.Step;
 import net.starkfusion.power.JarvisAlerts;
@@ -45,6 +51,19 @@ public final class JarvisHudOverlay {
     private static final int VEIN_RGB = 0x0B2A12;
     private static final int VEIN_MAX_ALPHA = 0x30;
 
+    private static final int BOSS_BAR_HEIGHT = 5;
+
+    /** One line of status, shown from its step of the start-up. */
+    private record Row(Step step, Component text, int color) {
+    }
+
+    /** Power, flight and weapons, or nothing without a JARVIS suit. */
+    private static List<Row> rows = List.of();
+    /** Where the widest of the rows ends. */
+    private static int right;
+    private static int bossLeft;
+    private static int bossBottom;
+
     private JarvisHudOverlay() {
     }
 
@@ -62,72 +81,96 @@ public final class JarvisHudOverlay {
         return percent <= RED_PERCENT ? RED : percent <= SuitHudStatus.YELLOW_PERCENT ? YELLOW : WHITE;
     }
 
-    private static void renderHud(GuiGraphicsExtractor graphics, DeltaTracker delta) {
-        Minecraft mc = Minecraft.getInstance();
+    /** Texts, colours and widths are worked out once a tick; the frames in between only draw them. */
+    static void tick(Minecraft mc) {
         LocalPlayer player = mc.player;
-        if (player == null || mc.options.hideGui) {
+        if (player == null || SuitPowerTicker.chestBattery(player) == null || !JarvisAlerts.hasJarvis(player)) {
+            rows = List.of();
             return;
         }
-        if (SuitPowerTicker.chestBattery(player) == null || !JarvisAlerts.hasJarvis(player)) {
+        SuitHudStatus status = SuitHudStatus.of(player);
+        Row power = status.percent() == SuitHudStatus.NO_REACTOR
+            ? new Row(Step.POWER, Component.translatable("hud.stark_fusion.jarvis.no_reactor"), RED)
+            : new Row(Step.POWER, Component.translatable("hud.stark_fusion.jarvis.power", status.percent()), powerColor(status.percent()));
+        rows = List.of(power, stateRow(Step.FLIGHT, "flight", status.flight()), stateRow(Step.WEAPONS, "weapons", status.weapons()));
+        right = 0;
+        for (Row row : rows) {
+            right = Math.max(right, MARGIN + mc.font.width(row.text()));
+        }
+    }
+
+    /** The boss bars are drawn before the HUD in every frame. Only the ones that are really shown come here. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onBossBar(CustomizeGuiOverlayEvent.BossEventProgress event) {
+        bossLeft = event.getX();
+        bossBottom = event.getY() + BOSS_BAR_HEIGHT;
+    }
+
+    private static void renderHud(GuiGraphicsExtractor graphics, DeltaTracker delta) {
+        int bossEnd = bossBottom;
+        bossBottom = 0;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.options.hideGui || rows.isEmpty()) {
             return;
         }
         HudStartup hud = JarvisHudStartup.hud();
         if (hud.shows(Step.FRAME)) {
             renderFrame(graphics, hud.frameProgress(delta.getGameTimeDeltaPartialTick(false)));
         }
-        if (hud.shows(Step.POWER)) {
-            SuitHudStatus status = SuitHudStatus.of(player);
-            if (status.percent() == SuitHudStatus.NO_REACTOR) {
-                row(graphics, mc, 0, Component.translatable("hud.stark_fusion.jarvis.no_reactor"), RED);
-            } else {
-                row(graphics, mc, 0, Component.translatable("hud.stark_fusion.jarvis.power", status.percent()),
-                    powerColor(status.percent()));
-            }
-            if (hud.shows(Step.FLIGHT)) {
-                stateRow(graphics, mc, 1, "flight", status.flight());
-            }
-            if (hud.shows(Step.WEAPONS)) {
-                stateRow(graphics, mc, 2, "weapons", status.weapons());
+        int chatTop = mc.screen instanceof ChatScreen
+            ? HudLayout.chatTop(graphics.guiHeight(), ChatComponent.getHeight(mc.options.chatHeightFocused().get()), mc.options.chatScale().get())
+            : HudLayout.NO_CHAT;
+        int lineHeight = mc.font.lineHeight;
+        int top = HudLayout.top(MARGIN, right, bossLeft, bossEnd);
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
+            int y = top + i * (lineHeight + 2);
+            if (hud.shows(row.step()) && !HudLayout.isCovered(y, lineHeight, chatTop)) {
+                graphics.text(mc.font, row.text(), MARGIN, y, row.color(), true);
             }
         }
-        // Always on the same row, so it does not jump when the mask opens.
+        // Always under the other rows, so it does not jump when the mask opens.
         Component line = JarvisMessages.current();
         if (line != null) {
-            row(graphics, mc, 3, line, JARVIS_BLUE);
+            int y = HudLayout.top(top + rows.size() * (lineHeight + 2), MARGIN + mc.font.width(line), bossLeft, bossEnd);
+            if (!HudLayout.isCovered(y, lineHeight, chatTop)) {
+                graphics.text(mc.font, line, MARGIN, y, JARVIS_BLUE, true);
+            }
         }
     }
 
-    private static void row(GuiGraphicsExtractor graphics, Minecraft mc, int row, Component text, int color) {
-        graphics.text(mc.font, text, MARGIN, MARGIN + row * (mc.font.lineHeight + 2), color, true);
-    }
-
-    private static void stateRow(GuiGraphicsExtractor graphics, Minecraft mc, int row, String system, SuitHudStatus.State state) {
+    private static Row stateRow(Step step, String system, SuitHudStatus.State state) {
         int color = switch (state) {
             case ABSENT -> GREY;
             case LOCKED -> RED;
             case BACKUP -> YELLOW;
             case READY -> WHITE;
         };
-        row(graphics, mc, row, Component.translatable(
-            "hud.stark_fusion.jarvis." + system + "." + state.name().toLowerCase(Locale.ROOT)), color);
+        return new Row(step, Component.translatable("hud.stark_fusion.jarvis." + system + "." + state.name().toLowerCase(Locale.ROOT)), color);
     }
 
     /** An angle in each corner of the screen that grows out from the corner. */
     private static void renderFrame(GuiGraphicsExtractor graphics, float progress) {
         int length = Math.round(FRAME_LENGTH * progress);
-        int right = graphics.guiWidth() - 1;
-        int bottom = graphics.guiHeight() - 1;
         if (length <= 0) {
             return;
         }
-        for (int y : new int[] {1, bottom - 1}) {
-            graphics.fill(1, y, 1 + length, y + 1, FRAME_COLOR);
-            graphics.fill(right - length, y, right, y + 1, FRAME_COLOR);
-        }
-        for (int x : new int[] {1, right - 1}) {
-            graphics.fill(x, 2, x + 1, 1 + length / 2, FRAME_COLOR);
-            graphics.fill(x, bottom - length / 2, x + 1, bottom - 1, FRAME_COLOR);
-        }
+        int right = graphics.guiWidth() - 1;
+        int bottom = graphics.guiHeight() - 1;
+        horizontalLines(graphics, 1, right, length);
+        horizontalLines(graphics, bottom - 1, right, length);
+        verticalLines(graphics, 1, bottom, length / 2);
+        verticalLines(graphics, right - 1, bottom, length / 2);
+    }
+
+    private static void horizontalLines(GuiGraphicsExtractor graphics, int y, int right, int length) {
+        graphics.fill(1, y, 1 + length, y + 1, FRAME_COLOR);
+        graphics.fill(right - length, y, right, y + 1, FRAME_COLOR);
+    }
+
+    private static void verticalLines(GuiGraphicsExtractor graphics, int x, int bottom, int length) {
+        graphics.fill(x, 2, x + 1, 1 + length, FRAME_COLOR);
+        graphics.fill(x, bottom - length, x + 1, bottom - 1, FRAME_COLOR);
     }
 
     /** Concentric frames, most opaque at the screen edge, as a cheap vignette made of plain fills. */

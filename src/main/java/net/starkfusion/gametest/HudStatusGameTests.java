@@ -28,7 +28,10 @@ import net.starkfusion.power.SuitHudStatus;
 import net.starkfusion.power.SuitHudStatus.State;
 import net.starkfusion.power.SuitUp;
 import net.threetag.palladium.component.PalladiumDataComponents;
+import net.threetag.palladium.power.PowerInstance;
 import net.threetag.palladium.power.PowerUtil;
+import net.threetag.palladium.power.ability.AbilityInstance;
+import net.threetag.palladium.power.ability.enabling.KeyBindEnablingHandler;
 
 /** GameTests for what the suit HUD reads. The order it lights up in is JUnit; the drawing is only in the game. */
 @EventBusSubscriber(modid = StarkFusion.MOD_ID)
@@ -44,6 +47,7 @@ public final class HudStatusGameTests {
             StarkFusion.id("hud_status"), new TestEnvironmentDefinition.AllOf(List.of()));
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(environment, EMPTY_STRUCTURE, 60, 0, true);
         GameTestSupport.add(event, data, "hud_flight_and_weapons_follow_the_suit", HudStatusGameTests::flightAndWeaponsFollowTheSuit);
+        GameTestSupport.add(event, data, "hud_weapons_agree_with_the_keys", HudStatusGameTests::weaponsAgreeWithTheKeys);
         GameTestSupport.add(event, data, "hud_all_ready_needs_power", HudStatusGameTests::allReadyNeedsPower);
         GameTestSupport.add(event, data, "hud_mask_is_closed_when_it_is_all_the_way_down", HudStatusGameTests::maskIsClosedWhenItIsDown);
     }
@@ -98,8 +102,36 @@ public final class HudStatusGameTests {
             "the reserve", 2, State.BACKUP, State.LOCKED);
         check(helper, wearer(helper, "mark_3", ReactorTier.T1_CAVE, ReactorTier.T1_CAVE.capacity() / 2, 0L, SuitModule.UNIBEAM),
             "a unibeam on a small reactor", 50, State.READY, State.LOCKED);
+        check(helper, wearer(helper, "mark_3", t2, 16_000L, 0L, SuitModule.LASER),
+            "a laser on 4 %", 4, State.READY, State.LOCKED);
+        check(helper, wearer(helper, "mark_3", t2, 16_000L, 0L, SuitModule.LASER, SuitModule.FLAMETHROWER),
+            "only the flamethrower works on 4 %", 4, State.READY, State.BACKUP);
+        check(helper, wearer(helper, "mark_3", t2, 16_000L, 0L, SuitModule.FLAMETHROWER),
+            "a flamethrower alone", 4, State.READY, State.READY);
+        check(helper, wearer(helper, "mark_3", t2, 100L, 0L, SuitModule.LASER, SuitModule.FLAMETHROWER),
+            "nothing works on 100 FE", 0, State.READY, State.LOCKED);
         check(helper, wearer(helper, "mark_3", ReactorTier.NONE, 200_000L, 0L, SuitModule.REPULSOR),
             "no reactor", SuitHudStatus.NO_REACTOR, State.LOCKED, State.LOCKED);
+        helper.succeed();
+    }
+
+    /** One weapon at a time, at levels around every limit: the HUD says ready exactly when the key works. */
+    private static void weaponsAgreeWithTheKeys(GameTestHelper helper) {
+        for (ReactorTier tier : List.of(ReactorTier.T1_CAVE, ReactorTier.T2_PALLADIUM)) {
+            for (SuitModule weapon : List.of(SuitModule.REPULSOR, SuitModule.UNIBEAM, SuitModule.LASER, SuitModule.FLAMETHROWER)) {
+                for (long stored : new long[] {149, 150, 299, 300, 1_999, 2_000, 4_999, 5_000, 9_999, 10_000, 19_999, 20_000, 50_000}) {
+                    Player player = wearer(helper, "mark_3", tier, stored, 0L, weapon);
+                    PowerInstance power = PowerUtil.getPowerHandler(player).getPowerInstance(StarkFusion.id("suit/modules"));
+                    AbilityInstance<?> ability = power.getAbilities().get(weapon.getSerializedName());
+                    power.tick(false);
+                    State shown = SuitHudStatus.of(player).weapons(); // before the shot takes its power
+                    ((KeyBindEnablingHandler) ability.getAbility().getStateManager().getEnablingHandler()).onKeyPressed(player, ability);
+                    power.tick(false);
+                    helper.assertTrue(shown == (ability.isEnabled() ? State.READY : State.LOCKED),
+                        weapon + " with " + stored + " FE on " + tier + " fires: " + ability.isEnabled() + ", HUD: " + shown);
+                }
+            }
+        }
         helper.succeed();
     }
 

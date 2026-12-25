@@ -28,9 +28,11 @@ public final class HudStartup {
      * @param suitUpGoing a suit is going on or coming off
      * @param suitedUp    the whole suit is on and nothing is going on
      * @param justJoined  the player has just come into the world, so nothing that is seen now was put on now
+     * @param comingOff   the suit that is moving is coming off. If it stays on after all, nothing was put on
      */
-    public record Reading(boolean helmetOn, boolean maskClosed, boolean suitUpGoing, boolean suitedUp, boolean justJoined) {
-        private static final Reading NOTHING = new Reading(false, false, false, false, false);
+    public record Reading(boolean helmetOn, boolean maskClosed, boolean suitUpGoing, boolean suitedUp, boolean justJoined,
+                          boolean comingOff) {
+        private static final Reading NOTHING = new Reading(false, false, false, false, false, false);
     }
 
     private enum Phase {
@@ -56,7 +58,8 @@ public final class HudStartup {
         switch (phase) {
             case DARK -> {
                 boolean maskFellShut = before.helmetOn() && !before.maskClosed();
-                boolean suitUpFinished = before.suitUpGoing() && now.suitedUp();
+                boolean stayedOn = before.comingOff();
+                boolean suitUpFinished = before.suitUpGoing() && !stayedOn && now.suitedUp();
                 if (maskFellShut || suitUpFinished) {
                     phase = Phase.STARTING;
                     age = 0;
@@ -64,7 +67,7 @@ public final class HudStartup {
                     waiting = false;
                     return Step.FRAME;
                 }
-                if (now.suitedUp() && !before.suitedUp() && !now.justJoined()) {
+                if (now.suitedUp() && !before.suitedUp() && !now.justJoined() && !stayedOn) {
                     waiting = true;
                     waited = 0;
                 }

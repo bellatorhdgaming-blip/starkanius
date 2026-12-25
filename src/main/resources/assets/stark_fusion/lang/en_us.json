@@ -30,6 +30,7 @@
   "hud.stark_fusion.jarvis.no_reactor": "No reactor",
   "hud.stark_fusion.jarvis.power": "Power %s%%",
   "hud.stark_fusion.jarvis.weapons.absent": "No weapons",
+  "hud.stark_fusion.jarvis.weapons.backup": "Flamethrower only",
   "hud.stark_fusion.jarvis.weapons.locked": "Weapons locked",
   "hud.stark_fusion.jarvis.weapons.ready": "Weapons ready",
   "item.stark_fusion.arc_reactor_mk1": "Arc Reactor Mk I",

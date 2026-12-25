@@ -15,6 +15,11 @@ public enum JarvisAlert {
     /** Palladium poisoning reached a higher stage; the event's percent is the blood toxicity. */
     TOXICITY_STAGE;
 
+    /** Says something about the charge, so a later one makes it old news. */
+    public boolean isPower() {
+        return this != ICING && this != TOXICITY_STAGE;
+    }
+
     /** Too little power (under 15 %) to wait for other lines, or for the HUD to start. */
     public boolean isUrgent() {
         return switch (this) {
