@@ -1,6 +1,8 @@
 package net.starkfusion.gametest;
 
 import com.mojang.authlib.GameProfile;
+import io.netty.channel.ChannelFutureListener;
+import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -18,8 +20,10 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.Connection;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -61,6 +65,7 @@ import net.starkfusion.item.SuitcaseItem;
 import net.starkfusion.logic.ReactorTier;
 import net.starkfusion.logic.SuitModule;
 import net.starkfusion.power.SuitPowerBuffer;
+import net.starkfusion.power.SuitUp;
 import net.starkfusion.recipe.FabricatingRecipe;
 import net.threetag.palladium.power.EntityPowerHandler;
 import net.threetag.palladium.power.PowerInstance;
@@ -85,6 +90,7 @@ public final class SuitcaseGameTests {
         Holder<TestEnvironmentDefinition<?>> environment = event.registerEnvironment(
             StarkFusion.id("suitcase"), new TestEnvironmentDefinition.AllOf(List.of()));
         TestData<Holder<TestEnvironmentDefinition<?>>> data = new TestData<>(environment, EMPTY_STRUCTURE, 20, 0, true);
+        TestData<Holder<TestEnvironmentDefinition<?>>> slow = new TestData<>(environment, EMPTY_STRUCTURE, 80, 0, true);
         GameTestSupport.add(event, data, "fresh_case_deploys_four_pieces", SuitcaseGameTests::freshCaseDeploysFourPieces);
         GameTestSupport.add(event, data, "case_moves_worn_armor_to_inventory", SuitcaseGameTests::caseMovesWornArmorToInventory);
         GameTestSupport.add(event, data, "case_drops_armor_when_inventory_full", SuitcaseGameTests::caseDropsArmorWhenInventoryFull);
@@ -98,9 +104,13 @@ public final class SuitcaseGameTests {
         GameTestSupport.add(event, data, "dead_and_spectators_cannot_use_case", SuitcaseGameTests::deadAndSpectatorsCannotUseCase);
         GameTestSupport.add(event, data, "odd_case_contents_are_kept", SuitcaseGameTests::oddCaseContentsAreKept);
         GameTestSupport.add(event, data, "case_plays_its_own_sound", SuitcaseGameTests::casePlaysItsOwnSound);
-        GameTestSupport.add(event, data, "pack_ability_packs_on_its_key", SuitcaseGameTests::packAbilityPacksOnItsKey);
+        GameTestSupport.add(event, slow, "pack_ability_packs_on_its_key", SuitcaseGameTests::packAbilityPacksOnItsKey);
         GameTestSupport.add(event, data, "case_fits_in_no_container_item", SuitcaseGameTests::caseFitsInNoContainerItem);
         GameTestSupport.add(event, data, "destroyed_case_drops_the_suit", SuitcaseGameTests::destroyedCaseDropsTheSuit);
+        GameTestSupport.add(event, data, "offhand_case_keeps_armor_out_of_the_hand", SuitcaseGameTests::offhandCaseKeepsArmorOutOfTheHand);
+        GameTestSupport.add(event, data, "deploy_keeps_power_of_the_old_chestplate", SuitcaseGameTests::deployKeepsPowerOfTheOldChestplate);
+        GameTestSupport.add(event, data, "case_without_a_suit_says_so", SuitcaseGameTests::caseWithoutASuitSaysSo);
+        GameTestSupport.add(event, data, "only_a_new_case_brings_a_reactor", SuitcaseGameTests::onlyANewCaseBringsAReactor);
         GameTestSupport.add(event, data, "only_the_case_has_a_recipe", SuitcaseGameTests::onlyTheCaseHasARecipe);
     }
 
@@ -200,8 +210,11 @@ public final class SuitcaseGameTests {
         return all;
     }
 
+    /** A new suit: the reactor that went into the case is mounted in the chestplate. */
     private static ItemStack[] suit(GameTestHelper helper) {
-        return new ItemStack[] {piece(helper, 0), piece(helper, 1), piece(helper, 2), piece(helper, 3)};
+        ItemStack[] suit = {piece(helper, 0), piece(helper, 1), piece(helper, 2), piece(helper, 3)};
+        suit[1].set(SFDataComponents.ARC_REACTOR.get(), new ArcReactorData(ReactorTier.T2_PALLADIUM, 0));
+        return suit;
     }
 
     private static void checkWorn(GameTestHelper helper, Player player, ItemStack... expected) {
@@ -374,13 +387,20 @@ public final class SuitcaseGameTests {
         helper.succeed();
     }
 
+    /** With a channel, because the suit-up asks it whether the client knows its packet. */
+    private static Connection connection() {
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        return connection;
+    }
+
     /** The whole way a right click takes on the server, which writes the used stack back to the hand afterwards. */
     private static void rightClickGoesThroughTheGame(GameTestHelper helper) {
         for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
             MinecraftServer server = helper.getLevel().getServer();
             CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(CLICKER, "case-clicker"), false);
             ServerPlayer player = new ServerPlayer(server, helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
-            new ServerGamePacketListenerImpl(server, new Connection(PacketFlow.SERVERBOUND), player, cookie) {
+            new ServerGamePacketListenerImpl(server, connection(), player, cookie) {
                 @Override
                 public void send(Packet<?> packet) {
                 }
@@ -397,6 +417,78 @@ public final class SuitcaseGameTests {
             checkBelongings(helper, player, mode + " after two clicks", join(oldArmor(), suit(helper)));
             onGround(helper, player).forEach(ItemEntity::discard);
         }
+        helper.succeed();
+    }
+
+    /** Old armor in the selected slot would be put on again by a right click that is held a moment too long. */
+    private static void offhandCaseKeepsArmorOutOfTheHand(GameTestHelper helper) {
+        for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+            for (boolean full : new boolean[] {false, true}) {
+                Player player = holder(helper, mode, InteractionHand.OFF_HAND);
+                wear(player, oldArmor());
+                if (full) {
+                    fillInventory(player);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                }
+                use(helper, player, InteractionHand.OFF_HAND);
+                checkWorn(helper, player, suit(helper));
+                check(helper, player.getMainHandItem().isEmpty(), mode + ": the empty hand stays empty, got " + player.getMainHandItem());
+                check(helper, onGround(helper, player).size() == (full ? 4 : 0), "on the ground only when there is no other room");
+                checkBelongings(helper, player, mode + " from the offhand", join(oldArmor(), suit(helper)));
+                onGround(helper, player).forEach(ItemEntity::discard);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Up to a second of power is not written to the chestplate yet when the case pushes it into the inventory. */
+    private static void deployKeepsPowerOfTheOldChestplate(GameTestHelper helper) {
+        Player player = holder(helper, GameType.SURVIVAL, InteractionHand.MAIN_HAND);
+        ItemStack old = usedSuit(helper)[1];
+        player.setItemSlot(EquipmentSlot.CHEST, old.copy());
+        SuitBattery now = new SuitBattery(249_000L, 8_000L);
+        SuitPowerBuffer.record(player, now, null);
+        use(helper, player, InteractionHand.MAIN_HAND);
+        old.set(SFDataComponents.SUIT_BATTERY.get(), now);
+        checkBelongings(helper, player, "with the last second of power", join(suit(helper), old));
+        helper.succeed();
+    }
+
+    private static void caseWithoutASuitSaysSo(GameTestHelper helper) {
+        List<String> told = new ArrayList<>();
+        MinecraftServer server = helper.getLevel().getServer();
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(CLICKER, "case-clicker"), false);
+        ServerPlayer player = new ServerPlayer(server, helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
+        new ServerGamePacketListenerImpl(server, connection(), player, cookie) {
+            @Override
+            public void send(Packet<?> packet, ChannelFutureListener listener) {
+                if (packet instanceof ClientboundSystemChatPacket chat && chat.overlay()
+                    && chat.content().getContents() instanceof TranslatableContents text) {
+                    told.add(text.getKey());
+                }
+            }
+        };
+        player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 1, 1))));
+        ItemStack odd = suitcase();
+        odd.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND, 3))));
+        player.setItemInHand(InteractionHand.MAIN_HAND, odd.copy());
+        check(helper, !SuitcaseItem.deploy(player, InteractionHand.MAIN_HAND), "nothing to put on");
+        check(helper, told.equals(List.of("item.stark_fusion.mark_5_case.no_suit")), "the player is told, got " + told);
+        check(helper, ItemStack.matches(odd, player.getMainHandItem()), "the case is untouched");
+        helper.succeed();
+    }
+
+    /** Reactors must not come from nowhere: a suit packed without one unfolds without one. */
+    private static void onlyANewCaseBringsAReactor(GameTestHelper helper) {
+        Player player = holder(helper, GameType.SURVIVAL, InteractionHand.MAIN_HAND);
+        use(helper, player, InteractionHand.MAIN_HAND);
+        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        check(helper, new ArcReactorData(ReactorTier.T2_PALLADIUM, 0).equals(chest.get(SFDataComponents.ARC_REACTOR.get())),
+            "a new case has the reactor from its recipe, got " + chest.get(SFDataComponents.ARC_REACTOR.get()));
+        chest.remove(SFDataComponents.ARC_REACTOR.get());
+        check(helper, SuitcaseItem.pack(player), "packs without a reactor");
+        use(helper, player, InteractionHand.MAIN_HAND);
+        check(helper, !player.getItemBySlot(EquipmentSlot.CHEST).has(SFDataComponents.ARC_REACTOR.get()), "and gets no new one");
         helper.succeed();
     }
 
@@ -488,9 +580,16 @@ public final class SuitcaseGameTests {
         List<String> once = List.of("stark_fusion:suit.case_unfold");
         List<String> unfolding = heard(player, () -> use(helper, player, InteractionHand.MAIN_HAND));
         check(helper, unfolding.equals(once), "one sound for all four pieces, heard " + unfolding);
-        List<String> packing = heard(player, () -> SuitcaseItem.pack(player));
+        GameTestSupport.finishSuitUp(player);
+        List<String> packing = heard(player, () -> {
+            SuitcaseItem.startPacking(player);
+            SuitcaseItem.pack(player);
+        });
         check(helper, packing.equals(once), "and one when packing, heard " + packing);
-        List<String> refused = heard(player, () -> SuitcaseItem.pack(player));
+        List<String> refused = heard(player, () -> {
+            SuitcaseItem.startPacking(player);
+            SuitcaseItem.pack(player);
+        });
         check(helper, refused.isEmpty(), "none when nothing happens, heard " + refused);
         helper.succeed();
     }
@@ -502,6 +601,7 @@ public final class SuitcaseGameTests {
             player.setItemSlot(ARMOR[i], stack);
             NeoForge.EVENT_BUS.post(new LivingEquipmentChangeEvent(player, ARMOR[i], ItemStack.EMPTY, stack));
         }
+        GameTestSupport.finishSuitUp(player);
         EntityPowerHandler handler = PowerUtil.getPowerHandler(player);
         handler.tick();
         PowerInstance power = handler.getPowerInstance(StarkFusion.id("suit/mark_5"));
@@ -515,9 +615,18 @@ public final class SuitcaseGameTests {
         for (int i = 0; i < 3; i++) {
             power.tick(false);
         }
-        check(helper, player.getMainHandItem().is(SFItems.MARK_5_CASE.get()), "the key packs the suit");
-        checkBelongings(helper, player, "packed by key", join(usedSuit(helper), player.getMainHandItem()));
-        helper.succeed();
+        checkWorn(helper, player, usedSuit(helper));
+        long pressed = helper.getLevel().getGameTime();
+        helper.onEachTick(() -> {
+            if (helper.getLevel().getGameTime() <= pressed + 45) {
+                SuitUp.tick(player);
+            }
+        });
+        helper.runAfterDelay(50, () -> {
+            check(helper, player.getMainHandItem().is(SFItems.MARK_5_CASE.get()), "the key packs the suit");
+            checkBelongings(helper, player, "packed by key", join(usedSuit(helper), player.getMainHandItem()));
+            helper.succeed();
+        });
     }
 
     private static void caseFitsInNoContainerItem(GameTestHelper helper) {

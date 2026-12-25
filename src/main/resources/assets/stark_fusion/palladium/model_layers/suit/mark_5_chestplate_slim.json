@@ -22,6 +22,34 @@
             24,
             0
           ],
+          "cubes": []
+        },
+        {
+          "name": "right_arm",
+          "pivot": [
+            -5,
+            22,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "left_arm",
+          "pivot": [
+            5,
+            22,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "m5_torso",
+          "parent": "body",
+          "pivot": [
+            0.0,
+            19.875,
+            -2.25
+          ],
           "cubes": [
             {
               "origin": [
@@ -39,7 +67,18 @@
                 32,
                 0
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m5_breast",
+          "parent": "body",
+          "pivot": [
+            0.0,
+            21.6,
+            -1.9
+          ],
+          "cubes": [
             {
               "origin": [
                 -4,
@@ -66,7 +105,18 @@
                 6,
                 0
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m5_breast_left",
+          "parent": "body",
+          "pivot": [
+            0.0,
+            21.65,
+            -1.9
+          ],
+          "cubes": [
             {
               "origin": [
                 0,
@@ -93,7 +143,18 @@
                 -6,
                 0
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m5_chest",
+          "parent": "body",
+          "pivot": [
+            0.0,
+            19.0,
+            -1.75
+          ],
+          "cubes": [
             {
               "origin": [
                 -4,
@@ -120,7 +181,18 @@
                 6,
                 0
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m5_chest_left",
+          "parent": "body",
+          "pivot": [
+            0.0,
+            19.05,
+            -1.75
+          ],
+          "cubes": [
             {
               "origin": [
                 0,
@@ -147,7 +219,18 @@
                 -6,
                 0
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m5_reactor",
+          "parent": "body",
+          "pivot": [
+            0.0,
+            19.9,
+            -3.0
+          ],
+          "cubes": [
             {
               "origin": [
                 -2.5,
@@ -164,7 +247,18 @@
                 24,
                 32
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m5_belly",
+          "parent": "body",
+          "pivot": [
+            0.0,
+            17.5,
+            -1.8
+          ],
+          "cubes": [
             {
               "origin": [
                 -3.5,
@@ -191,7 +285,18 @@
                 0,
                 0
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m5_belly2",
+          "parent": "body",
+          "pivot": [
+            0.0,
+            15.1,
+            -1.7
+          ],
+          "cubes": [
             {
               "origin": [
                 -2.5,
@@ -218,7 +323,18 @@
                 0,
                 0
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m5_back1",
+          "parent": "body",
+          "pivot": [
+            0.0,
+            20.5,
+            1.7
+          ],
+          "cubes": [
             {
               "origin": [
                 -3.5,
@@ -245,7 +361,18 @@
                 0,
                 0
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m5_back2",
+          "parent": "body",
+          "pivot": [
+            0.0,
+            19.9,
+            1.7
+          ],
+          "cubes": [
             {
               "origin": [
                 -3.0,
@@ -272,7 +399,18 @@
                 0,
                 0
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m5_back3",
+          "parent": "body",
+          "pivot": [
+            0.0,
+            17.3,
+            1.7
+          ],
+          "cubes": [
             {
               "origin": [
                 -2.5,
@@ -303,11 +441,12 @@
           ]
         },
         {
-          "name": "right_arm",
+          "name": "m5_sleeve",
+          "parent": "right_arm",
           "pivot": [
-            -5,
-            22,
-            0
+            -5.5,
+            24.2,
+            0.0
           ],
           "cubes": [
             {
@@ -326,7 +465,46 @@
                 0,
                 16
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m5_sleeve_left",
+          "parent": "left_arm",
+          "pivot": [
+            5.5,
+            24.2,
+            0.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                4,
+                12,
+                -2
+              ],
+              "size": [
+                3,
+                12,
+                4
+              ],
+              "inflate": 0.2,
+              "uv": [
+                14,
+                16
+              ]
+            }
+          ]
+        },
+        {
+          "name": "m5_upper",
+          "parent": "right_arm",
+          "pivot": [
+            -6.1,
+            19.6,
+            0.0
+          ],
+          "cubes": [
             {
               "origin": [
                 -7.6,
@@ -353,7 +531,56 @@
                 0,
                 3
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m5_upper_left",
+          "parent": "left_arm",
+          "pivot": [
+            6.1,
+            19.6,
+            0.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                4.6,
+                18.6,
+                -2
+              ],
+              "size": [
+                3,
+                2,
+                4
+              ],
+              "inflate": 0.3,
+              "uv": [
+                114,
+                32
+              ],
+              "pivot": [
+                5.6,
+                19.6,
+                0.0
+              ],
+              "rotation": [
+                0,
+                0,
+                -3
+              ]
+            }
+          ]
+        },
+        {
+          "name": "m5_bicep",
+          "parent": "right_arm",
+          "pivot": [
+            -6.1,
+            16.6,
+            0.0
+          ],
+          "cubes": [
             {
               "origin": [
                 -7.6,
@@ -380,7 +607,56 @@
                 0,
                 3
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m5_bicep_left",
+          "parent": "left_arm",
+          "pivot": [
+            6.1,
+            16.6,
+            0.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                4.6,
+                15.6,
+                -2
+              ],
+              "size": [
+                3,
+                2,
+                4
+              ],
+              "inflate": 0.3,
+              "uv": [
+                14,
+                39
+              ],
+              "pivot": [
+                5.6,
+                16.6,
+                0.0
+              ],
+              "rotation": [
+                0,
+                0,
+                -3
+              ]
+            }
+          ]
+        },
+        {
+          "name": "m5_cuff",
+          "parent": "right_arm",
+          "pivot": [
+            -6.1,
+            13.6,
+            -0.1
+          ],
+          "cubes": [
             {
               "origin": [
                 -7.6,
@@ -411,84 +687,14 @@
           ]
         },
         {
-          "name": "left_arm",
+          "name": "m5_cuff_left",
+          "parent": "left_arm",
           "pivot": [
-            5,
-            22,
-            0
+            6.1,
+            13.6,
+            -0.1
           ],
           "cubes": [
-            {
-              "origin": [
-                4,
-                12,
-                -2
-              ],
-              "size": [
-                3,
-                12,
-                4
-              ],
-              "inflate": 0.2,
-              "uv": [
-                14,
-                16
-              ]
-            },
-            {
-              "origin": [
-                4.6,
-                18.6,
-                -2
-              ],
-              "size": [
-                3,
-                2,
-                4
-              ],
-              "inflate": 0.3,
-              "uv": [
-                114,
-                32
-              ],
-              "pivot": [
-                5.6,
-                19.6,
-                0.0
-              ],
-              "rotation": [
-                0,
-                0,
-                -3
-              ]
-            },
-            {
-              "origin": [
-                4.6,
-                15.6,
-                -2
-              ],
-              "size": [
-                3,
-                2,
-                4
-              ],
-              "inflate": 0.3,
-              "uv": [
-                14,
-                39
-              ],
-              "pivot": [
-                5.6,
-                16.6,
-                0.0
-              ],
-              "rotation": [
-                0,
-                0,
-                -3
-              ]
-            },
             {
               "origin": [
                 4.6,

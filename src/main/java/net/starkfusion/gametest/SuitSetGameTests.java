@@ -48,9 +48,9 @@ import net.starkfusion.logic.SuitIcing;
 import net.starkfusion.power.IcingTracker;
 import net.starkfusion.power.ReactorResolver;
 import net.starkfusion.power.RerouteAbility;
+import net.starkfusion.power.SuitMoLangQueries;
 import net.starkfusion.power.SuitPowerTicker;
 import net.starkfusion.power.SuitStyles;
-import net.starkfusion.power.SuitMoLangQueries;
 import net.starkfusion.recipe.FabricatingRecipe;
 import net.starkfusion.recipe.FabricatorInput;
 import net.starkfusion.recipe.MountReactorRecipe;
@@ -104,6 +104,7 @@ public final class SuitSetGameTests {
         GameTestSupport.add(event, data, "mark_three_helmet_opens_over_time", SuitSetGameTests::markThreeHelmetOpensOverTime);
         GameTestSupport.add(event, data, "helmet_open_query_without_a_timed_helmet", SuitSetGameTests::helmetOpenQueryWithoutATimedHelmet);
         GameTestSupport.add(event, data, "mark_three_mask_ends_on_top_of_the_helmet", SuitSetGameTests::markThreeMaskEndsOnTopOfTheHelmet);
+        GameTestSupport.add(event, data, "every_plate_rests_where_the_model_has_it", SuitSetGameTests::everyPlateRestsWhereTheModelHasIt);
     }
 
     private static void check(GameTestHelper helper, boolean condition, String message) {
@@ -129,6 +130,7 @@ public final class SuitSetGameTests {
         for (int i = 0; i < ARMOR.length; i++) {
             equip(player, ARMOR[i], new ItemStack(piece(helper, mark, PIECES[i])));
         }
+        GameTestSupport.finishSuitUp(player);
     }
 
     private static boolean hasPower(Player player, String mark) {
@@ -462,6 +464,23 @@ public final class SuitSetGameTests {
         checkMask(helper, stand, visor, "open", -90.0F, -9.05F, 2.0F);
         helmet.set(PalladiumDataComponents.Items.OPEN_TIMER.get(), new Openable.Transition(helper.getLevel().getGameTime(), 4));
         checkMask(helper, stand, visor, "half open", -82.1563F, -9.0500F, -4.2267F);
+        helper.succeed();
+    }
+
+    /** Palladium's own MoLang compiler takes every expression of every suit, and none of them moves a suit at rest. */
+    private static void everyPlateRestsWhereTheModelHasIt(GameTestHelper helper) {
+        ArmorStand stand = helper.spawn(EntityType.ARMOR_STAND, 0, 1, 0);
+        for (String mark : SuitStyles.MARKS) {
+            for (String piece : List.of("helmet", "chestplate", "leggings", "boots")) {
+                String path = "/assets/stark_fusion/palladium/render_layers/suit/" + mark + "_" + piece + "_primary.json";
+                resource(helper, path).getAsJsonObject("overrides").asMap().forEach((part, motion) ->
+                    motion.getAsJsonObject().asMap().forEach((key, code) -> {
+                        float rest = part.equals("head.visor") && key.equals("x_rot") ? 0.0F : 2.5F;
+                        float actual = override(stand, code.getAsString()).modify(2.5F);
+                        check(helper, Math.abs(actual - rest) < 1.0E-4F, mark + " " + part + " " + key + " should rest at " + rest + ", got " + actual);
+                    }));
+            }
+        }
         helper.succeed();
     }
 

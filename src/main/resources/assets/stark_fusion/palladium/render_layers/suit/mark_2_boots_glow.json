@@ -12,5 +12,45 @@
     "type": "stark_fusion:suit_paint",
     "channel": "glow",
     "default": "#9FE9FF"
+  },
+  "overrides": {
+    "right_leg.m2_boot": {
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0, 0.12), 0, 1)",
+      "y_scale": "this * stark_fusion.suit_up(0, 0.12)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0, 0.12), 0, 1)"
+    },
+    "left_leg.m2_boot_left": {
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0, 0.12), 0, 1)",
+      "y_scale": "this * stark_fusion.suit_up(0, 0.12)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0, 0.12), 0, 1)"
+    },
+    "right_leg.m2_toe": {
+      "z": "this + 2 * (1 - stark_fusion.suit_up(0.06, 0.123))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.06, 0.15), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.06, 0.15), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.06, 0.15), 0, 1)"
+    },
+    "left_leg.m2_toe_left": {
+      "z": "this + 2 * (1 - stark_fusion.suit_up(0.06, 0.123))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.06, 0.15), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.06, 0.15), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.06, 0.15), 0, 1)"
+    },
+    "right_leg.m2_heel": {
+      "y": "this + 2 * (1 - stark_fusion.suit_up(0.1, 0.17))",
+      "z": "this + 0.5 * (1 - stark_fusion.suit_up(0.165, 0.2))",
+      "x_rot": "this - 95 * (1 - stark_fusion.suit_up(0.125, 0.19))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.1, 0.2), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.1, 0.2), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.1, 0.2), 0, 1)"
+    },
+    "left_leg.m2_heel_left": {
+      "y": "this + 2 * (1 - stark_fusion.suit_up(0.1, 0.17))",
+      "z": "this + 0.5 * (1 - stark_fusion.suit_up(0.165, 0.2))",
+      "x_rot": "this - 95 * (1 - stark_fusion.suit_up(0.125, 0.19))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.1, 0.2), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.1, 0.2), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.1, 0.2), 0, 1)"
+    }
   }
 }

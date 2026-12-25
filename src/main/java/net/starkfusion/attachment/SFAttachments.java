@@ -79,6 +79,17 @@ public final class SFAttachments {
     public static final Supplier<AttachmentType<JarvisState>> JARVIS = ATTACHMENTS.register("jarvis",
         () -> AttachmentType.builder(() -> JarvisState.INITIAL).build());
 
+    /**
+     * The suit-up that is going on, or no data at all. Synced to everyone who sees the entity, also those who start to
+     * look halfway, and never saved: after a login the suit is ready. Written by {@code SuitUp} only.
+     */
+    public static final Supplier<AttachmentType<SuitUpState>> SUIT_UP = ATTACHMENTS.register("suit_up",
+        () -> AttachmentType.builder(() -> SuitUpState.NONE).sync(SuitUpState.STREAM_CODEC).build());
+
+    /** The pieces the last suit-up was for. Server only, never saved or synced; see {@code SuitUp}. */
+    public static final Supplier<AttachmentType<WornSuit>> WORN_SUIT = ATTACHMENTS.register("worn_suit",
+        () -> AttachmentType.builder(() -> WornSuit.NONE).build());
+
     private SFAttachments() {
     }
 

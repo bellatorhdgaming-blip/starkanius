@@ -25,6 +25,7 @@ public class StarkFusion {
         SFPalladiumRegistries.register(modBus);
         SFSounds.register(modBus);
         container.registerConfig(ModConfig.Type.SERVER, SFConfig.SERVER);
+        container.registerConfig(ModConfig.Type.CLIENT, SFConfig.CLIENT);
     }
 
     public static Identifier id(String path) {

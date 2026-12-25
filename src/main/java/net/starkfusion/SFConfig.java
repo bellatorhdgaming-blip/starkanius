@@ -2,12 +2,15 @@ package net.starkfusion;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-/** Per-world server settings. More settings (PvP, EMP, destruction) arrive with the workshop reactor. */
+/** Per-world server settings, and the client's own. More settings (PvP, EMP, destruction) arrive with the workshop reactor. */
 public final class SFConfig {
     public static final ModConfigSpec SERVER;
+    /** How things look on this client. Nothing here may change what the server does. */
+    public static final ModConfigSpec CLIENT;
     private static final ModConfigSpec.BooleanValue HARDCORE_IMPLANT;
     private static final ModConfigSpec.DoubleValue TOXICITY_GAIN_MULTIPLIER;
     private static final ModConfigSpec.DoubleValue REACTOR_CAPACITY_MULTIPLIER;
+    private static final ModConfigSpec.BooleanValue SHORT_SUIT_UP;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -21,6 +24,12 @@ public final class SFConfig {
             .comment("Multiplier for the suit battery capacity of every reactor tier.")
             .defineInRange("reactorCapacityMultiplier", 1.0, 0.01, 100.0);
         SERVER = builder.build();
+
+        ModConfigSpec.Builder client = new ModConfigSpec.Builder();
+        SHORT_SUIT_UP = client
+            .comment("Show the suit-up animation at double speed. Only what you see: weapons and flight are ready at the same time as before.")
+            .define("shortSuitUpAnimation", false);
+        CLIENT = client.build();
     }
 
     private SFConfig() {
@@ -36,6 +45,11 @@ public final class SFConfig {
 
     public static double reactorCapacityMultiplier() {
         return SERVER.isLoaded() ? REACTOR_CAPACITY_MULTIPLIER.get() : 1.0;
+    }
+
+    /** Only for drawing on the client; the file is never loaded on a dedicated server. */
+    public static boolean shortSuitUp() {
+        return CLIENT.isLoaded() && SHORT_SUIT_UP.get();
     }
 
     /** Test hooks: GameTests change a value for one test; the spec stores it in memory and never writes the file. */

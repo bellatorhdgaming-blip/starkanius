@@ -15,7 +15,7 @@ import net.threetag.palladium.power.ability.AbilitySerializer;
 import net.threetag.palladium.power.ability.AbilityStateManager;
 import net.threetag.palladium.power.energybar.EnergyBarUsage;
 
-/** Palladium ability {@code stark_fusion:pack_suitcase}: on activation the worn Mark V folds into its case. */
+/** Palladium ability {@code stark_fusion:pack_suitcase}: on activation the worn Mark V begins to fold into its case. */
 public class PackSuitcaseAbility extends Ability {
     public static final MapCodec<PackSuitcaseAbility> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
         propertiesCodec(), stateCodec(), energyBarUsagesCodec()
@@ -28,7 +28,7 @@ public class PackSuitcaseAbility extends Ability {
     @Override
     public void firstTick(LivingEntity entity, AbilityInstance<?> abilityInstance) {
         if (entity instanceof Player player && !player.level().isClientSide()) {
-            SuitcaseItem.pack(player);
+            SuitcaseItem.startPacking(player);
         }
     }
 

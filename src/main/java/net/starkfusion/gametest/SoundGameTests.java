@@ -266,6 +266,7 @@ public final class SoundGameTests {
             player.setItemSlot(ARMOR[i], stack);
             NeoForge.EVENT_BUS.post(new LivingEquipmentChangeEvent(player, ARMOR[i], ItemStack.EMPTY, stack));
         }
+        GameTestSupport.finishSuitUp(player);
         return player;
     }
 

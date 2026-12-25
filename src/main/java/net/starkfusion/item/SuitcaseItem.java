@@ -5,7 +5,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -16,6 +15,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -28,13 +28,17 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.starkfusion.SFSounds;
 import net.starkfusion.StarkFusion;
+import net.starkfusion.component.SFDataComponents;
+import net.starkfusion.logic.SuitUpMethod;
 import net.starkfusion.power.SuitPowerBuffer;
+import net.starkfusion.power.SuitUp;
 
 /**
  * The Mark V as a suitcase. {@link #deploy} turns the case in a hand into the four worn pieces and {@link #pack} turns
  * the worn pieces into a case. Both run on the server and move everything in one step, so there is never a moment with
- * two suits or none. A packed suit is kept in the case's {@code minecraft:container}; a case without that component,
- * fresh from the fabricator, holds a new suit.
+ * two suits or none. The time it takes is in {@link SuitUp}: the suit unfolds after {@code deploy}, and
+ * {@link #startPacking} folds it up before {@code pack}. A packed suit is kept in the case's
+ * {@code minecraft:container}; a case without that component, fresh from the fabricator, holds a new suit.
  */
 public class SuitcaseItem extends Item {
     /** The worn pieces, in the order they are kept in the case. */
@@ -74,23 +78,33 @@ public class SuitcaseItem extends Item {
                 leftOver.add(stack);
             }
         }
-        if (suit.isEmpty() || refusedByCurse(player)) {
+        if (suit.isEmpty()) {
+            player.sendOverlayMessage(Component.translatable("item.stark_fusion.mark_5_case.no_suit").withStyle(ChatFormatting.RED));
+            return false;
+        }
+        if (refusedByCurse(player)) {
             return false;
         }
 
+        boolean emptyMainHand = player.getMainHandItem().isEmpty();
         SuitPowerBuffer.flush(player);
         player.awardStat(Stats.ITEM_USED.get(held.getItem()));
         suit.forEach((slot, stack) -> {
             leftOver.add(player.getItemBySlot(slot));
             wear(player, slot, stack);
         });
-        // The case goes last: old armor put in the freed hand would be swapped back on by a right click held a bit long.
+        // Old armor in a hand would be swapped back on by a right click held a bit long, so the case goes last.
         leftOver.forEach(stack -> giveBack(player, stack));
         held.shrink(1);
         if (held.isEmpty()) {
             player.setItemInHand(hand, ItemStack.EMPTY);
         }
-        finish(player, GameEvent.EQUIP);
+        if (emptyMainHand) {
+            clearMainHand(player);
+        }
+        playSound(player);
+        player.gameEvent(GameEvent.EQUIP);
+        SuitUp.start(player, SuitUpMethod.SUITCASE);
         return true;
     }
 
@@ -100,15 +114,7 @@ public class SuitcaseItem extends Item {
      * are worn and can be taken off by a living player.
      */
     public static boolean pack(Player player) {
-        if (!canChange(player)) {
-            return false;
-        }
-        for (EquipmentSlot slot : PIECES.keySet()) {
-            if (!player.getItemBySlot(slot).is(piece(slot))) {
-                return false;
-            }
-        }
-        if (refusedByCurse(player)) {
+        if (!canPack(player)) {
             return false;
         }
 
@@ -125,8 +131,25 @@ public class SuitcaseItem extends Item {
         } else {
             giveBack(player, packed);
         }
-        finish(player, GameEvent.UNEQUIP);
+        player.gameEvent(GameEvent.UNEQUIP);
         return true;
+    }
+
+    /**
+     * Begins to fold up a Mark V that is ready. The pieces stay on until {@link SuitUp} calls {@link #pack}, which checks
+     * everything again.
+     */
+    public static boolean startPacking(Player player) {
+        if (!SuitUp.isSuitedUp(player) || !canPack(player) || !SuitUp.startOff(player, SuitUpMethod.SUITCASE)) {
+            return false;
+        }
+        playSound(player);
+        return true;
+    }
+
+    private static boolean canPack(Player player) {
+        return canChange(player) && PIECES.keySet().stream().allMatch(slot -> player.getItemBySlot(slot).is(piece(slot)))
+            && !refusedByCurse(player);
     }
 
     private static boolean canChange(Player player) {
@@ -137,12 +160,24 @@ public class SuitcaseItem extends Item {
         return BuiltInRegistries.ITEM.getValue(StarkFusion.id("mark_5_" + PIECES.get(slot)));
     }
 
-    /** Copies of what is in the case, or a new suit when nothing was ever packed in it. */
+    /**
+     * Copies of what is in the case, or a new suit when nothing was ever packed in it. The recipe of the case uses up an
+     * {@code arc_reactor_mk2}; that one is mounted in the new suit.
+     */
     private static List<ItemStack> contents(ItemStack suitcase) {
         ItemContainerContents packed = suitcase.get(DataComponents.CONTAINER);
-        return packed != null
-            ? packed.nonEmptyItemCopyStream().toList()
-            : PIECES.keySet().stream().map(slot -> new ItemStack(piece(slot))).toList();
+        if (packed != null) {
+            return packed.nonEmptyItemCopyStream().toList();
+        }
+        List<ItemStack> suit = new ArrayList<>();
+        for (EquipmentSlot slot : PIECES.keySet()) {
+            ItemStack stack = new ItemStack(piece(slot));
+            if (slot == EquipmentSlot.CHEST) {
+                stack.set(SFDataComponents.ARC_REACTOR.get(), ArcReactorItem.dataOf(new ItemStack(SFItems.ARC_REACTOR_MK2.get())));
+            }
+            suit.add(stack);
+        }
+        return suit;
     }
 
     /** Curse of Binding holds: the player is told which piece it is, and the suit stays as it was. */
@@ -170,10 +205,27 @@ public class SuitcaseItem extends Item {
         }
     }
 
-    private static void finish(Player player, Holder<GameEvent> event) {
+    /** Moves what landed in the selected slot to another free one, or on the ground when there is none. */
+    private static void clearMainHand(Player player) {
+        ItemStack stack = player.getMainHandItem();
+        if (stack.isEmpty()) {
+            return;
+        }
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            if (slot != inventory.getSelectedSlot() && inventory.getItem(slot).isEmpty()) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                inventory.setItem(slot, stack);
+                return;
+            }
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.drop(stack, false);
+    }
+
+    private static void playSound(Player player) {
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SFSounds.CASE_UNFOLD.get(), SoundSource.PLAYERS,
             1.0F, 1.0F);
-        player.gameEvent(event);
     }
 
     /** Like a shulker box: no case with a suit inside another container item. */

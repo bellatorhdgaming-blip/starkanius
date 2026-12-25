@@ -9,5 +9,27 @@
     "type": "stark_fusion:suit_paint",
     "channel": "secondary",
     "default": "#797874"
+  },
+  "overrides": {
+    "head": {
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.74, 0.88), 0, 1)",
+      "y_scale": "this * stark_fusion.suit_up(0.74, 0.88)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.74, 0.88), 0, 1)"
+    },
+    "head.m1_face": {
+      "z": "this - 0.5 * (1 - stark_fusion.suit_up(0.958, 1))",
+      "x_rot": "this - 100 * (1 - stark_fusion.suit_up(0.91, 0.988))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.88, 1), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.88, 1), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.88, 1), 0, 1)"
+    },
+    "head.m1_brow": {
+      "y": "this - 1 * (1 - stark_fusion.suit_up(0.8, 0.856))",
+      "z": "this - 0.5 * (1 - stark_fusion.suit_up(0.852, 0.88))",
+      "x_rot": "this - 95 * (1 - stark_fusion.suit_up(0.82, 0.872))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.8, 0.88), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.8, 0.88), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.8, 0.88), 0, 1)"
+    }
   }
 }

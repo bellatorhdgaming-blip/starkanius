@@ -22,8 +22,9 @@ The suits follow the films' design language, adapted to Minecraft:
   mark_6  the Mark III family, sleeker and darker: a triangular reactor, a V of plates below it, close-fitting arms with
           a laser emitter on the wrist, red thighs with gold sides, fins on the boots.
 They slant plates by rotating a box, and paint their plates with the
-three neutral steps of RAMP instead of a shaded key colour. A part that moves is a bone of its own (SUB_BONES), turned
-by a MoLang expression in the render layers (OVERRIDES).
+three neutral steps of RAMP instead of a shaded key colour. A part that moves is a bone of its own, turned by MoLang
+expressions in the render layers: the mask (visor_motion) when the helmet opens, and every plate (PLATE_MOTION) while
+the suit goes on. The preview works out the same expressions, so it shows what the game does.
 """
 import functools
 import json
@@ -44,7 +45,7 @@ PIVOTS = {
 }
 # Moving part -> (parent bone, pivot).
 SUB_BONES = {"visor": ("head", (0, 30, -4)),
-             # Hinges for back flaps. Nothing turns them yet.
+             # Hinges for back flaps. They swing in while the suit goes on.
              "right_flap": ("body", (-2, 22, 2)), "left_flap": ("body", (2, 22, 2))}
 # Heights where one piece takes over from another. Every suit covers the player right up to them with an upright box,
 # so pieces of different suits can be mixed without a gap.
@@ -59,25 +60,50 @@ POSES = {
 OPEN_TICKS = {"mark_2": 8, "mark_3": 8, "mark_5": 8, "mark_6": 8}
 
 
-def eased(start, end):
-    """MoLang: 0 to 1 with soft ends while the helmet opens from `start` to `end`."""
-    return f"math.hermite_blend(math.clamp((stark_fusion.helmet_open() - {start}) / {r4(end - start)}, 0, 1))"
-
-
 def r4(v):
     return round(v, 4)
+
+
+def suit_up(start, end):
+    """MoLang: 0 to 1 while the suit-up goes from `start` to `end`, as shares of the whole time. 1 when nothing goes on."""
+    return f"stark_fusion.suit_up({r4(start):g}, {r4(end):g})"
+
+
+# When the helmet and the mask go on, in every suit. See PLATE_MOTION for the rest.
+HELMET_UP, MASK_DOWN = (0.74, 0.88), (0.88, 1)
+# How open the mask is. While the suit goes on it waits on top of the helmet, and claps shut at the very end.
+MASK_OPEN = f"math.max(stark_fusion.helmet_open(), 1 - {suit_up(*MASK_DOWN)})"
+
+
+def eased(start, end):
+    """MoLang: 0 to 1 with soft ends while the helmet opens from `start` to `end`."""
+    return f"math.hermite_blend(math.clamp(({MASK_OPEN} - {start}) / {r4(end - start)}, 0, 1))"
 
 
 # How the mask moves, as MoLang for the render layers. `this` is the value the model gives the part. Model space has y
 # down and the face towards -z, so -y is up, -z is forwards and a negative x_rot lifts the chin. The mask first comes
 # out and up while it tilts, then slides back until it lies on top of the helmet with its outside up.
-VISOR_MOTION = {
-    "x_rot": f"-90 * {eased(0.05, 0.6)}",
-    "y": f"this - 3.05 * {eased(0, 0.5)}",
-    "z": f"this - 1.2 * {eased(0, 0.2)} + 7.2 * {eased(0.35, 1)}",
+def visor_motion(back):
+    """While the helmet rises, the mask hides just under its crown, `back` pixels further in, and comes out on top."""
+    hidden = f"(1 - {suit_up(0.8, 0.88)})"
+    return {
+        "x_rot": f"-90 * {eased(0.05, 0.6)}",
+        "y": f"this - 3.05 * {eased(0, 0.5)} + 3 * {hidden}",
+        "z": f"this - 1.2 * {eased(0, 0.2)} + 7.2 * {eased(0.35, 1)} + {back} * {hidden}",
+    }
+
+
+# How far back the mask has to be to hide inside the helmet, for masks of different lengths.
+VISOR_MOTIONS = {"mark_2": visor_motion(0.5), "mark_3": visor_motion(0.7), "mark_5": visor_motion(0.5),
+                 "mark_6": visor_motion(0.35)}
+VISOR_MOTION = VISOR_MOTIONS["mark_3"]
+# The helmet rises from the collar. It is drawn from the first moment it moves, and before that it has no size at all:
+# with only its height at 0 it would lie as a flat plate through the neck.
+HELMET_MOTION = {
+    "x_scale": f"this * math.clamp(20 * {suit_up(*HELMET_UP)}, 0, 1)",
+    "y_scale": f"this * {suit_up(*HELMET_UP)}",
+    "z_scale": f"this * math.clamp(20 * {suit_up(*HELMET_UP)}, 0, 1)",
 }
-# (mark, piece) -> `overrides` of its render layers.
-OVERRIDES = {(mark, "helmet"): {"head.visor": VISOR_MOTION} for mark in OPEN_TICKS}
 SLOT_OF = {"helmet": "head", "chestplate": "chest", "leggings": "legs", "boots": "feet"}
 SHRINK = {"helmet": ["hat"], "chestplate": ["jacket", "left_sleeve", "right_sleeve"],
           "leggings": ["left_pants", "right_pants"], "boots": ["left_pants", "right_pants"]}
@@ -110,6 +136,10 @@ class Cube:
         self.flip = flip  # the left one of a pair, painted as a mirror image
         self.slim = False  # a pixel narrower than it is drawn in TEXELS, for slim arms
         self.uv = None
+        self.plate = None  # the name of the bone of its own that moves it, and
+        self.hinge = None  # that bone's pivot
+        self.motion = VISOR_MOTION if bone == "visor" else {}  # MoLang for the bone that moves it
+        self.limb_motion = {}  # and for the player's part that bone is on
 
     def box(self, grow=0.0):
         (x, y, z), (w, h, d) = self.origin, self.size
@@ -157,27 +187,47 @@ def rotate(point, pivot, degrees):
     return pivot[0] + x, pivot[1] - y, pivot[2] + z
 
 
-def place(cube, point, opened, pose=None):
-    """Where a point of the box ends up, with the mask `opened` from 0 to 1 and the player's parts turned by `pose`."""
+@functools.lru_cache(maxsize=None)
+def molang(code, base, opened, worn=1.0):
+    """Works out an `overrides` expression in Python, with the mask `opened` and the suit-up at `worn`, both 0 to 1.
+    suit_up is SuitUpTimeline.progress in Java."""
+    def progress(start, end):
+        left = 1 - max(0, min(1, (worn - start) / (end - start)))
+        return 1 - left * left
+    code = (code.replace("stark_fusion.helmet_open()", "opened").replace("stark_fusion.", "").replace("math.", "")
+            .replace("this", "base"))
+    names = {"opened": opened, "base": base, "suit_up": progress, "clamp": lambda v, a, b: max(a, min(b, v)),
+             "max": max, "hermite_blend": lambda t: 3 * t * t - 2 * t * t * t}
+    return eval(code, {"__builtins__": {}}, names)
+
+
+def visor_value(key, base, opened):
+    return molang(VISOR_MOTION[key], base, opened)
+
+
+def moved(point, pivot, motion, opened, worn):
+    """A point on a bone that `motion` moves: scaled and turned around the bone's pivot, then shifted, as ModelPart does."""
+    def value(key, base):
+        return molang(motion[key], base, opened, worn) if key in motion else base
+    scale = [value(axis + "_scale", 1) for axis in "xyz"]
+    point = tuple(p + (q - p) * f for p, q, f in zip(pivot, point, scale))
+    x, y, z = rotate(point, pivot, [value(axis + "_rot", 0) for axis in "xyz"])
+    return x + value("x", 0), y - value("y", 0), z + value("z", 0)
+
+
+def place(cube, point, opened, pose=None, worn=1):
+    """Where a point of the box ends up, with the mask `opened` from 0 to 1, the player's parts turned by `pose`, and the
+    suit-up come as far as `worn`."""
     if any(cube.rotation):
         point = rotate(point, cube.pivot, cube.rotation)
-    if cube.bone == "visor":
-        px, py, pz = SUB_BONES["visor"][1]
-        x, y, z = rotate(point, (px, py, pz), (visor_value("x_rot", 0, opened), 0, 0))
-        point = x, y - visor_value("y", 0, opened), z + visor_value("z", 0, opened)
-    bone = SUB_BONES.get(cube.bone, (cube.bone,))[0]
+    bone, pivot = SUB_BONES.get(cube.bone, (cube.bone, None))
+    if cube.motion:
+        point = moved(point, cube.hinge or pivot, cube.motion, opened, worn)
+    if cube.limb_motion:
+        point = moved(point, PIVOTS[bone], cube.limb_motion, opened, worn)
     if pose and bone in pose:
         point = rotate(point, PIVOTS[bone], pose[bone])
     return point
-
-
-@functools.lru_cache(maxsize=None)
-def visor_value(key, base, opened):
-    """Works out a VISOR_MOTION expression in Python, so previews and tests follow exactly what the game is given."""
-    code = VISOR_MOTION[key].replace("stark_fusion.helmet_open()", "opened").replace("math.", "").replace("this", "base")
-    names = {"opened": opened, "base": base, "clamp": lambda v, a, b: max(a, min(b, v)),
-             "hermite_blend": lambda t: 3 * t * t - 2 * t * t * t}
-    return eval(code, {"__builtins__": {}}, names)
 
 
 def mark3_helmet():
@@ -405,6 +455,188 @@ def mark6_geometry():
 # mark -> function that returns its boxes per slot, and as chestplate_slim the chestplate for slim arms
 GEOMETRY = {"mark_1": mark1_geometry, "mark_2": mark2_geometry, "mark_3": mark3_geometry, "mark_5": mark5_geometry,
             "mark_6": mark6_geometry}
+
+
+# ------------------------------------------------------------------ the suit-up
+
+class Move:
+    """How a plate gets into place between `start` and `end` of the suit-up. It is drawn from the first moment it moves.
+
+    hinge   the point it turns around: per axis -1, 0 or 1 for the low side, the middle or the high side of the box on
+            the player's right (the left one is mirrored). None for a flap that has a hinge already.
+    slide   where it comes from, in pixels: x towards the middle of the player, y up, z backwards.
+    turn    how it is turned at first, in degrees around x, y and z.
+    grow    the axes it grows along from the hinge, all the way. On the others it has its full size at once.
+    lift    how far out it floats (x, y, z like slide) until it is pressed in and locks, in the last third.
+    """
+
+    def __init__(self, start, end, hinge=(0, 0, 0), slide=(0, 0, 0), turn=(0, 0, 0), grow="", lift=(0, 0, 0)):
+        self.start, self.end, self.hinge, self.slide, self.turn = start, end, hinge, slide, turn
+        self.grow, self.lift = grow, lift
+
+    def pivot(self, cube):
+        side = -1 if cube.flip or cube.bone.startswith("left") else 1
+        signs = (self.hinge[0] * side, self.hinge[1], self.hinge[2])
+        x0, y0, z0, x1, y1, z1 = cube.box(cube.inflate)
+        return tuple(r4((a + b) / 2 + sign * (b - a) / 2) for a, b, sign in zip((x0, y0, z0), (x1, y1, z1), signs))
+
+    def overrides(self, left):
+        """The channels of a render layer's `overrides`. Slide first, then turn, then lock."""
+        at = lambda part: self.start + part * (self.end - self.start)
+        slid, turned, locked = (suit_up(self.start, at(0.7)), suit_up(at(0.25), at(0.9)), suit_up(at(0.65), self.end))
+        side = -1 if left else 1
+        result = {}
+        for axis, sign, slide, lift in zip("xyz", (side, -1, 1), self.slide, self.lift):
+            terms = "".join(f" {'+' if v * sign > 0 else '-'} {abs(r4(v)):g} * (1 - {when})"
+                            for v, when in ((slide, slid), (lift, locked)) if v)
+            if terms:
+                result[axis] = "this" + terms
+        for axis, sign, turn in zip("xyz", (1, side, side), self.turn):
+            if turn:
+                result[axis + "_rot"] = f"this {'+' if turn * sign > 0 else '-'} {abs(r4(turn)):g} * (1 - {turned})"
+        for axis in "xyz":
+            size = suit_up(self.start, self.end) if axis in self.grow else f"math.clamp(20 * {suit_up(self.start, self.end)}, 0, 1)"
+            result[axis + "_scale"] = f"this * {size}"
+        return result
+
+
+def tube(start, end, top=True):
+    """A sleeve that rolls out along the limb, down from its top or up from its bottom."""
+    return Move(start, end, hinge=(0, 1 if top else -1, 0), grow="y")
+
+
+def flap(start, end, face, top=True, slide=2.0, turn=95):
+    """A plate that slides out from the one before it and folds down flat, on a hinge at its top or bottom edge."""
+    edge = 1 if top else -1
+    out = {"front": (0, 0, -0.5), "back": (0, 0, 0.5), "side": (-0.5, 0, 0)}[face]
+    turned = {"front": (-turn * edge, 0, 0), "back": (turn * edge, 0, 0), "side": (0, 0, turn * edge)}[face]
+    hinge = {"front": (0, edge, 1), "back": (0, edge, -1), "side": (1, edge, 0)}[face]
+    return Move(start, end, hinge=hinge, slide=(0, slide * edge, 0), turn=turned, lift=out)
+
+
+def page(start, end, slide=0.0):
+    """One of two chest plates that open like a book from the middle of the chest."""
+    return Move(start, end, hinge=(1, 0, 1), slide=(0, slide, 0), turn=(0, 100, 0), lift=(0, 0, -0.5))
+
+
+def cuff(start, end, slide=4.0, turn=90):
+    """A ring that slides down the arm and twists until it locks."""
+    return Move(start, end, slide=(0, slide, 0), turn=(0, turn, 0))
+
+
+def twist(start, end):
+    """The reactor: screwed into the chest."""
+    return Move(start, end, slide=(0, 0, -1.5), turn=(0, 0, 180), lift=(0, 0, -0.8))
+
+
+def push(start, end, slide):
+    return Move(start, end, slide=slide)
+
+
+def swing(start, end, turn, slide=0.0):
+    """A back flap that already hangs on a hinge."""
+    return Move(start, end, hinge=None, slide=(0, slide, 0), turn=(turn, 0, 0), lift=(0, 0, 0.5))
+
+
+# mark -> part -> how it gets on. The times are shares of the whole suit-up. The last plate of every group ends exactly
+# when SuitUpTimeline (Java) plays its clack; a JUnit test compares the two.
+# Mark V folds out of the chest: chest 0.3, arms and hips 0.52, legs 0.66, boots 0.78. All others are built from the ground
+# up: boots 0.2, legs 0.4, chest 0.6, arms 0.76. Then the helmet and the mask, 0.88 and 1.
+PLATE_MOTION = {
+    "mark_1": {
+        "m1_boot": tube(0, 0.12, top=False), "m1_toe": push(0.06, 0.15, (0, 0, 2.5)),
+        "m1_clamp": flap(0.1, 0.2, "side", top=False),
+        "m1_leg": tube(0.16, 0.3, top=False), "m1_knee": flap(0.23, 0.33, "front", top=False),
+        "m1_bigknee": flap(0.23, 0.33, "front", top=False), "m1_thigh": flap(0.26, 0.36, "front", top=False),
+        "m1_hip": flap(0.29, 0.39, "side", top=False), "m1_waist": tube(0.3, 0.4, top=False),
+        "m1_torso": tube(0.36, 0.48, top=False), "m1_belly": flap(0.4, 0.5, "front", top=False),
+        "m1_tank": push(0.42, 0.55, (0, -3, 0)), "m1_plate": flap(0.44, 0.55, "front", top=False),
+        "m1_reactor": twist(0.52, 0.6),
+        "m1_sleeve": tube(0.56, 0.68), "m1_bigshoulder": flap(0.58, 0.69, "side", slide=0.5, turn=70),
+        "m1_shoulder": flap(0.58, 0.69, "side", slide=0.5, turn=70), "m1_gauntlet": cuff(0.64, 0.74), "m1_weld": push(0.68, 0.75, (0, 3, 0)),
+        "m1_flamer": push(0.67, 0.76, (0, 3, 0)),
+        "m1_face": flap(*MASK_DOWN, "front", slide=0, turn=100), "m1_brow": flap(0.8, 0.88, "front", slide=1),
+    },
+    "mark_2": {
+        "m2_boot": tube(0, 0.12, top=False), "m2_toe": push(0.06, 0.15, (0, 0, 2)),
+        "m2_heel": flap(0.1, 0.2, "back", top=False),
+        "m2_leg": tube(0.16, 0.3, top=False), "m2_knee": flap(0.23, 0.33, "front", top=False),
+        "m2_thigh": flap(0.27, 0.38, "front", top=False), "m2_waist": tube(0.3, 0.4, top=False),
+        "m2_torso": tube(0.36, 0.48, top=False), "m2_belly2": flap(0.39, 0.48, "front", top=False),
+        "m2_belly": flap(0.42, 0.51, "front", top=False), "m2_flap": swing(0.44, 0.56, 95),
+        "m2_breast": page(0.45, 0.56), "m2_reactor": twist(0.52, 0.6),
+        "m2_sleeve": tube(0.56, 0.68), "m2_cap": push(0.58, 0.67, (-1.5, 1.5, 0)), "m2_capside": flap(0.61, 0.71, "side", slide=0.5, turn=70),
+        "m2_cuff": cuff(0.65, 0.76),
+    },
+    "mark_3": {
+        "m3_boot": tube(0, 0.12, top=False), "m3_toe": push(0.06, 0.15, (0, 0, 2.5)),
+        "m3_shin": flap(0.1, 0.2, "front", top=False),
+        "m3_leg": tube(0.16, 0.3, top=False), "m3_knee": flap(0.23, 0.33, "front", top=False),
+        "m3_thigh": flap(0.26, 0.36, "front", top=False), "m3_hip": flap(0.29, 0.39, "side", top=False),
+        "m3_waist": tube(0.3, 0.4, top=False), "m3_buckle": push(0.34, 0.4, (0, 0, 2.5)),
+        "m3_torso": tube(0.36, 0.48, top=False), "m3_belly2": flap(0.39, 0.48, "front", top=False),
+        "m3_belly": flap(0.42, 0.51, "front", top=False), "m3_spine": push(0.42, 0.52, (0, -4, 0)),
+        "m3_flap": swing(0.46, 0.58, 95), "m3_breast": page(0.45, 0.56), "m3_collar": push(0.48, 0.57, (0, -3, 0)),
+        "m3_reactor": twist(0.52, 0.6),
+        "m3_sleeve": tube(0.56, 0.68), "m3_pauldron": flap(0.58, 0.69, "side", slide=0.5, turn=70), "m3_bicep": cuff(0.61, 0.7, 3),
+        "m3_gauntlet": cuff(0.64, 0.74), "m3_vambrace": push(0.68, 0.76, (0, 4, 0)),
+    },
+    "mark_5": {
+        "m5_reactor": twist(0, 0.1), "m5_torso": Move(0.02, 0.22, hinge=(0, 0.3, -1), grow="xyz"),
+        "m5_breast": page(0.05, 0.17), "m5_chest": page(0.08, 0.2, 2), "m5_belly": flap(0.12, 0.23, "front", slide=2.5),
+        "m5_belly2": flap(0.16, 0.28, "front", slide=2.4), "m5_back1": flap(0.14, 0.24, "back", top=False, slide=1),
+        "m5_back2": flap(0.17, 0.27, "back", slide=2.6), "m5_back3": flap(0.2, 0.3, "back", slide=2.6),
+        "m5_sleeve": tube(0.26, 0.44), "m5_upper": cuff(0.29, 0.4, 3), "m5_bicep": cuff(0.34, 0.45, 3),
+        "m5_cuff": cuff(0.4, 0.52, 4), "m5_waist": tube(0.28, 0.42),
+        "m5_leg": tube(0.46, 0.58), "m5_thigh": flap(0.47, 0.56, "front", slide=1.5), "m5_thigh2": flap(0.5, 0.6, "front", slide=2.4),
+        "m5_knee": flap(0.55, 0.65, "front", slide=2.4), "m5_hip": flap(0.49, 0.6, "side", slide=1.5),
+        "m5_hip2": flap(0.55, 0.66, "side", slide=2.4),
+        "m5_boot": tube(0.61, 0.7), "m5_shin": flap(0.64, 0.73, "front", slide=1.5), "m5_ankle": flap(0.65, 0.74, "side", slide=1.5),
+        "m5_calf": flap(0.66, 0.75, "back", slide=1.5), "m5_toe": push(0.7, 0.78, (0, 0.5, 2.5)),
+    },
+    "mark_6": {
+        "m6_boot": tube(0, 0.12, top=False), "m6_toe": push(0.05, 0.13, (0, 0, 2.5)),
+        "m6_shin": flap(0.08, 0.17, "front", top=False), "m6_calf": flap(0.09, 0.18, "back", top=False),
+        "m6_fin": flap(0.11, 0.2, "side", top=False),
+        "m6_leg": tube(0.16, 0.3, top=False), "m6_knee": flap(0.23, 0.33, "front", top=False),
+        "m6_thigh": flap(0.27, 0.38, "front", top=False), "m6_waist": tube(0.3, 0.4, top=False),
+        "m6_torso": tube(0.36, 0.48, top=False), "m6_belly": flap(0.39, 0.48, "front", top=False),
+        "m6_rib": page(0.41, 0.51), "m6_spine": push(0.42, 0.52, (0, -4, 0)), "m6_flap": swing(0.46, 0.58, 95),
+        "m6_breast": page(0.45, 0.56), "m6_reactor": Move(0.51, 0.6, slide=(0, 0, -1.5), lift=(0, 0, -0.8), grow="xy"),
+        "m6_sleeve": tube(0.56, 0.68), "m6_pauldron": flap(0.58, 0.69, "side", slide=0.5, turn=70), "m6_bicep": cuff(0.61, 0.7, 3),
+        "m6_gauntlet": cuff(0.64, 0.74), "m6_emitter": push(0.68, 0.76, (0, 4, 0)),
+    },
+}
+
+
+def add_motion(mark, slots):
+    """Gives every plate its bone and motion, and returns the `overrides` of each piece's render layers."""
+    result = {}
+    for slot, cubes in slots.items():
+        moves = result.setdefault(slot.removesuffix("_slim"), {})
+        seen = {}
+        for c in cubes:
+            if slot == "helmet":
+                c.limb_motion = moves.setdefault("head", HELMET_MOTION)
+                if c.bone == "visor":
+                    c.motion = moves["head.visor"] = VISOR_MOTIONS[mark]
+            nth = seen[c.bone, c.part, c.flip] = seen.get((c.bone, c.part, c.flip), 0) + 1
+            name = c.part + (str(nth) if nth > 1 else "")
+            move = PLATE_MOTION[mark].get(name)
+            if move is None:
+                if slot != "helmet":
+                    raise ValueError(f"{mark}: nothing puts {name} on")
+                continue
+            c.motion = move.overrides(c.flip or c.bone.startswith("left"))
+            limb = SUB_BONES.get(c.bone, (None,))[0]
+            if limb:
+                moves[f"{limb}.{c.bone}"] = c.motion
+                continue
+            left = c.bone.startswith("left") or c.flip and c.bone in ("body", "head")
+            c.plate = name + ("_left" if left else "")  # one name for every bone in the model
+            c.hinge = move.pivot(c)
+            moves[f"{c.bone}.{c.plate}"] = c.motion
+    return result
 
 
 # Texture rows kept for a helmet of its own. The Mark III helmet is approved, so it keeps the place it had then too.
@@ -868,13 +1100,17 @@ def bone_json(name, cubes):
 
 
 def model_layer_json(cubes):
-    bones = {}
+    bones, plates = {}, {}
     for c in cubes:
         cube = {"origin": [r4(v) for v in c.origin], "size": list(c.size), "inflate": r4(c.inflate), "uv": list(c.uv)}
         if any(c.rotation):
             cube["pivot"] = [r4(v) for v in c.pivot]
             cube["rotation"] = [r4(v) for v in c.rotation]
-        bones.setdefault(c.bone, []).append(cube)
+        own = bones.setdefault(c.bone, [])
+        if c.plate:
+            plates[c.bone, c.plate] = {"name": c.plate, "parent": c.bone, "pivot": list(c.hinge), "cubes": [cube]}
+        else:
+            own.append(cube)
     return {
         "format_version": "1.12.0",
         "minecraft:geometry": [{
@@ -883,7 +1119,7 @@ def model_layer_json(cubes):
                 "texture_width": TEX_SIZE, "texture_height": TEX_SIZE,
                 "visible_bounds_width": 3, "visible_bounds_height": 3.5, "visible_bounds_offset": [0, 1.25, 0],
             },
-            "bones": [bone_json(b, cs) for b, cs in bones.items()],
+            "bones": [bone_json(b, cs) for b, cs in bones.items()] + list(plates.values()),
         }],
     }
 
@@ -905,6 +1141,7 @@ def clean_old(mark):
 def write_suit(mark):
     clean_old(mark)
     slots = GEOMETRY[mark]()
+    overrides = add_motion(mark, slots)
     pack_suit(mark, slots)
     tex_dir = os.path.join(ASSETS, "textures", "entity", "suit")
     os.makedirs(tex_dir, exist_ok=True)
@@ -927,8 +1164,7 @@ def write_suit(mark):
             if layer != "detail":
                 data["tint"] = {"type": "stark_fusion:suit_paint", "channel": layer,
                                 "default": tint_hex(default_tint(mark, layer, piece))}
-            if (mark, piece) in OVERRIDES:
-                data["overrides"] = OVERRIDES[mark, piece]
+            data["overrides"] = overrides[piece]
             write_json(os.path.join(ASSETS, "palladium", "render_layers", "suit", f"{name}_{layer}.json"), data)
         layers[piece] = layer_ids(mark, piece)
     return slots, layers
@@ -1006,17 +1242,17 @@ def preview_textures(mark, slots, paint_override):
     return plates.load(), glow
 
 
-def preview_faces(cubes, textures, opened, pose=None):
+def preview_faces(cubes, textures, opened, pose=None, worn=1):
     """(corner, U, V, cols, rows, normal, texel function) per visible face, in the suit's own space."""
     plates, glow = textures
     for c in cubes:
         rects = c.uv_rects() if c.uv else None
         for face, (p0, u, v, cols, rows) in c.faces(grow=c.inflate).items():
-            corner = place(c, p0, opened, pose)
-            u = subtract(place(c, tuple(a + b for a, b in zip(p0, u)), opened, pose), corner)
-            v = subtract(place(c, tuple(a + b for a, b in zip(p0, v)), opened, pose), corner)
-            origin = place(c, (0, 0, 0), opened, pose)
-            normal = subtract(place(c, NORMALS[face], opened, pose), origin)
+            corner = place(c, p0, opened, pose, worn)
+            u = subtract(place(c, tuple(a + b for a, b in zip(p0, u)), opened, pose, worn), corner)
+            v = subtract(place(c, tuple(a + b for a, b in zip(p0, v)), opened, pose, worn), corner)
+            origin = place(c, (0, 0, 0), opened, pose, worn)
+            normal = subtract(place(c, NORMALS[face], opened, pose, worn), origin)
             if rects is None:
                 def texel(i, j, face=face, part=c.part):
                     return player_texel(part, face, i, j), False
@@ -1028,7 +1264,7 @@ def preview_faces(cubes, textures, opened, pose=None):
 
 
 def render(cubes, textures, yaw_deg, opened, scale=12, pitch_deg=12, width=26, bottom=-3, top=35, pose=None,
-           slim=False):
+           slim=False, worn=1):
     """Draws the boxes with a depth buffer, so plates that cut into each other come out as in the game."""
     a, p = math.radians(yaw_deg), math.radians(pitch_deg)
 
@@ -1041,7 +1277,7 @@ def render(cubes, textures, yaw_deg, opened, scale=12, pitch_deg=12, width=26, b
     w, h = int(round(width * scale)), int(round((top - bottom) * scale))
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     pixels, depths = img.load(), {}
-    for corner, u, v, cols, rows, normal, texel in preview_faces(player(slim) + cubes, textures, opened, pose):
+    for corner, u, v, cols, rows, normal, texel in preview_faces(player(slim) + cubes, textures, opened, pose, worn):
         # The suits are drawn without backface culling, as Palladium's default render type does.
         (ox, oy, od), (ux, uy, ud), (vx, vy, vd) = project(corner), project(u), project(v)
         det = ux * vy - uy * vx
@@ -1136,6 +1372,26 @@ def suit_sheet(built, scale=12):
     return sheet(rows)
 
 
+def suit_up_sheet(built, scale=10):
+    """Mark V and Mark III at every quarter of the suit-up, and the steps between, from the front and from 35 degrees."""
+    rows = []
+    for mark in ("mark_5", "mark_3"):
+        textures, cubes = preview_textures(mark, built[mark], {}), worn(built[mark])
+        for size, steps in ((scale, [n / 4 for n in range(5)]), (scale / 2, [n / 20 + 0.025 for n in range(0, 20, 2)])):
+            rows += [[render(cubes, textures, yaw, 0, scale=size, worn=step, width=24, bottom=-3, top=37) for step in steps]
+                     for yaw in (0, 35)]
+    return sheet(rows)
+
+
+def suit_up_film(built, path, ticks=50, hold=16):
+    """Mark V and Mark III side by side, one picture per game tick."""
+    looks = [(preview_textures(mark, built[mark], {}), worn(built[mark])) for mark in ("mark_5", "mark_3")]
+    pictures = [sheet([[render(cubes, textures, 25, 0, scale=7, worn=tick / ticks, width=26, bottom=-3, top=37)
+                        for textures, cubes in looks]]).convert("RGB") for tick in range(ticks + 1)]
+    pictures += pictures[-1:] * hold
+    pictures[0].save(path, save_all=True, append_images=pictures[1:], duration=50, loop=0)
+
+
 def preview(out_dir, built, paint_override):
     os.makedirs(out_dir, exist_ok=True)
     views = [(0, 0), (35, 0), (180, 0), (0, 1)]
@@ -1146,6 +1402,9 @@ def preview(out_dir, built, paint_override):
         tiles = [render(cubes, textures, yaw, opened) for yaw, opened in views if mark in OPEN_TICKS or not opened]
         sheet([tiles]).save(os.path.join(out_dir, f"{mark}_preview{suffix}.png"))
     suit_sheet(built).save(os.path.join(out_dir, "drakter-ark.png"))
+    if {"mark_3", "mark_5"} <= set(built):
+        suit_up_sheet(built).save(os.path.join(out_dir, "paakledning-ark.png"))
+        suit_up_film(built, os.path.join(out_dir, "paakledning.gif"))
     for mark, slots in built.items():
         if mark in OPEN_TICKS:
             helmet_sheet(mark, slots, paint_override, BLUE).save(os.path.join(out_dir, f"{mark}_hjelm-ark{suffix}.png"))

@@ -9,6 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.starkfusion.SFConfig;
 import net.starkfusion.StarkFusion;
 import net.starkfusion.logic.HelmetOpenProgress;
 import net.threetag.palladium.component.PalladiumDataComponents;
@@ -62,6 +63,20 @@ public final class SuitMoLangQueries implements ObjectValue {
         float partialTick = living.level().isClientSide() ? context.partialTick() : 0.0F;
         return HelmetOpenProgress.of(openable.getOpenTimer(helmet, living.level()), duration(openable),
             openable.isOpened(helmet), partialTick);
+    }
+
+    /**
+     * {@code stark_fusion.suit_up(start, end)}: how far a plate that moves in that part of the suit-up has come, 0 to 1.
+     * The part is given as shares of the whole time. 1 when no suit-up is going on, so a suit at rest stands still.
+     */
+    @Binding("suit_up")
+    public double suitUp(double start, double end) {
+        if (!(context.entity() instanceof LivingEntity living)) {
+            return 1.0;
+        }
+        boolean client = living.level().isClientSide();
+        return SuitUp.progress(living, (float) start, (float) end, client ? context.partialTick() : 0.0F,
+            client && SFConfig.shortSuitUp());
     }
 
     /**

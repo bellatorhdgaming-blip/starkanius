@@ -166,6 +166,7 @@ public final class ModuleGameTests {
     }
 
     private static PowerInstance modulesPower(GameTestHelper helper, Player player, String mark) {
+        GameTestSupport.finishSuitUp(player);
         EntityPowerHandler handler = PowerUtil.getPowerHandler(player);
         handler.tick();
         check(helper, handler.hasPower(StarkFusion.id("suit/" + mark)), "full " + mark + " should grant its chassis power");

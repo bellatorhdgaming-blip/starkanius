@@ -22,6 +22,25 @@
             12,
             0
           ],
+          "cubes": []
+        },
+        {
+          "name": "left_leg",
+          "pivot": [
+            1.9,
+            12,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "m3_boot",
+          "parent": "right_leg",
+          "pivot": [
+            -1.9,
+            -0.45,
+            0.0
+          ],
           "cubes": [
             {
               "origin": [
@@ -39,7 +58,46 @@
                 0,
                 48
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m3_boot_left",
+          "parent": "left_leg",
+          "pivot": [
+            1.9,
+            -0.45,
+            0.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -0.1,
+                0,
+                -2
+              ],
+              "size": [
+                4,
+                5,
+                4
+              ],
+              "inflate": 0.45,
+              "uv": [
+                16,
+                48
+              ]
+            }
+          ]
+        },
+        {
+          "name": "m3_shin",
+          "parent": "right_leg",
+          "pivot": [
+            -1.9,
+            1.6,
+            -2.0
+          ],
+          "cubes": [
             {
               "origin": [
                 -3.4,
@@ -66,51 +124,18 @@
                 0,
                 0
               ]
-            },
-            {
-              "origin": [
-                -3.9,
-                -0.4,
-                -3.9
-              ],
-              "size": [
-                4,
-                2,
-                2
-              ],
-              "inflate": 0.0,
-              "uv": [
-                76,
-                64
-              ]
             }
           ]
         },
         {
-          "name": "left_leg",
+          "name": "m3_shin_left",
+          "parent": "left_leg",
           "pivot": [
             1.9,
-            12,
-            0
+            1.6,
+            -2.0
           ],
           "cubes": [
-            {
-              "origin": [
-                -0.1,
-                0,
-                -2
-              ],
-              "size": [
-                4,
-                5,
-                4
-              ],
-              "inflate": 0.45,
-              "uv": [
-                16,
-                48
-              ]
-            },
             {
               "origin": [
                 0.4,
@@ -137,7 +162,46 @@
                 0,
                 0
               ]
-            },
+            }
+          ]
+        },
+        {
+          "name": "m3_toe",
+          "parent": "right_leg",
+          "pivot": [
+            -1.9,
+            0.6,
+            -2.9
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -3.9,
+                -0.4,
+                -3.9
+              ],
+              "size": [
+                4,
+                2,
+                2
+              ],
+              "inflate": 0.0,
+              "uv": [
+                76,
+                64
+              ]
+            }
+          ]
+        },
+        {
+          "name": "m3_toe_left",
+          "parent": "left_leg",
+          "pivot": [
+            1.9,
+            0.6,
+            -2.9
+          ],
+          "cubes": [
             {
               "origin": [
                 -0.1,

@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -63,6 +64,8 @@ OWN_GLOW = {("mark_1", "chestplate"): "#79D2FF", ("mark_2", "chestplate"): "#BFF
             ("mark_5", "helmet"): "#E2FCFF", ("mark_5", "chestplate"): "#C4F1FF",
             ("mark_6", "helmet"): "#E2FCFF", ("mark_6", "chestplate"): "#C8F4FF", ("mark_6", "boots"): "#FFD27A"}
 # The player's own parts, which the armor has to cover: bone -> (from, to).
+PLAYER_PARTS = {"head": (-4, 24, -4, 4, 32, 4), "body": (-4, 12, -2, 4, 24, 2), "right_arm": (-8, 12, -2, -4, 24, 2),
+                "left_arm": (4, 12, -2, 8, 24, 2), "right_leg": (-3.9, 0, -2, 0.1, 12, 2), "left_leg": (-0.1, 0, -2, 3.9, 12, 2)}
 PLAYER_ARM = {False: ((-8, 12, -2), (-4, 24, 2)), True: ((-7, 12, -2), (-4, 24, 2))}
 
 
@@ -71,9 +74,9 @@ def read_json(path):
         return json.load(fh)
 
 
-def corners(cube, opened, pose=None):
+def corners(cube, opened, pose=None, worn=1):
     x0, y0, z0, x1, y1, z1 = cube.box(cube.inflate)
-    return [gen.place(cube, (x, y, z), opened, pose) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+    return [gen.place(cube, (x, y, z), opened, pose, worn) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
 
 
 def placed_faces(cube):
@@ -136,9 +139,9 @@ def covers(cube, low, high):
     return not any(cube.rotation) and all(box[k] <= low[k] and box[k + 3] >= high[k] for k in range(3))
 
 
-def overlaps(cube, opened, box, pose=None):
+def overlaps(cube, opened, box, pose=None, worn=1):
     """Separating axis test between a placed box and an upright one."""
-    a = corners(cube, opened, pose)
+    a = corners(cube, opened, pose, worn)
     b = [(x, y, z) for x in (box[0], box[3]) for y in (box[1], box[4]) for z in (box[2], box[5])]
     edges = [gen.subtract(a[k], a[0]) for k in (4, 2, 1)]
     upright = [(1, 0, 0), (0, 1, 0), (0, 0, 1)]
@@ -338,6 +341,117 @@ class GenSuitsTest(unittest.TestCase):
                 for key in ("overrides", "model_layer"):
                     for data in layers[1:]:
                         self.assertEqual(layers[0].get(key), data.get(key), f"{mark}_{piece} {key}")
+
+    # ---- the suit-up
+
+    def every_plate(self):
+        for mark in REDESIGNED:
+            for slim in (False, True):
+                for c in self.suit(mark, slim):
+                    yield mark, c
+
+    @staticmethod
+    def limb(cube):
+        return gen.SUB_BONES.get(cube.bone, (cube.bone,))[0]
+
+    def overrides(self, mark, piece):
+        return read_json(os.path.join(self.assets, "palladium", "render_layers", "suit", f"{mark}_{piece}_primary.json"))["overrides"]
+
+    def test_suit_up_progress_is_the_one_in_java(self):
+        """The same numbers as SuitUpTimelineTest: 5 and 2.5 ticks into ten."""
+        self.assertAlmostEqual(0.75, gen.molang("stark_fusion.suit_up(0.1, 0.3)", 0, 0, 0.2))
+        self.assertAlmostEqual(0.4375, gen.molang("stark_fusion.suit_up(0.1, 0.3)", 0, 0, 0.15))
+        self.assertEqual((0, 1), tuple(gen.molang("stark_fusion.suit_up(0.1, 0.3)", 0, 0, w) for w in (0.1, 0.3)))
+
+    def test_every_moving_part_is_a_bone_of_the_model(self):
+        for mark in REDESIGNED:
+            for piece in PIECES:
+                for name in (piece, "chestplate_slim") if piece == "chestplate" else (piece,):
+                    bones = self.bones(f"{mark}_{name}")
+                    paths = {f"{b['parent']}.{n}" if "parent" in b else n for n, b in bones.items()}
+                    moving = set(self.overrides(mark, piece))
+                    self.assertLessEqual(moving, paths, f"{mark}_{name}")
+                    still = paths - moving - set(gen.PIVOTS)
+                    self.assertFalse(still, f"{mark}_{name}: these would be there before the suit is")
+                    for n, bone in bones.items():
+                        if "parent" not in bone and n != "head":
+                            self.assertEqual([], bone["cubes"], f"{mark}_{name}: {n} itself has boxes that never move")
+
+    def test_bone_names_are_unique(self):
+        """Palladium refuses to load a model with two bones of the same name."""
+        folder = os.path.join(self.assets, "palladium", "model_layers", "suit")
+        for name in os.listdir(folder):
+            names = [bone["name"] for bone in read_json(os.path.join(folder, name))["minecraft:geometry"][0]["bones"]]
+            self.assertEqual(len(set(names)), len(names), name)
+
+    def test_a_suit_at_rest_stands_still(self):
+        for mark in REDESIGNED:
+            for piece in PIECES:
+                for part, motion in self.overrides(mark, piece).items():
+                    for key, code in motion.items():
+                        for base in (1.0, -3.5):
+                            rest = 0 if part == "head.visor" and key == "x_rot" else base
+                            self.assertAlmostEqual(rest, gen.molang(code, base, 0, 1), places=9, msg=f"{mark} {part} {key}")
+
+    def test_nothing_is_seen_before_its_turn(self):
+        for mark, c in self.every_plate():
+            points = corners(c, 0, worn=0)
+            for a, b in zip(points, points[1:]):
+                self.assertLess(math.dist(a, b), 1e-9, f"{mark} {c.part} has a size before the suit-up")
+
+    def test_plates_slide_or_turn_or_roll_out(self):
+        """None of them just appears: some corner travels at least a pixel and a half while the plate is seen."""
+        for mark, c in self.every_plate():
+            path = [corners(c, 0, worn=n / 200) for n in range(201)]
+            seen = [points for points in path if math.dist(points[0], points[-1]) > 1]
+            far = max(math.dist(a, b) for points in seen for a, b in zip(points, seen[-1]))
+            self.assertGreater(far, 1.5, f"{mark} {c.part}")
+
+    def test_plates_stay_close_to_the_body(self):
+        """Never more than their own size and a little away from the player, and on the forearm, which is what is seen in
+        first person, within three pixels, so nothing hangs in front of the camera."""
+        for mark, c in self.every_plate():
+            box = PLAYER_PARTS[self.limb(c)]
+            for n in range(101):
+                for q in corners(c, 0, worn=n / 100):
+                    away = max(max(box[k] - q[k], q[k] - box[k + 3]) for k in range(3))
+                    self.assertLess(away, 8, f"{mark} {c.part} floats at {n} %")
+                    if c.bone.endswith("_arm") and q[1] < 18:
+                        self.assertLess(away, 3, f"{mark} {c.part} stands out from the forearm at {n} %")
+
+    def test_no_plate_goes_through_the_face(self):
+        head = (-3.7, 24.3, -3.7, 3.7, 31.7, 3.7)
+        for mark, c in self.every_plate():
+            if self.limb(c) != "head":
+                for n in range(101):
+                    self.assertFalse(overlaps(c, 0, head, worn=n / 100), f"{mark} {c.part} in the head at {n} %")
+
+    def test_mask_waits_inside_the_rising_helmet_and_closes_last(self):
+        for mark in MASKED:
+            for n in range(74, 81):
+                for c in self.mask(mark):
+                    for _, _, z in corners(c, 0, worn=n / 100):
+                        self.assertLessEqual(abs(z), 4.5, f"{mark} {c.part} comes out through the face at {n} %")
+            up, shut = ([gen.place(c, (0, 26, -5), 0, None, w) for c in self.mask(mark)] for w in (0.88, 1))
+            opened = [gen.place(c, (0, 26, -5), 1) for c in self.mask(mark)]
+            for a, b, closed in zip(up, opened, shut):
+                self.assertLess(math.dist(a, b), 1e-6, f"{mark}: fully open when the helmet is up")
+                self.assertGreater(math.dist(a, closed), 5, f"{mark}: and shut at the end")
+
+    def test_an_open_mask_stays_open_after_the_suit_up(self):
+        for key in ("x_rot", "y", "z"):
+            code = gen.VISOR_MOTION[key]
+            self.assertAlmostEqual(gen.molang(code, 0, 1, 1), gen.molang(code, 0, 1, 0.93), msg="open all the way through")
+
+    def test_bare_skin_is_covered_step_by_step(self):
+        for mark in ("mark_3", "mark_5"):
+            textures, cubes = gen.preview_textures(mark, self.built[mark], {}), self.suit(mark)
+            skin = []
+            for quarter in range(5):
+                img = gen.render(cubes, textures, 0, 0, scale=4, worn=quarter / 4, bottom=-3)
+                skin.append(sum(px[:3] == gen.hexc(gen.BODY_SKIN)[:3] for px in img.getdata()))
+            self.assertEqual(sorted(skin, reverse=True), skin, mark)
+            self.assertTrue(skin[0] > skin[1] > skin[2] > skin[3] >= skin[4] == 0, f"{mark} {skin}")
 
     def assert_meets_joints(self, helmet, chest, legs, boots, slim=False):
         """Upright boxes that cover the player on both sides of every joint, so any two pieces close it together."""
@@ -607,7 +721,16 @@ class GenSuitsTest(unittest.TestCase):
         layers = os.path.join(self.assets, "palladium", "render_layers", "suit")
         found = {"model": digest(self.model("mark_3_helmet"))}
         for layer in gen.LAYERS:
-            found[layer + " render layer"] = digest(read_json(os.path.join(layers, f"mark_3_helmet_{layer}.json")))
+            data = read_json(os.path.join(layers, f"mark_3_helmet_{layer}.json"))
+            # Since then the suit-up was added to `overrides`, and nothing else: taken out again, they are the approved ones.
+            self.assertEqual({"head", "head.visor"}, set(data["overrides"]))
+            self.assertEqual({"x_scale", "y_scale", "z_scale"}, set(data["overrides"].pop("head")))
+            mask = data["overrides"]["head.visor"]
+            for key, code in mask.items():
+                code = code.replace("math.max(stark_fusion.helmet_open(), 1 - stark_fusion.suit_up(0.88, 1))",
+                                    "stark_fusion.helmet_open()")
+                mask[key] = re.sub(r" \+ [0-9.]+ \* \(1 - stark_fusion\.suit_up\(0\.8, 0\.88\)\)$", "", code)
+            found[layer + " render layer"] = digest(data)
             img = Image.open(os.path.join(self.assets, "textures", "entity", "suit", f"mark_3_{layer}.png"))
             found[layer + " texture"] = hashlib.sha256(img.convert("RGBA").crop(APPROVED_HELMET_ROWS).tobytes()).hexdigest()
         self.assertEqual(APPROVED_HELMET, found)

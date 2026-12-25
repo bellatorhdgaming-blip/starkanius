@@ -24,7 +24,7 @@ public final class SFSounds {
     /** Suit power is critical. */
     public static final Supplier<SoundEvent> JARVIS_CRITICAL = sound("jarvis.critical");
 
-    /** A module goes into a chestplate in the suit workbench. */
+    /** A module goes into a chestplate in the suit workbench, or the plates of a suit that goes on click into place. */
     public static final Supplier<SoundEvent> SUIT_ATTACH = sound("suit.attach");
 
     /** The Mark V case unfolds or folds up. */

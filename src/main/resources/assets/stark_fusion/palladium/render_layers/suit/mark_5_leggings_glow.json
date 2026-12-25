@@ -12,5 +12,102 @@
     "type": "stark_fusion:suit_paint",
     "channel": "glow",
     "default": "#FBFFFF"
+  },
+  "overrides": {
+    "body.m5_waist": {
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.28, 0.42), 0, 1)",
+      "y_scale": "this * stark_fusion.suit_up(0.28, 0.42)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.28, 0.42), 0, 1)"
+    },
+    "right_leg.m5_leg": {
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.46, 0.58), 0, 1)",
+      "y_scale": "this * stark_fusion.suit_up(0.46, 0.58)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.46, 0.58), 0, 1)"
+    },
+    "left_leg.m5_leg_left": {
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.46, 0.58), 0, 1)",
+      "y_scale": "this * stark_fusion.suit_up(0.46, 0.58)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.46, 0.58), 0, 1)"
+    },
+    "right_leg.m5_thigh": {
+      "y": "this - 1.5 * (1 - stark_fusion.suit_up(0.47, 0.533))",
+      "z": "this - 0.5 * (1 - stark_fusion.suit_up(0.5285, 0.56))",
+      "x_rot": "this - 95 * (1 - stark_fusion.suit_up(0.4925, 0.551))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.47, 0.56), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.47, 0.56), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.47, 0.56), 0, 1)"
+    },
+    "left_leg.m5_thigh_left": {
+      "y": "this - 1.5 * (1 - stark_fusion.suit_up(0.47, 0.533))",
+      "z": "this - 0.5 * (1 - stark_fusion.suit_up(0.5285, 0.56))",
+      "x_rot": "this - 95 * (1 - stark_fusion.suit_up(0.4925, 0.551))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.47, 0.56), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.47, 0.56), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.47, 0.56), 0, 1)"
+    },
+    "right_leg.m5_thigh2": {
+      "y": "this - 2.4 * (1 - stark_fusion.suit_up(0.5, 0.57))",
+      "z": "this - 0.5 * (1 - stark_fusion.suit_up(0.565, 0.6))",
+      "x_rot": "this - 95 * (1 - stark_fusion.suit_up(0.525, 0.59))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.5, 0.6), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.5, 0.6), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.5, 0.6), 0, 1)"
+    },
+    "left_leg.m5_thigh2_left": {
+      "y": "this - 2.4 * (1 - stark_fusion.suit_up(0.5, 0.57))",
+      "z": "this - 0.5 * (1 - stark_fusion.suit_up(0.565, 0.6))",
+      "x_rot": "this - 95 * (1 - stark_fusion.suit_up(0.525, 0.59))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.5, 0.6), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.5, 0.6), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.5, 0.6), 0, 1)"
+    },
+    "right_leg.m5_knee": {
+      "y": "this - 2.4 * (1 - stark_fusion.suit_up(0.55, 0.62))",
+      "z": "this - 0.5 * (1 - stark_fusion.suit_up(0.615, 0.65))",
+      "x_rot": "this - 95 * (1 - stark_fusion.suit_up(0.575, 0.64))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.55, 0.65), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.55, 0.65), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.55, 0.65), 0, 1)"
+    },
+    "left_leg.m5_knee_left": {
+      "y": "this - 2.4 * (1 - stark_fusion.suit_up(0.55, 0.62))",
+      "z": "this - 0.5 * (1 - stark_fusion.suit_up(0.615, 0.65))",
+      "x_rot": "this - 95 * (1 - stark_fusion.suit_up(0.575, 0.64))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.55, 0.65), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.55, 0.65), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.55, 0.65), 0, 1)"
+    },
+    "right_leg.m5_hip": {
+      "x": "this - 0.5 * (1 - stark_fusion.suit_up(0.5615, 0.6))",
+      "y": "this - 1.5 * (1 - stark_fusion.suit_up(0.49, 0.567))",
+      "z_rot": "this + 95 * (1 - stark_fusion.suit_up(0.5175, 0.589))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.49, 0.6), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.49, 0.6), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.49, 0.6), 0, 1)"
+    },
+    "left_leg.m5_hip_left": {
+      "x": "this + 0.5 * (1 - stark_fusion.suit_up(0.5615, 0.6))",
+      "y": "this - 1.5 * (1 - stark_fusion.suit_up(0.49, 0.567))",
+      "z_rot": "this - 95 * (1 - stark_fusion.suit_up(0.5175, 0.589))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.49, 0.6), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.49, 0.6), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.49, 0.6), 0, 1)"
+    },
+    "right_leg.m5_hip2": {
+      "x": "this - 0.5 * (1 - stark_fusion.suit_up(0.6215, 0.66))",
+      "y": "this - 2.4 * (1 - stark_fusion.suit_up(0.55, 0.627))",
+      "z_rot": "this + 95 * (1 - stark_fusion.suit_up(0.5775, 0.649))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.55, 0.66), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.55, 0.66), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.55, 0.66), 0, 1)"
+    },
+    "left_leg.m5_hip2_left": {
+      "x": "this + 0.5 * (1 - stark_fusion.suit_up(0.6215, 0.66))",
+      "y": "this - 2.4 * (1 - stark_fusion.suit_up(0.55, 0.627))",
+      "z_rot": "this - 95 * (1 - stark_fusion.suit_up(0.5775, 0.649))",
+      "x_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.55, 0.66), 0, 1)",
+      "y_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.55, 0.66), 0, 1)",
+      "z_scale": "this * math.clamp(20 * stark_fusion.suit_up(0.55, 0.66), 0, 1)"
+    }
   }
 }

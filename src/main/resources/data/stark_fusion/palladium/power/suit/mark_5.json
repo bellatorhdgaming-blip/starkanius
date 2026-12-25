@@ -31,6 +31,11 @@
         "list_index": 0
       },
       "state": {
+        "unlocking": [
+          {
+            "type": "stark_fusion:suited_up"
+          }
+        ],
         "enabling": {
           "type": "palladium:key_bind",
           "behaviour": "activation",
