@@ -1,12 +1,11 @@
 package net.starkfusion.client;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Util;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -16,35 +15,45 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.starkfusion.SFSounds;
 import net.starkfusion.StarkFusion;
+import net.starkfusion.logic.JarvisLines;
 import net.starkfusion.network.JarvisAlertPayload;
 import net.starkfusion.power.JarvisAlerts;
 import net.starkfusion.power.SuitPowerTicker;
 
 /**
- * Client queue of JARVIS lines. Each line shows for {@link #DISPLAY_MILLIS} with its sound, one after another, so a big
- * drop that crosses several thresholds is still heard in order. Advanced on the client tick, so it keeps moving with
- * the HUD hidden (F1); emptied when the JARVIS suit comes off. Drawn by {@link JarvisHudOverlay}.
+ * Client queue of JARVIS lines. Each line shows for {@link JarvisLines#DISPLAY_MILLIS} with its sound, one after
+ * another, so a big drop that crosses several thresholds is still heard in order. Lines about too little power go first;
+ * the others wait while the HUD lights up ({@link JarvisHudStartup}). Advanced on the client tick, so it keeps moving
+ * with the HUD hidden (F1); emptied when the JARVIS suit comes off. Drawn by {@link JarvisHudOverlay}.
  */
 public final class JarvisMessages {
-    public static final long DISPLAY_MILLIS = 3000L;
-    private static final int MAX_QUEUED = 8;
+    /** One line and the sound it comes with. */
+    record Line(Component text, SoundEvent sound) {
+    }
 
-    private static final Deque<JarvisAlertPayload> QUEUE = new ArrayDeque<>();
-    private static JarvisAlertPayload current;
-    private static long shownAt;
+    private static final JarvisLines<Line> LINES = new JarvisLines<>();
 
     private JarvisMessages() {
     }
 
     public static void receive(JarvisAlertPayload alert) {
-        if (QUEUE.size() < MAX_QUEUED) {
-            QUEUE.add(alert);
-        }
+        LINES.add(new Line(text(alert), SFSounds.forAlert(alert.alert())), alert.alert().isUrgent());
+    }
+
+    /** Puts a line of the client's own last among the ordinary ones. */
+    static void say(Line line) {
+        LINES.add(line, false);
+    }
+
+    /** Drops a line that no longer holds. */
+    static void takeBack(Line line) {
+        LINES.remove(line);
     }
 
     /** The line to show now, or {@code null}. */
     public static Component current() {
-        return current == null ? null : text(current);
+        Line line = LINES.current();
+        return line == null ? null : line.text();
     }
 
     /**
@@ -57,14 +66,9 @@ public final class JarvisMessages {
             clear();
             return;
         }
-        long now = Util.getMillis();
-        if (current != null && now - shownAt >= DISPLAY_MILLIS) {
-            current = null;
-        }
-        if (current == null && !QUEUE.isEmpty()) {
-            current = QUEUE.poll();
-            shownAt = now;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SFSounds.forAlert(current.alert()), 1.0F));
+        Line line = LINES.tick(Util.getMillis(), JarvisHudStartup.hud().running());
+        if (line != null) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(line.sound(), 1.0F));
         }
     }
 
@@ -73,8 +77,7 @@ public final class JarvisMessages {
     }
 
     private static void clear() {
-        QUEUE.clear();
-        current = null;
+        LINES.clear();
     }
 
     @EventBusSubscriber(modid = StarkFusion.MOD_ID, value = Dist.CLIENT)
@@ -94,7 +97,9 @@ public final class JarvisMessages {
 
         @SubscribeEvent
         public static void onClientTick(ClientTickEvent.Post event) {
-            tick(Minecraft.getInstance());
+            Minecraft mc = Minecraft.getInstance();
+            JarvisHudStartup.tick(mc);
+            tick(mc);
         }
     }
 }

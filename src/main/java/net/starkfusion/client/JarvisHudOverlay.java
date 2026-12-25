@@ -1,5 +1,6 @@
 package net.starkfusion.client;
 
+import java.util.Locale;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -12,16 +13,19 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.starkfusion.StarkFusion;
 import net.starkfusion.attachment.SFAttachments;
-import net.starkfusion.component.SuitBattery;
+import net.starkfusion.logic.HudStartup;
+import net.starkfusion.logic.HudStartup.Step;
 import net.starkfusion.power.JarvisAlerts;
-import net.starkfusion.power.ReactorResolver;
+import net.starkfusion.power.SuitHudStatus;
 import net.starkfusion.power.SuitPowerTicker;
 
 /**
- * The JARVIS HUD of a Mark II or later suit: the charge in the top-left corner (white, yellow at 40 % and below, red at
- * 13 % and below, where the countdown starts), or "no reactor" in red when none powers the suit, with the current
- * JARVIS line under it. The line queue is advanced by {@link JarvisMessages} on the client tick; this layer only reads
- * it. Also draws the dark green vignette of toxicity stage 3+ (dark veins), with or without a suit.
+ * The JARVIS HUD of a Mark II or later suit, seen through a closed mask: a frame in the corners of the screen, and in
+ * the top-left one the charge (white, yellow at 40 % and below, red at 13 % and below, where the countdown starts), or
+ * "no reactor" in red when none powers the suit, then flight and weapons. {@link JarvisHudStartup} says which of them
+ * are lit. The current JARVIS line is under them, also with the mask open; {@link JarvisMessages} moves the queue. Both
+ * move on the client tick; this layer only reads them. Also draws the dark green vignette of toxicity stage 3+ (dark
+ * veins), with or without a suit.
  */
 @EventBusSubscriber(modid = StarkFusion.MOD_ID, value = Dist.CLIENT)
 public final class JarvisHudOverlay {
@@ -29,6 +33,10 @@ public final class JarvisHudOverlay {
     private static final int YELLOW = 0xFFF2C94C;
     private static final int RED = 0xFFE5484D;
     private static final int JARVIS_BLUE = 0xFF8FD3FF;
+    /** The JARVIS blue, half seen through. */
+    private static final int FRAME_COLOR = 0x808FD3FF;
+    private static final int FRAME_LENGTH = 40;
+    private static final int GREY = 0xFFA0A8B0;
     private static final int MARGIN = 4;
     /** Toxicity stage from which the veins show. */
     private static final int VEIN_STAGE = 3;
@@ -48,12 +56,10 @@ public final class JarvisHudOverlay {
 
     /** Charge at and below which the HUD turns red: the 13-11-7 % countdown. */
     public static final int RED_PERCENT = 13;
-    /** Charge at and below which the HUD turns yellow. */
-    public static final int YELLOW_PERCENT = 40;
 
     /** Text colour of a charge level. */
     public static int powerColor(int percent) {
-        return percent <= RED_PERCENT ? RED : percent <= YELLOW_PERCENT ? YELLOW : WHITE;
+        return percent <= RED_PERCENT ? RED : percent <= SuitHudStatus.YELLOW_PERCENT ? YELLOW : WHITE;
     }
 
     private static void renderHud(GuiGraphicsExtractor graphics, DeltaTracker delta) {
@@ -62,21 +68,65 @@ public final class JarvisHudOverlay {
         if (player == null || mc.options.hideGui) {
             return;
         }
-        SuitBattery battery = SuitPowerTicker.chestBattery(player);
-        if (battery == null || !JarvisAlerts.hasJarvis(player)) {
+        if (SuitPowerTicker.chestBattery(player) == null || !JarvisAlerts.hasJarvis(player)) {
             return;
         }
-        long capacity = ReactorResolver.capacity(ReactorResolver.resolve(player).data().tier());
-        if (capacity <= 0L) {
-            graphics.text(mc.font, Component.translatable("hud.stark_fusion.jarvis.no_reactor"), MARGIN, MARGIN, RED, true);
-        } else {
-            int percent = battery.percent(capacity);
-            graphics.text(mc.font, Component.translatable("hud.stark_fusion.jarvis.power", percent), MARGIN, MARGIN,
-                powerColor(percent), true);
+        HudStartup hud = JarvisHudStartup.hud();
+        if (hud.shows(Step.FRAME)) {
+            renderFrame(graphics, hud.frameProgress(delta.getGameTimeDeltaPartialTick(false)));
         }
+        if (hud.shows(Step.POWER)) {
+            SuitHudStatus status = SuitHudStatus.of(player);
+            if (status.percent() == SuitHudStatus.NO_REACTOR) {
+                row(graphics, mc, 0, Component.translatable("hud.stark_fusion.jarvis.no_reactor"), RED);
+            } else {
+                row(graphics, mc, 0, Component.translatable("hud.stark_fusion.jarvis.power", status.percent()),
+                    powerColor(status.percent()));
+            }
+            if (hud.shows(Step.FLIGHT)) {
+                stateRow(graphics, mc, 1, "flight", status.flight());
+            }
+            if (hud.shows(Step.WEAPONS)) {
+                stateRow(graphics, mc, 2, "weapons", status.weapons());
+            }
+        }
+        // Always on the same row, so it does not jump when the mask opens.
         Component line = JarvisMessages.current();
         if (line != null) {
-            graphics.text(mc.font, line, MARGIN, MARGIN + mc.font.lineHeight + 2, JARVIS_BLUE, true);
+            row(graphics, mc, 3, line, JARVIS_BLUE);
+        }
+    }
+
+    private static void row(GuiGraphicsExtractor graphics, Minecraft mc, int row, Component text, int color) {
+        graphics.text(mc.font, text, MARGIN, MARGIN + row * (mc.font.lineHeight + 2), color, true);
+    }
+
+    private static void stateRow(GuiGraphicsExtractor graphics, Minecraft mc, int row, String system, SuitHudStatus.State state) {
+        int color = switch (state) {
+            case ABSENT -> GREY;
+            case LOCKED -> RED;
+            case BACKUP -> YELLOW;
+            case READY -> WHITE;
+        };
+        row(graphics, mc, row, Component.translatable(
+            "hud.stark_fusion.jarvis." + system + "." + state.name().toLowerCase(Locale.ROOT)), color);
+    }
+
+    /** An angle in each corner of the screen that grows out from the corner. */
+    private static void renderFrame(GuiGraphicsExtractor graphics, float progress) {
+        int length = Math.round(FRAME_LENGTH * progress);
+        int right = graphics.guiWidth() - 1;
+        int bottom = graphics.guiHeight() - 1;
+        if (length <= 0) {
+            return;
+        }
+        for (int y : new int[] {1, bottom - 1}) {
+            graphics.fill(1, y, 1 + length, y + 1, FRAME_COLOR);
+            graphics.fill(right - length, y, right, y + 1, FRAME_COLOR);
+        }
+        for (int x : new int[] {1, right - 1}) {
+            graphics.fill(x, 2, x + 1, 1 + length / 2, FRAME_COLOR);
+            graphics.fill(x, bottom - length / 2, x + 1, bottom - 1, FRAME_COLOR);
         }
     }
 

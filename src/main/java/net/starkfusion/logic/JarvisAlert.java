@@ -13,5 +13,13 @@ public enum JarvisAlert {
     /** A Mark II has iced up at altitude. */
     ICING,
     /** Palladium poisoning reached a higher stage; the event's percent is the blood toxicity. */
-    TOXICITY_STAGE
+    TOXICITY_STAGE;
+
+    /** Too little power (under 15 %) to wait for other lines, or for the HUD to start. */
+    public boolean isUrgent() {
+        return switch (this) {
+            case POWER_15, COUNTDOWN, POWER_CRITICAL_5, BACKUP_POWER -> true;
+            default -> false;
+        };
+    }
 }
